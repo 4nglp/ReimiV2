@@ -1,5 +1,4 @@
 import {
-  pinnedAnime,
   Episode,
   EpisodeDetails,
   Server,
@@ -14,6 +13,8 @@ import {
   Ep,
   Copy,
 } from './types';
+import { seasonTitle } from '../../lib/text';
+import { sharp } from '../../lib/pictures';
 import { megaPlayer, mp4uploadVideo, okVideo } from '../../lib/videoHosts';
 
 const baseURL = 'https://jet.animerco.org/';
@@ -36,29 +37,20 @@ async function embedAt(page: string): Promise<string> {
 const getEmbed = (server: Element | null) =>
   embedAt(server?.getAttribute('data-embed-url') ?? '');
 
-export async function getPinnedAnimes() {
-  const res = await fetch(`${baseURL}`);
-  const doc = parseHTML(await res.text());
-  const pinnedAnimes: pinnedAnime[] = [];
+const lastSegment = (url?: string | null) =>
+  url?.split('/').filter(Boolean).pop() ?? '';
 
-  doc.querySelectorAll('.media-carousel .anime-card').forEach((e) => {
-    const title = e.querySelector('.info a h3')?.textContent?.trim() || '';
-    const posterURL =
-      e.querySelector('a.lazyactive')?.getAttribute('data-src') || '';
-    const season = e.querySelector('.info a h4')?.textContent?.trim() || '';
-    const status =
-      e.querySelector('.anime-status a')?.textContent?.trim() || '';
-    const href = e.querySelector('a')?.getAttribute('href') || '';
-    const path =
-      href
-        .split('/')
-        .filter((segment) => segment)
-        .pop() || '';
-    if (title && path && posterURL) {
-      pinnedAnimes.push({ ext, title, path, posterURL, season, status });
-    }
-  });
-  return pinnedAnimes;
+/** Paths of the seasons on the front page: the pinned ones, then the newest */
+export async function getFeaturedSeasons(): Promise<string[]> {
+  const doc = parseHTML(await (await fetch(baseURL)).text());
+  const links = doc.querySelectorAll('.anime-card a.image[href*="/seasons/"]');
+  return [
+    ...new Set(
+      [...links].map((a) =>
+        decodeURIComponent(lastSegment(a.getAttribute('href'))),
+      ),
+    ),
+  ];
 }
 
 export async function getLatestEpisodes(page = 1) {
@@ -79,7 +71,14 @@ export async function getLatestEpisodes(page = 1) {
     const episode = e.querySelector('.episode span')?.textContent?.trim() || '';
 
     if (title && path && coverURL) {
-      episodes.push({ ext, title, path, coverURL, season, episode });
+      episodes.push({
+        ext,
+        title,
+        path,
+        coverURL: sharp(coverURL),
+        season,
+        episode,
+      });
     }
   });
 
@@ -133,6 +132,9 @@ export async function getEpisodeControls(t: string): Promise<EpisodeControls> {
   const controls = doc.querySelectorAll('.page-controls a');
   const e = doc.querySelector('.page-head .container');
   const epTitle = e?.querySelector('h1')?.textContent?.trim() || '';
+  const posterURL =
+    doc.querySelector('meta[property="og:image"]')?.getAttribute('content') ??
+    '';
   let nextEp = '';
   let backToDetails = '';
   let previousEp = '';
@@ -161,6 +163,7 @@ export async function getEpisodeControls(t: string): Promise<EpisodeControls> {
   });
   const episodeControls: EpisodeControls = {
     epTitle,
+    posterURL: sharp(posterURL),
     previousEp,
     backToDetails,
     nextEp,
@@ -209,7 +212,14 @@ export async function getResults(s: string) {
       '';
     const rating = e.querySelector('.info a.badge')?.textContent || '';
     if (title && path && posterURL) {
-      results.push({ title, path, posterURL, releaseYear, type, rating });
+      results.push({
+        title,
+        path,
+        posterURL: sharp(posterURL),
+        releaseYear,
+        type,
+        rating,
+      });
     }
   });
   return results;
@@ -259,7 +269,7 @@ export async function getAnimes(a: string) {
 
     return {
       title: posterAnchor?.getAttribute('title')?.trim() || '',
-      posterURL: posterAnchor?.getAttribute('data-src')?.trim() || '',
+      posterURL: sharp(posterAnchor?.getAttribute('data-src')?.trim() || ''),
       path:
         (posterAnchor?.getAttribute('href') || '')
           .split('/')
@@ -271,8 +281,8 @@ export async function getAnimes(a: string) {
 
   const animeDetails: AnimesDetails = {
     title,
-    posterURL,
-    bannerURL,
+    posterURL: sharp(posterURL),
+    bannerURL: sharp(bannerURL, 'w1280'),
     genres,
     description,
     type,
@@ -297,10 +307,14 @@ export async function getMovie(a: string) {
     (element) => element.textContent?.trim() || '',
   );
 
+  const altTitle =
+    doc.querySelector('.head-box .media-title h3')?.textContent?.trim() || '';
+
   const movie: Movie = {
     title,
-    posterURL,
-    bannerURL,
+    altTitle,
+    posterURL: sharp(posterURL),
+    bannerURL: sharp(bannerURL, 'w1280'),
     description,
     genres,
   };
@@ -313,7 +327,16 @@ export async function getSeason(s: string) {
   const doc = parseHTML(await res.text());
 
   const p = doc.querySelector('.head-box');
-  const title = p?.querySelector('.media-title h1')?.textContent?.trim() || '';
+  const heading =
+    p?.querySelector('.media-title h1')?.textContent?.trim() || '';
+  const title = seasonTitle(heading);
+  const mal = p
+    ?.querySelector('a[href*="myanimelist.net/anime/"]')
+    ?.getAttribute('href')
+    ?.match(/anime\/(\d+)/)?.[1];
+  const series = decodeURIComponent(
+    lastSegment(p?.querySelector('a[href*="/animes/"]')?.getAttribute('href')),
+  );
   const bannerURL =
     doc.querySelector('.banner')?.getAttribute('data-src')?.trim() || '';
   const posterURL =
@@ -332,7 +355,7 @@ export async function getSeason(s: string) {
 
     return {
       title: posterAnchor?.getAttribute('title')?.trim() || '',
-      coverURL: posterAnchor?.getAttribute('data-src')?.trim() || '',
+      coverURL: sharp(posterAnchor?.getAttribute('data-src')?.trim() || ''),
       path:
         (posterAnchor?.getAttribute('href') || '')
           .split('/')
@@ -343,8 +366,10 @@ export async function getSeason(s: string) {
 
   const seasonsDetails: SeasonDetails = {
     title,
-    posterURL,
-    bannerURL,
+    malId: mal ? Number(mal) : null,
+    series,
+    posterURL: sharp(posterURL),
+    bannerURL: sharp(bannerURL, 'w1280'),
     genres,
     status,
     description,

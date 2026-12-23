@@ -58,7 +58,12 @@ export function findChapters<T extends { number: string; name?: string }>(
 export const episodeLabel = (title: string) =>
   title
     .replace(/^الحلقة\s*(?=\d)/, 'Episode ')
-    .replace(/والاخيرة|والأخيرة/, '(final)');
+    .replace(/والاخيرة|والأخيرة/, '(final)')
+    .replace(/[-–\s]*فلر/, ' (filler)');
+
+/** "Bleach الموسم 2" -> "Bleach Season 2"; the first goes without saying */
+export const seasonTitle = (title: string) =>
+  title.replace(/الموسم\s*(?=\d)/, 'Season ').replace(/\s+Season 1$/i, '');
 
 /** "الموسم 2" -> "Season 2"; other Arabic is left out */
 export const englishSeason = (season: string) => {
@@ -70,5 +75,6 @@ const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 export const countChapters = (n: number) => count(n, 'chapter', 'chapters');
+export const countEpisodes = (n: number) => count(n, 'episode', 'episodes');
 export const countSeries = (n: number) => count(n, 'title', 'titles');
 export const countResults = (n: number) => count(n, 'result', 'results');

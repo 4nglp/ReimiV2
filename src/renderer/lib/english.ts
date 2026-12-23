@@ -193,7 +193,7 @@ export const englishDetails = (details: MangaDetails): MangaDetails => ({
 });
 
 /** Empty for Arabic text, so it is left out instead of shown */
-const latin = (text?: string) =>
+export const latin = (text?: string) =>
   /[\u0600-\u06ff]/.test(text ?? '') ? '' : text;
 
 export const withAniListEntry = (

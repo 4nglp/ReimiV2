@@ -41,7 +41,7 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 ### Manga and anime
 
 - **Manga** (`pages/manga`, `components/manga`, `components/reader`) is generic over the `:s` route param. `sources/manga.ts` is the registry: each entry in `sites` adapts one `ext` module to the shared types in `types.ts` (`MangaEntry`, `MangaDetails`, `ChapterPages`). Adding a source means one entry there; the pages, search and sidebar read from it. The param for `ext/despair-manga` is `despair`.
-- **Anime** is Animerco only, with its own pages (`pages/animerco`) and cards (`components/anime`). The player is `pages/animerco/Mp4.tsx` at `/es/:t` (movies at `/es/movies/:t`). Anime4up was removed in December 2026: its site refuses to give other apps the video address.
+- **Anime** is Animerco only: `ext/animerco` scrapes, `sources/anime.ts` adds AniList and is what the pages (`pages/animerco`) use, and the cards are in `components/anime`. `components/Shelf.tsx` (the books) is shared with manga. The player is `pages/animerco/Mp4.tsx` at `/es/:t` (movies at `/es/movies/:t`). A series with one season shows that season's page directly. The site links to thumbnails, so `lib/pictures.ts` (`sharp`) asks TMDB for the same picture in a larger size; the site's own follows after a `#` and `Cover` falls back to it. Anime4up was removed in December 2026: its site refuses to give other apps the video address.
 - Animerco puts the address of each server's embed in the episode page (`data-embed-url`). `getCopies` lists the ones the player can open (Mp4upload and ok.ru), best quality first; the player starts the first that still works and lists the rest in its right-click menu. `lib/videoHosts.ts` turns an embed into a video file: add a host there and to `hosts` in `ext/animerco`, if its video plays without faked headers. Mega comes last because its files are encrypted: hosts marked `embed` open in their own player in an iframe, with our bar above it (no resume, shortcuts or speed). `megaPlayer` asks Mega's API first whether the file still exists. Old copies are often removed everywhere, so the player links to the site then.
 
 `lekmanga` has routes but no sidebar link. `ext/comick` (site shut down) and `ext/anime3rb` are not wired in.
@@ -49,6 +49,8 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 ### AniList
 
 `lib/anilist.ts` looks series up by title for descriptions, banners, credits, genres, status, type, score, years and total chapters; covers stay the source's own. A source opts in with `anilist: true` in `sources/manga.ts` (3asq and Despair). Titles are matched by similarity, so add wrong matches to `notListed`.
+
+For anime, `lib/anilistAnime.ts` finds seasons by the MyAnimeList number linked on their page: exact, and one request for any number of them. Movies have no number and are matched by name.
 
 AniList allows 30 lookups a minute and every title in a batched query counts, so only the shelf and the details page use it, not list rows. Matches are kept in `localStorage` for a week. If AniList refuses, the screen still loads and the result is not cached (`markIncomplete`), so the next visit tries again.
 
@@ -59,7 +61,8 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'all series'` (`library`): array of `{ title, posterURL, path, categories? }`, where `path` is a full in-app route such as `/3asq/manga/<slug>`.
 - `'categories'` (`categories`): array of names.
 - `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, and the chapters read.
-- `'anilist'` (`anilistMatches`): AniList's answer per title, `null` when it has none.
+- `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>`; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
+- `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
 - `'reader settings'` (`prefs`): view mode, fit, direction, fullscreen.
 
 `lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant.

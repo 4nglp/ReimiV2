@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Cover from './ui/Cover';
 import { BackIcon, SearchIcon } from './ui/icons';
 import { useLoad } from '../lib/load';
+import { findAnime } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 const animeSources: Record<string, string> = {
@@ -14,6 +15,25 @@ const sourceName = (source: string) =>
 
 const canSearch = (source: string) =>
   source in animeSources || !!mangaSources[source]?.search;
+
+type Suggestion = {
+  to: string;
+  title: string;
+  posterURL: string;
+  /** Its author, or type and year */
+  note?: string;
+};
+
+async function suggest(source: string, term: string): Promise<Suggestion[]> {
+  if (source in animeSources) return findAnime(term);
+  const found = (await mangaSources[source].search?.(term)) ?? [];
+  return found.map(({ path, title, posterUrl, author }) => ({
+    to: `/${source}/manga/${path}`,
+    title,
+    posterURL: posterUrl,
+    note: author,
+  }));
+}
 
 function useDebounced<T>(value: T, delay: number) {
   const [debounced, setDebounced] = useState(value);
@@ -35,10 +55,9 @@ function SearchBox({ source }: { source: string }) {
   const { pathname } = useLocation();
 
   const term = useDebounced(query.trim(), 300);
-  const search = mangaSources[source]?.search;
-  const live = !!search && open && term.length >= 2;
-  const { data } = useLoad(live ? `search:${source}:${term}` : null, () =>
-    search!(term),
+  const live = canSearch(source) && open && term.length >= 2;
+  const { data } = useLoad(live ? `suggest:${source}:${term}` : null, () =>
+    suggest(source, term),
   );
   const suggestions = live ? (data ?? []).slice(0, MAX_SUGGESTIONS) : [];
   const expanded = suggestions.length > 0;
@@ -76,7 +95,7 @@ function SearchBox({ source }: { source: string }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (expanded && active >= 0) {
-      goTo(`/${source}/manga/${suggestions[active].path}`);
+      goTo(suggestions[active].to);
     } else if (query.trim()) {
       goTo(`/${source}/search?q=${encodeURIComponent(query.trim())}`);
     }
@@ -144,7 +163,7 @@ function SearchBox({ source }: { source: string }) {
       >
         {suggestions.map((entry, i) => (
           <li
-            key={entry.path}
+            key={entry.to}
             id={`suggestion-${i}`}
             role="option"
             aria-selected={i === active}
@@ -153,20 +172,20 @@ function SearchBox({ source }: { source: string }) {
               type="button"
               tabIndex={-1}
               onMouseEnter={() => setActive(i)}
-              onClick={() => goTo(`/${source}/manga/${entry.path}`)}
+              onClick={() => goTo(entry.to)}
               className={`flex w-full items-center gap-3 rounded p-2 text-start ${i === active ? 'bg-surface' : ''}`}
             >
               <Cover
-                src={entry.posterUrl}
+                src={entry.posterURL}
                 title={entry.title}
                 eager
                 className="h-14 w-10 !rounded"
               />
               <span className="min-w-0 flex-1">
                 <bdi className="block truncate font-medium">{entry.title}</bdi>
-                {entry.author && (
+                {entry.note && (
                   <bdi className="block truncate text-sm text-muted">
-                    {entry.author}
+                    {entry.note}
                   </bdi>
                 )}
               </span>

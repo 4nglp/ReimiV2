@@ -1,48 +1,42 @@
-import EpisodeCard from '../../components/anime/EpisodeCard';
-import EpisodeCardSkeleton from '../../components/anime/EpisodeCardSkeleton';
-import LatestEpisodes from '../../components/anime/LatestEps';
-import { getLatestEpisodes, getPinnedAnimes } from '../../ext/animerco';
-import { englishSeason } from '../../lib/text';
+import ContinueWatching from '../../components/anime/ContinueWatching';
+import LatestEpisodes from '../../components/anime/LatestEpisodes';
+import Shelf, { Book, ShelfSkeleton } from '../../components/Shelf';
 import { useLoad } from '../../lib/load';
+import { episodeOf, watchPath } from '../../lib/watching';
+import { AnimeSeason, getFeatured } from '../../sources/anime';
 
-const watchPath = (episode: string) => `/es/${episode}`;
+function toBook(season: AnimeSeason): Book {
+  const newest = season.eps[season.eps.length - 1];
+  return {
+    to: `/animerco/seasons/${season.path}`,
+    title: season.title,
+    posterURL: season.posterURL,
+    byline: season.studio,
+    description: season.description,
+    newest: newest && {
+      to: watchPath('', newest.path),
+      label: episodeOf(newest.path),
+    },
+  };
+}
 
 export default function AnimeRco() {
-  const { data, error } = useLoad('pinned:animerco', getPinnedAnimes);
+  const { data, error } = useLoad('featured:animerco', getFeatured);
 
   return (
-    <div className="px-8 pb-16 pt-2">
-      {/* If this fails the episodes below fail too, and say so once. */}
-      {!error && data?.length !== 0 && (
-        <section className="mb-10">
-          <h2 className="mb-4 font-heading text-2xl font-semibold">
-            Featured anime
-          </h2>
-          <div className="grid grid-cols-3 gap-x-6 gap-y-8 xl:grid-cols-6">
-            {data
-              ? data
-                  .slice(0, 6)
-                  .map((anime) => (
-                    <EpisodeCard
-                      key={anime.path}
-                      to={`/animerco/seasons/${anime.path}`}
-                      title={anime.title}
-                      posterURL={anime.posterURL}
-                      episode={englishSeason(anime.season)}
-                    />
-                  ))
-              : Array.from({ length: 6 }, (_, i) => (
-                  <EpisodeCardSkeleton key={i} />
-                ))}
-          </div>
-        </section>
+    <div className="px-8 pb-16 pt-4">
+      {data && data.length > 0 && (
+        <Shelf
+          heading="Featured on Animerco"
+          books={data.map(toBook)}
+          open="View episodes"
+          verb="Watch"
+        />
       )}
-      <LatestEpisodes
-        source="Animerco"
-        load={getLatestEpisodes}
-        watchPath={watchPath}
-        wide
-      />
+      {/* If this fails the episodes below fail too, and say so once. */}
+      {!data && !error && <ShelfSkeleton />}
+      <ContinueWatching />
+      <LatestEpisodes />
     </div>
   );
 }

@@ -1,8 +1,17 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Cover from '../ui/Cover';
-import { chapterLabel } from '../../lib/text';
-import { MangaEntry } from '../../types';
+import Cover from './ui/Cover';
+
+export type Book = {
+  to: string;
+  title: string;
+  posterURL: string;
+  /** Who made it */
+  byline?: string;
+  description?: string;
+  /** Its newest chapter or episode */
+  newest?: { to: string; label: string };
+};
 
 const MAX_BOOKS = 10;
 const HEIGHT = 400;
@@ -37,7 +46,7 @@ function useWidth() {
 }
 
 /**
- * The source's popular series as books: one faces out, the rest show spines,
+ * The source's featured series as books: one faces out, the rest show spines,
  * and the shelf rolls on to the next by itself.
  *
  * Every cover is laid out at full size, then clipped to its spine and moved
@@ -45,13 +54,17 @@ function useWidth() {
  * keeps it under the pointer whichever side the open cover was on.
  */
 export default function Shelf({
-  id,
-  name,
-  entries,
+  heading,
+  books: all,
+  open: openLabel,
+  verb,
 }: {
-  id: string;
-  name: string;
-  entries: MangaEntry[];
+  heading: string;
+  books: Book[];
+  /** What the button to a series' page says */
+  open: string;
+  /** The verb before the newest chapter or episode */
+  verb: string;
 }) {
   const [shelf, width] = useWidth();
   const [{ open, cause }, setState] = useState<{ open: number; cause: Cause }>({
@@ -65,12 +78,11 @@ export default function Shelf({
   const [focused, setFocused] = useState(false);
   const hover = useRef<ReturnType<typeof setTimeout>>();
 
-  const books = entries.slice(0, MAX_BOOKS);
+  const books = all.slice(0, MAX_BOOKS);
   const fits = Math.floor((width - OPEN) / (MIN_SPINE + GAP)) + 1;
   const shown = books.slice(0, Math.max(1, width ? fits : books.length));
   const index = Math.min(open, shown.length - 1);
   const current = shown[index];
-  const newest = current.chapters?.[0];
   const spine =
     shown.length > 1
       ? (width - OPEN - GAP * (shown.length - 1)) / (shown.length - 1)
@@ -103,7 +115,7 @@ export default function Shelf({
 
   return (
     <section
-      aria-label={`Popular on ${name}`}
+      aria-label={heading}
       className="mb-14"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -112,7 +124,7 @@ export default function Shelf({
       onBlur={() => setFocused(false)}
     >
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="font-medium text-muted">Popular on {name}</h2>
+        <h2 className="font-medium text-muted">{heading}</h2>
         <button
           type="button"
           onClick={() => setRolling(!rolling)}
@@ -124,7 +136,7 @@ export default function Shelf({
 
       <div className={layout}>
         <div
-          key={current.path}
+          key={current.to}
           className={`flex min-h-[280px] flex-col items-start xl:h-[400px] ${cause === 'key' ? '' : 'turn'}`}
         >
           <h1
@@ -132,31 +144,25 @@ export default function Shelf({
               current.title.length > 32 ? 'text-3xl' : 'text-5xl'
             }`}
           >
-            <Link to={`/${id}/manga/${current.path}`} className="rounded-sm">
+            <Link to={current.to} className="rounded-sm">
               <bdi>{current.title}</bdi>
             </Link>
           </h1>
           <p className="mt-3 w-full truncate font-medium">
-            <bdi>{current.author}</bdi>
+            <bdi>{current.byline}</bdi>
           </p>
           <p className="mt-3 line-clamp-5 max-w-[60ch] leading-7 text-muted">
             {current.description}
           </p>
           {/* At the bottom, so the buttons stay put as the books change */}
           <div className="mt-auto flex flex-wrap gap-3 pt-6">
-            <Link
-              to={`/${id}/manga/${current.path}`}
-              className="btn btn-primary"
-            >
-              View chapters
+            <Link to={current.to} className="btn btn-primary">
+              {openLabel}
             </Link>
-            {newest?.path && (
-              <Link
-                to={`/${id}/read/${current.path}/${newest.path}`}
-                className="btn btn-quiet"
-              >
+            {current.newest && (
+              <Link to={current.newest.to} className="btn btn-quiet">
                 <span>
-                  Read <bdi>{chapterLabel(newest.title)}</bdi>
+                  {verb} <bdi>{current.newest.label}</bdi>
                 </span>
               </Link>
             )}
@@ -171,14 +177,14 @@ export default function Shelf({
             onKeyDown={onKeyDown}
           >
             {width > 0 &&
-              shown.map((entry, i) => {
+              shown.map((book, i) => {
                 const isOpen = i === index;
                 const start =
                   i * (spine + GAP) + (i > index ? OPEN - spine : 0);
                 const x = isOpen ? start : start - clip;
                 return (
                   <li
-                    key={entry.path}
+                    key={book.to}
                     className={`motion-move absolute left-0 top-0 h-full transition-[transform,clip-path] ${motion[cause]}`}
                     style={{
                       width: OPEN,
@@ -187,8 +193,8 @@ export default function Shelf({
                     }}
                   >
                     <Link
-                      to={`/${id}/manga/${entry.path}`}
-                      aria-label={entry.title}
+                      to={book.to}
+                      aria-label={book.title}
                       tabIndex={isOpen ? 0 : -1}
                       onMouseEnter={() => {
                         clearTimeout(hover.current);
@@ -208,8 +214,8 @@ export default function Shelf({
                           className={`block h-full transition-opacity duration-500 ease-out ${isOpen ? '' : 'opacity-60 hover:opacity-100'}`}
                         >
                           <Cover
-                            src={entry.posterUrl}
-                            title={entry.title}
+                            src={book.posterURL}
+                            title={book.title}
                             eager
                             className="h-full w-full"
                           />

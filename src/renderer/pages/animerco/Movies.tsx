@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router-dom';
 import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
+import { PlayIcon } from '../../components/ui/icons';
 import { LoadError } from '../../components/ui/States';
-import { getMovie } from '../../ext/animerco';
-import { englishGenre } from '../../lib/english';
 import { useLoad } from '../../lib/load';
+import { resumeTime, playTime } from '../../lib/watching';
+import { getMovie } from '../../sources/anime';
 
 export default function Movies() {
   const { a = '' } = useParams();
@@ -19,6 +20,9 @@ export default function Movies() {
     );
   }
   if (!data) return <TitlePageSkeleton />;
+  const time = resumeTime(a);
+  // AniList has some films only as the season they were cut into.
+  const cut = data.type === 'TV';
 
   return (
     <TitlePage
@@ -28,12 +32,23 @@ export default function Movies() {
         path: `/animerco/movies/${a}`,
       }}
       bannerURL={data.bannerURL}
-      facts={[{ label: 'Type', value: 'Movie' }]}
-      tags={data.genres.map(englishGenre)}
+      altTitle={data.altTitle}
+      facts={[
+        { label: 'AniList score', value: data.score },
+        { label: 'Type', value: (!cut && data.type) || 'Movie' },
+        { label: 'Studio', value: data.studio },
+        { label: 'Released', value: data.aired },
+        { label: 'Length', value: cut ? '' : data.length },
+      ]}
+      tags={data.genres}
       description={data.description}
       action={
-        <Link to={`/es/movies/${a}`} className="btn btn-primary min-w-44">
-          Watch movie
+        <Link
+          to={`/es/movies/${encodeURIComponent(a)}`}
+          className="btn btn-primary"
+        >
+          <PlayIcon aria-hidden className="h-5 w-5" />
+          {time ? `Continue from ${playTime(time)}` : 'Watch movie'}
         </Link>
       }
     >

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { AniListMedia } from './anilist';
+import type { AniListAnime } from './anilistAnime';
 
 /** A localStorage key that components can subscribe to. */
 function createStore<T>(key: string, parse: (value: unknown) => T) {
@@ -92,6 +93,31 @@ export const progress = createStore<Record<string, Progress>>(
       : {},
 );
 
+export type Watching = {
+  title: string;
+  posterURL: string;
+  /** The last episode or movie opened */
+  path: string;
+  /** Where it was left, in seconds; 0 in players that aren't ours */
+  time: number;
+  duration: number;
+  /** The episode after it, if it is out */
+  next?: string;
+  updatedAt: number;
+  /** Paths of finished episodes */
+  watched: string[];
+  hidden?: boolean;
+};
+
+/** Keyed `animes/<series>` or `movies/<movie>`, like their pages */
+export const watching = createStore<Record<string, Watching>>(
+  'watch progress',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, Watching>)
+      : {},
+);
+
 export type Prefs = {
   mode: 'paged' | 'strip';
   fit: 'screen' | 'width';
@@ -100,6 +126,7 @@ export type Prefs = {
   fullscreen: boolean;
   /** How chapter lists are sorted */
   chapterOrder: 'newest' | 'oldest';
+  episodeOrder: 'newest' | 'oldest';
 };
 
 const defaultPrefs: Prefs = {
@@ -108,6 +135,7 @@ const defaultPrefs: Prefs = {
   forward: 'right',
   fullscreen: true,
   chapterOrder: 'newest',
+  episodeOrder: 'oldest',
 };
 
 export const prefs = createStore<Prefs>('reader settings', (value) => ({
@@ -115,8 +143,10 @@ export const prefs = createStore<Prefs>('reader settings', (value) => ({
   ...(value as Partial<Prefs> | null),
 }));
 
-/** What the Continue reading lists show, most recent first */
-export const inProgress = (all: Record<string, Progress>) =>
+/** What the Continue lists show, most recent first */
+export const inProgress = <T extends { hidden?: boolean; updatedAt: number }>(
+  all: Record<string, T>,
+) =>
   Object.entries(all)
     .filter(([, item]) => !item.hidden)
     .sort(([, a], [, b]) => b.updatedAt - a.updatedAt);
@@ -128,11 +158,26 @@ export const hideProgress = (key: string) =>
     [key]: { ...all[key], hidden: true },
   }));
 
+export const hideWatching = (key: string) =>
+  watching.update((all) => ({
+    ...all,
+    [key]: { ...all[key], hidden: true },
+  }));
+
 /** What AniList answered for each title; null when it doesn't have it */
 export const anilistMatches = createStore<
   Record<string, { at: number; media: AniListMedia | null }>
 >('anilist', (value) =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, { at: number; media: AniListMedia | null }>)
+    : {},
+);
+
+/** The same for anime, by MyAnimeList number or movie title */
+export const animeMatches = createStore<
+  Record<string, { at: number; media: AniListAnime | null }>
+>('anilist anime', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, { at: number; media: AniListAnime | null }>)
     : {},
 );

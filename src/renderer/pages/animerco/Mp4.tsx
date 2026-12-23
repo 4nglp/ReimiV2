@@ -10,11 +10,17 @@ import {
   getCopies,
   getVideo,
   getEpisodeControls,
+  getMovie,
   pageURL,
 } from '../../ext/animerco';
 import { Copy, EpisodeControls } from '../../ext/animerco/types';
+import { safeDecode, seasonTitle } from '../../lib/text';
+import { resumeTime, saveWatching } from '../../lib/watching';
 import { Message } from '../../components/ui/States';
 import { BackIcon, NextIcon, PreviousIcon } from '../../components/ui/icons';
+
+/** How often the position is saved while playing, in milliseconds */
+const SAVE_EVERY = 5000;
 
 function Container({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -444,8 +450,24 @@ export default function Mp4(): JSX.Element {
   const resumeAt = useRef(0);
   /** Goes up with every request, so a late answer to an old one is ignored */
   const request = useRef(0);
+  /** What is playing, for the Continue watching list */
+  const about = useRef<{
+    key: string;
+    title: string;
+    posterURL: string;
+    next?: string;
+  } | null>(null);
+  const position = useRef({ time: 0, duration: 0, savedAt: 0 });
   const latest = useRef(t);
   latest.current = t;
+
+  const save = () => {
+    if (!t || !about.current) return;
+    const { key, ...rest } = about.current;
+    const { time: at, duration } = position.current;
+    position.current.savedAt = Date.now();
+    saveWatching(key, { ...rest, path: t, time: at, duration });
+  };
 
   const flash = (text: string, duration: number) => {
     setSkipMsg(text);
@@ -488,7 +510,7 @@ export default function Mp4(): JSX.Element {
     setLoading(true);
     setErr('');
     tried.current.clear();
-    resumeAt.current = 0;
+    resumeAt.current = resumeTime(t);
     try {
       const list = await getCopies(t, kind);
       if (id !== request.current) return;
@@ -529,8 +551,29 @@ export default function Mp4(): JSX.Element {
   const loadEp = async () => {
     if (!t) return;
     try {
-      setEp(await getEpisodeControls(t));
-    } catch {}
+      if (movie) {
+        const { title, posterURL, bannerURL } = await getMovie(t);
+        if (latest.current !== t) return;
+        about.current = {
+          key: `movies/${t}`,
+          title,
+          posterURL: bannerURL || posterURL,
+        };
+        return;
+      }
+      const controls = await getEpisodeControls(t);
+      if (latest.current !== t) return;
+      setEp(controls);
+      if (!controls.backToDetails) return;
+      about.current = {
+        key: `animes/${safeDecode(controls.backToDetails)}`,
+        title: seasonTitle(controls.epTitle.replace(/\s*الحلقة.*$/, '')),
+        posterURL: controls.posterURL,
+        next: safeDecode(controls.nextEp) || undefined,
+      };
+    } catch (error) {
+      console.error(error);
+    }
   };
 
   const volOverlay = (next: number) => {
@@ -602,8 +645,12 @@ export default function Mp4(): JSX.Element {
 
   useEffect(() => {
     load();
-    // A movie has no other episodes to go to
-    if (!movie) loadEp();
+    loadEp();
+    return () => {
+      if (position.current.time > 0) save();
+      about.current = null;
+      position.current = { time: 0, duration: 0, savedAt: 0 };
+    };
   }, [t]);
 
   useEffect(() => {
@@ -666,6 +713,13 @@ export default function Mp4(): JSX.Element {
   }, [dur, ep, navigate]);
 
   const embedded = copies.some(({ label, embed }) => embed && label === cur);
+
+  // Its player doesn't say how far it is, only that it was opened.
+  useEffect(() => {
+    if (!embedded) return undefined;
+    const timer = setTimeout(save, SAVE_EVERY);
+    return () => clearTimeout(timer);
+  }, [embedded, url]);
 
   if (loading) {
     return (
@@ -841,7 +895,13 @@ export default function Mp4(): JSX.Element {
           autoPlay
           preload="metadata"
           controls={false}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            const { currentTime, duration } = e.currentTarget;
+            setTime(currentTime);
+            position.current.time = currentTime;
+            position.current.duration = duration;
+            if (Date.now() - position.current.savedAt > SAVE_EVERY) save();
+          }}
           onDurationChange={(e) => setDur(e.currentTarget.duration)}
           onLoadedMetadata={(e) => {
             setDur(e.currentTarget.duration);

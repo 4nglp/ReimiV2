@@ -1,15 +1,79 @@
-import { Link, useParams } from 'react-router-dom';
-import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import Episodes from '../../components/anime/Episodes';
+import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
+import { PlayIcon } from '../../components/ui/icons';
 import { LoadError } from '../../components/ui/States';
-import { getSeason } from '../../ext/animerco';
-import { englishGenre, englishStatus } from '../../lib/english';
+import { Ep } from '../../ext/animerco/types';
+import { nextEpisode } from '../../lib/anilistAnime';
 import { useLoad } from '../../lib/load';
-import { episodeLabel } from '../../lib/text';
+import { Watching, watching } from '../../lib/store';
+import { episodeLabel, safeDecode } from '../../lib/text';
+import { upNext, watchPath } from '../../lib/watching';
+import { AnimeSeason, getSeason } from '../../sources/anime';
 
-export default function Seasons() {
-  const { s = '' } = useParams();
-  const { data, error, retry } = useLoad(`details:animerco/seasons/${s}`, () =>
-    getSeason(s),
+const factsOf = (season: AnimeSeason): Fact[] => [
+  { label: 'AniList score', value: season.score },
+  { label: 'Type', value: season.type },
+  { label: 'Studio', value: season.studio },
+  { label: 'Status', value: season.status },
+  { label: 'Aired', value: season.aired },
+  {
+    label: 'Total episodes',
+    // Said by the list already once they are all out
+    value: season.episodes === String(season.eps.length) ? '' : season.episodes,
+  },
+  { label: 'Next episode', value: nextEpisode(season.next) },
+];
+
+/** The episode to go on with, and whether that is really going on */
+export function toWatch(eps: AnimeSeason['eps'], saved?: Watching) {
+  const keys = eps.map(({ path }) => safeDecode(path));
+  const next = saved ? keys.indexOf(upNext(saved).path) : -1;
+  const watched = new Set(saved?.watched);
+  if (next >= 0 && !watched.has(keys[next])) {
+    return { episode: eps[next], going: true };
+  }
+  // New ones may have come out since the last was watched.
+  const last = keys.reduce((at, key, i) => (watched.has(key) ? i : at), -1);
+  return last >= 0 && eps[last + 1]
+    ? { episode: eps[last + 1], going: true }
+    : { episode: eps[0], going: false };
+}
+
+export function WatchButton({
+  episode,
+  going,
+  season = '',
+}: {
+  episode: Ep;
+  going: boolean;
+  /** Said too where there are several */
+  season?: string;
+}) {
+  return (
+    <Link
+      to={watchPath('', safeDecode(episode.path))}
+      className="btn btn-primary"
+    >
+      <PlayIcon aria-hidden className="h-5 w-5" />
+      {going ? (
+        <span>
+          Continue {season && `${season}, `}
+          <bdi>{episodeLabel(episode.title)}</bdi>
+        </span>
+      ) : (
+        'Start watching'
+      )}
+    </Link>
+  );
+}
+
+export function SeasonPage({ path }: { path: string }) {
+  const { pathname } = useLocation();
+  const all = watching.use();
+  const { data, error, retry } = useLoad(
+    `details:animerco/seasons/${path}`,
+    () => getSeason(path),
   );
 
   if (error) {
@@ -21,45 +85,29 @@ export default function Seasons() {
   }
   if (!data) return <TitlePageSkeleton />;
 
+  const saved = all[`animes/${data.series}`];
+  const { episode, going } = toWatch(data.eps, saved);
+
   return (
     <TitlePage
       item={{
         title: data.title,
         posterURL: data.posterURL,
-        path: `/animerco/seasons/${s}`,
+        path: safeDecode(pathname),
       }}
       bannerURL={data.bannerURL}
-      facts={[
-        {
-          label: 'Status',
-          value: data.status === 'Unknown' ? '' : englishStatus(data.status),
-        },
-      ]}
-      tags={data.genres.map(englishGenre)}
+      altTitle={data.altTitle}
+      facts={factsOf(data)}
+      tags={data.genres}
       description={data.description}
+      action={episode && <WatchButton episode={episode} going={going} />}
     >
-      <section aria-label="Episodes" className="min-w-0">
-        <h2 className="mb-3 flex min-h-11 items-center text-2xl font-bold">
-          Episodes
-        </h2>
-        {data.eps.length === 0 && (
-          <p className="border-t border-line py-8 text-muted">
-            No episodes have been added yet.
-          </p>
-        )}
-        <ol className="border-t border-line">
-          {data.eps.map((episode) => (
-            <li key={episode.path} className="border-b border-line">
-              <Link
-                to={`/es/${episode.path}`}
-                className="flex h-[52px] items-center px-4 text-[15px] font-semibold -outline-offset-2 transition-colors duration-150 hover:bg-surface"
-              >
-                <bdi>{episodeLabel(episode.title)}</bdi>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Episodes key={path} eps={data.eps} names={data.names} saved={saved} />
     </TitlePage>
   );
+}
+
+export default function Seasons() {
+  const { s = '' } = useParams();
+  return <SeasonPage path={s} />;
 }

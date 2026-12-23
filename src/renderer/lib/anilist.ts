@@ -55,7 +55,7 @@ const FIELDS = `
   averageScore chapters format countryOfOrigin
   staff(perPage: 6, sort: RELEVANCE) { edges { role node { name { full } } } }`;
 
-const statuses: Record<string, string> = {
+export const statuses: Record<string, string> = {
   RELEASING: 'Ongoing',
   FINISHED: 'Completed',
   HIATUS: 'Hiatus',
@@ -86,7 +86,7 @@ const searchTitle = (title: string) =>
     .replace(/\s+(s|season|part)\s*\d+(?=\s*:|\s*$)/i, '')
     .trim() || title;
 
-const normalize = (title: string) =>
+export const normalize = (title: string) =>
   title
     .normalize('NFKD')
     .toLowerCase()
@@ -94,7 +94,7 @@ const normalize = (title: string) =>
     .replace(/[^\p{L}\p{N}]/gu, '');
 
 /** How alike two titles are, from the letter pairs they share (0 to 1) */
-function similarity(a: string, b: string) {
+export function similarity(a: string, b: string) {
   if (a === b) return 1;
   const pairs = new Map<string, number>();
   for (let i = 0; i < a.length - 1; i += 1) {
@@ -153,7 +153,7 @@ function bestMatch(title: string, candidates: Media[]) {
   return best as Media | null;
 }
 
-function plainText(description?: string | null) {
+export function plainText(description?: string | null) {
   const html = (description ?? '')
     .replace(/~!.*?!~/gs, '')
     .replace(/\s*<br\s*\/?>\s*/gi, '\n');
@@ -195,6 +195,20 @@ function toMedia(media: Media): AniListMedia {
   };
 }
 
+export async function askAniList<T>(
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<T> {
+  const response = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
+  if (!response.ok) throw new Error(`AniList answered ${response.status}`);
+  return (await response.json()).data;
+}
+
 async function search(terms: string[]): Promise<Media[][]> {
   const params = terms.map((_, i) => `$s${i}: String`).join(', ');
   const fields = terms
@@ -203,17 +217,10 @@ async function search(terms: string[]): Promise<Media[][]> {
         `r${i}: Page(perPage: 10) { media(search: $s${i}, type: MANGA, format_not: NOVEL) { ${FIELDS} } }`,
     )
     .join('\n');
-  const response = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      query: `query (${params}) { ${fields} }`,
-      variables: Object.fromEntries(terms.map((term, i) => [`s${i}`, term])),
-    }),
-    signal: AbortSignal.timeout(TIMEOUT),
-  });
-  if (!response.ok) throw new Error(`AniList answered ${response.status}`);
-  const { data } = await response.json();
+  const data = await askAniList<Record<string, { media: Media[] }>>(
+    `query (${params}) { ${fields} }`,
+    Object.fromEntries(terms.map((term, i) => [`s${i}`, term])),
+  );
   return terms.map((_, i) => data[`r${i}`].media);
 }
 

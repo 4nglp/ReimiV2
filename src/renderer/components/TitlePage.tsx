@@ -3,6 +3,7 @@ import { useNavigationType } from 'react-router-dom';
 import About from './About';
 import Cover from './ui/Cover';
 import { AddIcon, CheckIcon } from './ui/icons';
+import { fallbackOf } from '../lib/pictures';
 import { SeriesItem, library } from '../lib/store';
 
 /** Keeps a removed series' categories in case it is added straight back. */
@@ -59,7 +60,9 @@ type TitlePageProps = {
 };
 
 /** Wide artwork across the top, or the cover blurred when there is none */
-function Banner({ src, poster }: { src?: string; poster: string }) {
+function Banner({ src: wanted, poster }: { src?: string; poster: string }) {
+  const [missing, setMissing] = useState(false);
+  const src = (missing && fallbackOf(wanted || poster)) || wanted;
   const [loaded, setLoaded] = useState(false);
   return (
     <div
@@ -72,7 +75,8 @@ function Banner({ src, poster }: { src?: string; poster: string }) {
           alt=""
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
-          className={`h-full w-full object-cover transition-opacity duration-500 ease-out ${src ? '' : 'scale-125 blur-2xl'} ${loaded ? '' : 'opacity-0'}`}
+          onError={() => setMissing(true)}
+          className={`h-full w-full object-cover transition-opacity duration-500 ease-out ${wanted ? '' : 'scale-125 blur-2xl'} ${loaded ? '' : 'opacity-0'}`}
         />
       )}
       {/* Only as deep as the top bar, which has to stay readable */}

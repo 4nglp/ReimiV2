@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { fallbackOf } from '../../lib/pictures';
 
 type CoverProps = {
   src: string;
@@ -9,11 +10,13 @@ type CoverProps = {
 
 /** A cover image that falls back to its title when the image is missing. */
 export default function Cover({
-  src,
+  src: wanted,
   title,
   className = '',
   eager = false,
 }: CoverProps) {
+  const [missingSrc, setMissingSrc] = useState<string | null>(null);
+  const src = (missingSrc === wanted && fallbackOf(wanted)) || wanted;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   // An image that is already here must not fade in again.
@@ -46,7 +49,10 @@ export default function Cover({
           referrerPolicy="no-referrer"
           draggable={false}
           onLoad={() => setLoadedSrc(src)}
-          onError={() => setFailedSrc(src)}
+          onError={() => {
+            if (src === wanted && fallbackOf(wanted)) setMissingSrc(wanted);
+            else setFailedSrc(src);
+          }}
           className={`motion-move h-full w-full object-cover transition-[opacity,transform] duration-300 ease-out ${loadedSrc === src ? '' : 'opacity-0'}`}
         />
       )}

@@ -26,6 +26,7 @@ function Watch(): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('');
   const [episodeControls, setEpisodeControls] = useState<EpisodeControls>({
     epTitle: '',
+    posterURL: '',
     previousEp: '',
     backToDetails: '',
     nextEp: '',

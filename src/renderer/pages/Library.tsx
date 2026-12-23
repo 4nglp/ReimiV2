@@ -1,12 +1,14 @@
 import { MouseEvent, useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CategoryDialog from '../components/CategoryDialog';
+import ContinueWatching from '../components/anime/ContinueWatching';
 import ContinueReading from '../components/manga/ContinueReading';
 import Cover from '../components/ui/Cover';
 import Dialog from '../components/ui/Dialog';
 import Menu from '../components/ui/Menu';
 import { Message } from '../components/ui/States';
 import { CategoryIcon, MoreIcon, RemoveIcon } from '../components/ui/icons';
+import { sharp } from '../lib/pictures';
 import { SeriesItem, categories, deleteCategory, library } from '../lib/store';
 import { countSeries } from '../lib/text';
 
@@ -116,7 +118,12 @@ export default function Library() {
 
   return (
     <div className="px-8 pb-16 pt-6">
-      {!categoryName && <ContinueReading />}
+      {!categoryName && (
+        <>
+          <ContinueReading />
+          <ContinueWatching />
+        </>
+      )}
 
       <div className="mb-6 flex items-baseline gap-4">
         <h1 className="font-heading text-3xl font-semibold">
@@ -165,7 +172,12 @@ export default function Library() {
           >
             <Link to={item.path} tabIndex={-1} aria-hidden>
               <Cover
-                src={item.posterURL}
+                src={
+                  // Saved before sharper covers were used
+                  item.path.startsWith('/animerco/')
+                    ? sharp(item.posterURL)
+                    : item.posterURL
+                }
                 title={item.title}
                 className="aspect-[2/3] w-full"
               />
