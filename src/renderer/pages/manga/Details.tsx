@@ -12,11 +12,15 @@ import { MangaDetails } from '../../types';
 
 function factsOf(details: MangaDetails): Fact[] {
   const { author, artist, status, pubYear } = details;
+  const { type, score, totalChapters } = details;
   return [
+    { label: 'AniList score', value: score },
+    { label: 'Type', value: type },
     { label: 'Author', value: author },
     { label: 'Artist', value: artist === author ? '' : artist },
     { label: 'Status', value: status },
     { label: 'Published', value: pubYear },
+    { label: 'Total chapters', value: totalChapters },
   ];
 }
 

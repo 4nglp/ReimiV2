@@ -2,7 +2,7 @@ import { ChapterPages, MangaDetails, MangaEntry } from '../types';
 import * as asq from '../ext/3asq';
 import * as despair from '../ext/despair-manga';
 import * as lekmanga from '../ext/lekmanga';
-import { findOnAniList } from '../lib/anilist';
+import { anilistTitle, findOnAniList } from '../lib/anilist';
 import { markIncomplete } from '../lib/load';
 import {
   englishDetails,
@@ -51,10 +51,11 @@ const sites: Record<string, MangaSource> = {
   },
   despair: {
     name: 'Despair',
+    anilist: true,
     pinned: despair.getPinnedEntries,
-    latest: async (page) => (await despair.getLatestUpdates(page)).map(toEntry),
+    latest: despair.getLatestUpdates,
     details: despair.getDetailsDespair,
-    chapter: (_, chapter) => despair.getChapter(chapter),
+    chapter: despair.getChapter,
     search: despair.getSearchResults,
   },
   lekmanga: {
@@ -86,7 +87,7 @@ const withAniList = (site: MangaSource): MangaSource => ({
   pinned: async () => {
     const entries = (await site.pinned()).slice(0, MAX_PINNED);
     const { found, complete } = await findOnAniList(
-      entries.map(({ title }) => title),
+      entries.map(({ title, type }) => anilistTitle(title, type)),
     );
     const result = entries.map((entry, i) => withAniListEntry(entry, found[i]));
     return complete ? result : markIncomplete(result);
@@ -95,7 +96,9 @@ const withAniList = (site: MangaSource): MangaSource => ({
     (await site.latest(page)).map((entry) => withAniListEntry(entry, null)),
   details: async (manga) => {
     const details = await site.details(manga);
-    const { found, complete } = await findOnAniList([details.title]);
+    const { found, complete } = await findOnAniList([
+      anilistTitle(details.title, details.type),
+    ]);
     const result = withAniListDetails(details, found[0]);
     return complete ? result : markIncomplete(result);
   },

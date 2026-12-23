@@ -1,7 +1,7 @@
 import { KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Segmented from '../ui/Segmented';
-import { CloseIcon, SearchIcon } from '../ui/icons';
+import { CheckIcon, CloseIcon, SearchIcon } from '../ui/icons';
 import useReorder from '../../lib/reorder';
 import { Progress, prefs } from '../../lib/store';
 import {
@@ -18,6 +18,9 @@ import { ChapterLink } from '../../types';
 const GROUP = 100;
 /** Shorter lists are quicker to look at than to search */
 const SEARCHABLE = 10;
+
+/** Cairo is scaled up, so at `text-sm` it matches the chapter number */
+const ARABIC = /[\u0600-\u06ff]/;
 
 type Row = ChapterLink & { key: string; number: string; name?: string };
 
@@ -62,18 +65,17 @@ function ChapterRow({
     );
   } else if (stopped) {
     state = (
-      <span className="flex shrink-0 items-center gap-3 text-sm">
-        <span className="h-1 w-16 overflow-hidden rounded-full bg-control/60">
-          <span
-            className="block h-full bg-ink"
-            style={{ width: `${(stopped.page / stopped.total) * 100}%` }}
-          />
-        </span>
-        Page {stopped.page} of {stopped.total}
+      <span
+        title={`Page ${stopped.page} of ${stopped.total}`}
+        className="shrink-0 text-sm tabular-nums"
+      >
+        {stopped.page} / {stopped.total}
       </span>
     );
   } else if (read) {
-    state = <span className="shrink-0 text-sm">Read</span>;
+    state = (
+      <CheckIcon role="img" aria-label="Read" className="h-4 w-4 shrink-0" />
+    );
   }
   const quiet = read && !stopped && !target;
 
@@ -84,16 +86,20 @@ function ChapterRow({
     >
       <Link
         to={to}
-        className={`flex h-14 items-center gap-4 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface ${target ? 'bg-surface' : ''} ${quiet ? 'text-muted' : ''}`}
+        className={`grid h-14 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-6 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface ${target ? 'bg-surface' : ''} ${quiet ? 'text-muted' : ''}`}
       >
-        <span className="min-w-32 shrink-0 font-semibold tabular-nums">
-          <Found text={chapterLabel(row.title)} term={term} />
+        <span className="flex items-center gap-3">
+          <span className="font-semibold tabular-nums">
+            <Found text={chapterLabel(row.title)} term={term} />
+          </span>
+          {state}
         </span>
-        <span className="min-w-0 flex-1 truncate">
+        <span
+          className={`truncate text-center ${ARABIC.test(row.name ?? '') ? 'text-sm leading-8' : ''}`}
+        >
           <Found text={row.name} term={term} />
         </span>
-        {state}
-        <span className="w-24 shrink-0 text-end text-sm tabular-nums text-muted">
+        <span className="text-end text-sm tabular-nums text-muted">
           {row.date}
         </span>
       </Link>

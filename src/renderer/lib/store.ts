@@ -79,6 +79,8 @@ export type Progress = {
   updatedAt: number;
   /** Paths of finished chapters */
   read: string[];
+  /** Taken off the Continue reading lists, until it is read again */
+  hidden?: boolean;
 };
 
 /** Keyed by `<source>/<manga>` */
@@ -112,6 +114,19 @@ export const prefs = createStore<Prefs>('reader settings', (value) => ({
   ...defaultPrefs,
   ...(value as Partial<Prefs> | null),
 }));
+
+/** What the Continue reading lists show, most recent first */
+export const inProgress = (all: Record<string, Progress>) =>
+  Object.entries(all)
+    .filter(([, item]) => !item.hidden)
+    .sort(([, a], [, b]) => b.updatedAt - a.updatedAt);
+
+/** Keeps the place and the finished chapters, for when it is opened again */
+export const hideProgress = (key: string) =>
+  progress.update((all) => ({
+    ...all,
+    [key]: { ...all[key], hidden: true },
+  }));
 
 /** What AniList answered for each title; null when it doesn't have it */
 export const anilistMatches = createStore<

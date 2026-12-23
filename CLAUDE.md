@@ -36,6 +36,8 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 - `path` in returned objects is the last URL segment (slug), not a full URL. It is used as the route param and passed back to the scraper.
 - 3asq lives at `3asq.online`. Its chapter list is paginated and loaded by POST, and a redirect turns that POST into a GET, so `baseURL` must be the current domain. Some chapters are listed while their images are 404 on the site's own server; the reader reports those as missing.
 
+- Despair (`despair-world.com`) has no HTML to scrape: `ext/despair-manga` reads the site's own JSON. One request returns the whole catalogue (cached for 10 minutes and shared by every screen), a second one a chapter's pages. A few chapters are marked `is_free: false` there, but the site opens them for everyone, so ignore it.
+
 ### Manga sources share pages; anime sources don't
 
 - **Manga** (`pages/manga`, `components/manga`, `components/reader`) is generic over the `:s` route param. `sources/manga.ts` is the registry: each entry in `sites` adapts one `ext` module to the shared types in `types.ts` (`MangaEntry`, `MangaDetails`, `ChapterPages`). Adding a source means one entry there; the pages, search and sidebar read from it. The param for `ext/despair-manga` is `despair`.
@@ -46,7 +48,7 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 
 ### AniList
 
-`lib/anilist.ts` looks series up by title for descriptions, banners, credits, genres and status; covers stay the source's own. A source opts in with `anilist: true` in `sources/manga.ts` (3asq only so far). Titles are matched by similarity, so add wrong matches to `notListed`.
+`lib/anilist.ts` looks series up by title for descriptions, banners, credits, genres, status, type, score, years and total chapters; covers stay the source's own. A source opts in with `anilist: true` in `sources/manga.ts` (3asq and Despair). Titles are matched by similarity, so add wrong matches to `notListed`.
 
 AniList allows 30 lookups a minute and every title in a batched query counts, so only the shelf and the details page use it, not list rows. Matches are kept in `localStorage` for a week. If AniList refuses, the screen still loads and the result is not cached (`markIncomplete`), so the next visit tries again.
 

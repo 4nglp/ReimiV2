@@ -1,28 +1,42 @@
-import { ReactNode, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { MouseEvent, ReactNode, useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import CategoryDialog from './CategoryDialog';
 import Cover from './ui/Cover';
+import Menu from './ui/Menu';
 import {
   AddIcon,
-  AnimeActiveIcon,
-  AnimeIcon,
   CategoryActiveIcon,
   CategoryIcon,
+  ChaptersIcon,
   DownloadsActiveIcon,
   DownloadsIcon,
   Icon,
   LibraryActiveIcon,
   LibraryIcon,
-  MangaActiveIcon,
-  MangaIcon,
+  MoreIcon,
+  RemoveIcon,
   SettingsActiveIcon,
   SettingsIcon,
 } from './ui/icons';
-import { categories, library, progress } from '../lib/store';
+import {
+  categories,
+  hideProgress,
+  inProgress,
+  library,
+  progress,
+} from '../lib/store';
 import { chapterLabel } from '../lib/text';
 import { mangaSources } from '../sources/manga';
 
 const MAX_RECENT = 4;
+
+/** The language a source is translated into */
+const ARABIC = (
+  <abbr title="Arabic" className="no-underline">
+    AR
+  </abbr>
+);
 
 /** An outline and its filled twin, for when the page is open */
 type IconPair = [Icon, Icon];
@@ -30,8 +44,6 @@ type IconPair = [Icon, Icon];
 const icons = {
   library: [LibraryIcon, LibraryActiveIcon],
   category: [CategoryIcon, CategoryActiveIcon],
-  manga: [MangaIcon, MangaActiveIcon],
-  anime: [AnimeIcon, AnimeActiveIcon],
   downloads: [DownloadsIcon, DownloadsActiveIcon],
   settings: [SettingsIcon, SettingsActiveIcon],
 } satisfies Record<string, IconPair>;
@@ -45,14 +57,15 @@ function Item({
   className = '',
 }: {
   to: string;
-  icon: keyof typeof icons;
+  /** Sources go without */
+  icon?: keyof typeof icons;
   children: ReactNode;
   /** Said quietly at the end of the row */
   note?: ReactNode;
   end?: boolean;
   className?: string;
 }) {
-  const [Outline, Filled] = icons[icon];
+  const [Outline, Filled] = icon ? icons[icon] : [];
   return (
     <NavLink
       to={to}
@@ -67,10 +80,11 @@ function Item({
     >
       {({ isActive }) => (
         <>
-          {isActive ? (
-            <Filled aria-hidden className="h-5 w-5 shrink-0" />
-          ) : (
+          {Outline && !isActive && (
             <Outline aria-hidden className="h-5 w-5 shrink-0" />
+          )}
+          {Filled && isActive && (
+            <Filled aria-hidden className="h-5 w-5 shrink-0" />
           )}
           <span className="min-w-0 flex-1 truncate">{children}</span>
           {!!note && (
@@ -106,13 +120,28 @@ function Section({
 
 /** The last few series read, one click from the page they were left on */
 function Recent() {
-  const { pathname } = useLocation();
-  const items = Object.entries(progress.use())
-    .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
-    .slice(0, MAX_RECENT);
-  // The library and the manga home pages already open with this list.
-  const listed = pathname === '/' || !!mangaSources[pathname.slice(1)];
-  if (listed || items.length === 0) return null;
+  const navigate = useNavigate();
+  const items = inProgress(progress.use()).slice(0, MAX_RECENT);
+  const [menu, setMenu] = useState<{
+    key: string;
+    at: { x: number; y: number };
+  } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  if (items.length === 0) return null;
+
+  const openMenu = (e: MouseEvent, key: string) => {
+    e.preventDefault();
+    const box = (e.target as HTMLElement)
+      .closest('[data-menu]')
+      ?.getBoundingClientRect();
+    setMenu({
+      key,
+      at: box
+        ? { x: box.left, y: box.bottom + 4 }
+        : { x: e.clientX, y: e.clientY },
+    });
+  };
 
   return (
     <Section title="Continue reading">
@@ -120,29 +149,80 @@ function Recent() {
         const slash = key.indexOf('/');
         const manga = encodeURIComponent(key.slice(slash + 1));
         const chapter = encodeURIComponent(item.chapterPath);
+        const open = menu?.key === key;
         return (
-          <Link
+          <div
             key={key}
-            to={`/${key.slice(0, slash)}/read/${manga}/${chapter}`}
-            className="flex h-14 shrink-0 items-center gap-3 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface"
+            className="group relative shrink-0"
+            onContextMenu={(e) => openMenu(e, key)}
           >
-            <Cover
-              src={item.posterURL}
+            <Link
+              to={`/${key.slice(0, slash)}/read/${manga}/${chapter}`}
               title={item.title}
-              eager
-              className="h-11 w-[30px] shrink-0 !rounded"
-            />
-            <span className="min-w-0 flex-1">
-              <bdi className="block truncate text-sm font-medium">
-                {item.title}
-              </bdi>
-              <bdi className="block truncate text-xs text-muted">
-                {chapterLabel(item.chapterTitle)}
-              </bdi>
-            </span>
-          </Link>
+              className={`flex h-14 items-center gap-3 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 group-hover:bg-surface ${open ? 'bg-surface' : ''}`}
+            >
+              <Cover
+                src={item.posterURL}
+                title={item.title}
+                eager
+                className="h-11 w-[30px] shrink-0 !rounded"
+              />
+              <span className="min-w-0 flex-1">
+                <bdi className="block truncate text-sm font-medium">
+                  {item.title}
+                </bdi>
+                <span className="flex justify-between gap-2 text-xs text-muted">
+                  <bdi className="truncate">
+                    {chapterLabel(item.chapterTitle)}
+                  </bdi>
+                  {/* Gives its place to the menu button */}
+                  <span
+                    className={`shrink-0 tabular-nums group-focus-within:opacity-0 group-hover:opacity-0 ${open ? 'opacity-0' : ''}`}
+                  >
+                    {item.page} / {item.total}
+                  </span>
+                </span>
+              </span>
+            </Link>
+            <button
+              type="button"
+              data-menu
+              aria-label={`More for ${item.title}`}
+              aria-haspopup="menu"
+              onClick={(e) => openMenu(e, key)}
+              className={`absolute bottom-1.5 end-2 flex h-6 w-6 items-center justify-center rounded text-muted transition-colors hover:bg-line hover:text-ink focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 ${open ? '' : 'opacity-0'}`}
+            >
+              <MoreIcon aria-hidden className="h-[18px] w-[18px]" />
+            </button>
+          </div>
         );
       })}
+      {menu &&
+        // The sidebar's fade would cut it off.
+        createPortal(
+          <Menu
+            at={menu.at}
+            onClose={closeMenu}
+            items={[
+              {
+                label: 'All chapters',
+                icon: ChaptersIcon,
+                onSelect: () => {
+                  const slash = menu.key.indexOf('/');
+                  navigate(
+                    `/${menu.key.slice(0, slash)}/manga/${encodeURIComponent(menu.key.slice(slash + 1))}`,
+                  );
+                },
+              },
+              {
+                label: 'Remove from list',
+                icon: RemoveIcon,
+                onSelect: () => hideProgress(menu.key),
+              },
+            ]}
+          />,
+          document.body,
+        )}
     </Section>
   );
 }
@@ -167,14 +247,17 @@ export default function SideBar() {
             Library
           </Item>
 
-          <Section title="Browse">
-            <Item to="/3asq" icon="manga" note="Manga">
+          <Section title="Manga">
+            <Item to="/3asq" note={ARABIC}>
               {mangaSources['3asq'].name}
             </Item>
-            <Item to="/despair" icon="manga" note="Manga">
+            <Item to="/despair" note={ARABIC}>
               {mangaSources.despair.name}
             </Item>
-            <Item to="/anime4up" icon="anime" note="Anime">
+          </Section>
+
+          <Section title="Anime">
+            <Item to="/anime4up" note={ARABIC}>
               Anime4up
             </Item>
           </Section>

@@ -12,7 +12,14 @@ export type AniListMedia = {
   description: string;
   genres: string[];
   status: string;
+  /** "1989", or "2018 – 2024" once it has ended */
   year: string;
+  /** Manga, Manhwa, Manhua or One-shot */
+  type: string;
+  /** Readers' average, e.g. "9.2 / 10" */
+  score: string;
+  /** AniList only counts them once a series has finished */
+  totalChapters: string;
   author: string;
   artist: string;
 };
@@ -21,10 +28,15 @@ type Media = {
   title: { romaji: string; english?: string; native?: string };
   synonyms: string[];
   bannerImage?: string;
-  description?: string;
+  description?: string | null;
   genres: string[];
   status: string;
   startDate: { year?: number };
+  endDate: { year?: number };
+  averageScore?: number;
+  chapters?: number;
+  format?: string;
+  countryOfOrigin?: string;
   staff: { edges: { role: string; node: { name: { full: string } } }[] };
 };
 
@@ -39,7 +51,8 @@ const SIMILAR_ENOUGH = 0.78;
 
 const FIELDS = `
   title { romaji english native } synonyms bannerImage
-  description(asHtml: false) genres status startDate { year }
+  description(asHtml: false) genres status startDate { year } endDate { year }
+  averageScore chapters format countryOfOrigin
   staff(perPage: 6, sort: RELEVANCE) { edges { role node { name { full } } } }`;
 
 const statuses: Record<string, string> = {
@@ -50,9 +63,24 @@ const statuses: Record<string, string> = {
   NOT_YET_RELEASED: 'Upcoming',
 };
 
+const types: Record<string, string> = {
+  JP: 'Manga',
+  KR: 'Manhwa',
+  CN: 'Manhua',
+  TW: 'Manhua',
+};
+
+function published({ startDate, endDate }: Media) {
+  const start = startDate.year;
+  const end = endDate.year;
+  if (!start) return '';
+  return end && end !== start ? `${start} – ${end}` : String(start);
+}
+
 /** "Kingdom (WAN)" and "Tower Of God s3" are listed without their suffix. */
 const searchTitle = (title: string) =>
   title
+    .replace(/[’‘]/g, "'")
     .replace(/\s*[([][^)\]]*[)\]]/g, '')
     .replace(/\s*[-–]?\s+colou?red$/i, '')
     .replace(/\s+(s|season|part)\s*\d+(?=\s*:|\s*$)/i, '')
@@ -86,6 +114,18 @@ function similarity(a: string, b: string) {
 /** Not on AniList, but another series lists the same name as a synonym */
 const notListed = new Set(['unordinary']);
 
+const MANHWA = ' (Manhwa)';
+
+/** What to look a series up by; some manga and manhwa share a name */
+export const anilistTitle = (title: string, type?: string) =>
+  type === 'Manhwa' ? title + MANHWA : title;
+
+/** Settles which one is meant when several have the very same name */
+function preference(title: string, media: Media) {
+  const korean = title.endsWith(MANHWA) && media.countryOfOrigin === 'KR';
+  return (korean ? 0.002 : 0) + (media.format === 'ONE_SHOT' ? 0 : 0.001);
+}
+
 function bestMatch(title: string, candidates: Media[]) {
   const wanted = normalize(searchTitle(title));
   if (notListed.has(wanted)) return null;
@@ -98,9 +138,13 @@ function bestMatch(title: string, candidates: Media[]) {
       media.title.native,
       ...media.synonyms,
     ];
-    const score = Math.max(
-      ...names.map((name) => (name ? similarity(wanted, normalize(name)) : 0)),
-    );
+    const score =
+      preference(title, media) +
+      Math.max(
+        ...names.map((name) =>
+          name ? similarity(wanted, normalize(name)) : 0,
+        ),
+      );
     if (score > bestScore) {
       best = media;
       bestScore = score;
@@ -109,8 +153,8 @@ function bestMatch(title: string, candidates: Media[]) {
   return best as Media | null;
 }
 
-function plainText(description = '') {
-  const html = description
+function plainText(description?: string | null) {
+  const html = (description ?? '')
     .replace(/~!.*?!~/gs, '')
     .replace(/\s*<br\s*\/?>\s*/gi, '\n');
   const text =
@@ -137,7 +181,15 @@ function toMedia(media: Media): AniListMedia {
     description: plainText(media.description),
     genres: media.genres,
     status: statuses[media.status] ?? '',
-    year: media.startDate.year ? String(media.startDate.year) : '',
+    year: published(media),
+    type:
+      media.format === 'ONE_SHOT'
+        ? 'One-shot'
+        : (types[media.countryOfOrigin ?? ''] ?? ''),
+    score: media.averageScore
+      ? `${(media.averageScore / 10).toFixed(1)} / 10`
+      : '',
+    totalChapters: media.chapters ? String(media.chapters) : '',
     author: credited(/^(story|original (creator|story))/i).join(', '),
     artist: credited(/^(story & art|art)\b(?!.*assist)/i).join(', '),
   };
@@ -196,6 +248,8 @@ export async function findOnAniList(
   const saved = anilistMatches.get();
   const unknown = [...new Set(titles)].filter((title) => {
     const hit = saved[title];
+    // Saved before these details were asked for.
+    if (hit?.media && hit.media.score === undefined) return true;
     return !hit || now - hit.at > (hit.media ? KEEP_MATCH : KEEP_MISS);
   });
 

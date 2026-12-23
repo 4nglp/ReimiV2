@@ -1,15 +1,14 @@
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
-import { progress } from '../../lib/store';
+import { inProgress, progress } from '../../lib/store';
 import { chapterLabel } from '../../lib/text';
 
 const MAX_ITEMS = 6;
 
 /** Series with a chapter in progress, most recent first */
 export default function ContinueReading({ source }: { source?: string }) {
-  const items = Object.entries(progress.use())
+  const items = inProgress(progress.use())
     .filter(([key]) => !source || key.startsWith(`${source}/`))
-    .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
     .slice(0, MAX_ITEMS);
 
   if (items.length === 0) return null;
@@ -19,7 +18,7 @@ export default function ContinueReading({ source }: { source?: string }) {
       <h2 className="mb-4 font-heading text-2xl font-semibold">
         Continue reading
       </h2>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(288px,1fr))] gap-4">
         {items.map(([key, item]) => {
           const slash = key.indexOf('/');
           const from = key.slice(0, slash);
@@ -29,29 +28,33 @@ export default function ContinueReading({ source }: { source?: string }) {
             <li key={key}>
               <Link
                 to={`/${from}/read/${manga}/${chapter}`}
-                className="group flex items-center gap-3 rounded bg-surface p-3"
+                className="group relative flex h-[136px] overflow-hidden rounded-lg bg-surface transition-colors duration-200 hover:bg-line"
               >
                 <Cover
                   src={item.posterURL}
                   title={item.title}
                   eager
-                  className="h-[72px] w-12"
+                  className="h-full w-24 !rounded-none [&>img]:group-hover:scale-105"
                 />
-                <span className="min-w-0 flex-1">
-                  <bdi className="block truncate font-semibold underline-offset-4 group-hover:underline">
+                <span className="flex min-w-0 flex-1 flex-col px-3.5 pb-3.5 pt-3">
+                  <bdi className="line-clamp-3 font-semibold leading-[22px]">
                     {item.title}
                   </bdi>
-                  <span className="mt-1 flex justify-between gap-3 text-sm text-muted">
-                    <span className="truncate">
-                      <bdi>{chapterLabel(item.chapterTitle)}</bdi>
-                    </span>
-                    <span className="shrink-0 tabular-nums">
+                  <span className="mt-auto flex justify-between gap-3 text-sm leading-5">
+                    <bdi className="truncate font-medium">
+                      {chapterLabel(item.chapterTitle)}
+                    </bdi>
+                    <span className="shrink-0 tabular-nums text-muted">
                       {item.page} / {item.total}
                     </span>
                   </span>
-                  <span className="mt-3 block h-1 overflow-hidden rounded-full bg-control/50">
+                  {/* Clear of the cover, which can be as white as the bar */}
+                  <span
+                    aria-hidden
+                    className="mt-2 block h-1 shrink-0 overflow-hidden rounded-full bg-control/50"
+                  >
                     <span
-                      className="block h-full rounded-full bg-spot"
+                      className="block h-full rounded-full bg-ink"
                       style={{ width: `${(item.page / item.total) * 100}%` }}
                     />
                   </span>

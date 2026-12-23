@@ -41,6 +41,7 @@ export type MangaEntry = {
   author?: string;
   status?: string;
   description?: string;
+  type?: string;
 };
 export type MangaInfo = {
   title: string;
@@ -54,6 +55,10 @@ export type MangaInfo = {
   artist?: string;
   status?: string;
   pubYear?: string;
+  type?: string;
+  score?: string;
+  /** How many the original has, to compare with what the source lists */
+  totalChapters?: string;
 };
 export type MangaDetails = MangaInfo & { chapters: ChapterLink[] };
 export type ChapterPages = { title: string; pages: string[] };
