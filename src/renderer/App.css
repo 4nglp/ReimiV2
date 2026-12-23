@@ -244,6 +244,16 @@
     transform: scale(0.9);
   }
 
+  /* The player is looking for a video; there is no telling how long. */
+  .sweep {
+    animation: sweep 1.2s ease-in-out infinite alternate;
+  }
+
+  /* Short waits come and go without being mentioned. */
+  .late {
+    animation: fade-in 200ms ease 400ms backwards;
+  }
+
   .fade-in {
     animation: fade-in 200ms theme('transitionTimingFunction.out') backwards;
   }
@@ -252,6 +262,12 @@
 @keyframes skeleton {
   to {
     opacity: 0.5;
+  }
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(200%);
   }
 }
 
@@ -285,6 +301,11 @@
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
+  }
+
+  .sweep {
+    width: 100%;
+    animation: skeleton 1.2s ease-in-out infinite alternate;
   }
 
   .btn:active:not(:disabled),

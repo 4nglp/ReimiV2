@@ -59,10 +59,11 @@ function AppRoutes() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [main, scrolled] = useScrollMemory();
-  const reading = /^\/[^/]+\/read\//.test(pathname);
+  // The reader and the player take the whole window.
+  const reading = /^\/([^/]+\/read|es)\//.test(pathname);
 
   useEffect(() => {
-    // The reader decides for itself what Escape does.
+    // They decide for themselves what Escape does.
     if (reading) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
       if (

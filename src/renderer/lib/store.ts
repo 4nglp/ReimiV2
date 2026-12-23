@@ -127,6 +127,11 @@ export type Prefs = {
   /** How chapter lists are sorted */
   chapterOrder: 'newest' | 'oldest';
   episodeOrder: 'newest' | 'oldest';
+  /** Whether episodes open in fullscreen */
+  playerFullscreen: boolean;
+  /** 0 to 1 */
+  volume: number;
+  speed: number;
 };
 
 const defaultPrefs: Prefs = {
@@ -136,6 +141,9 @@ const defaultPrefs: Prefs = {
   fullscreen: true,
   chapterOrder: 'newest',
   episodeOrder: 'oldest',
+  playerFullscreen: true,
+  volume: 1,
+  speed: 1,
 };
 
 export const prefs = createStore<Prefs>('reader settings', (value) => ({

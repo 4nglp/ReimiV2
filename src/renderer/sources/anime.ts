@@ -4,6 +4,7 @@ import { AniListAnime, findMovie, findSeasons } from '../lib/anilistAnime';
 import { normalize } from '../lib/anilist';
 import { englishGenre, englishStatus, latin } from '../lib/english';
 import { load, markIncomplete } from '../lib/load';
+import { safeDecode } from '../lib/text';
 
 /** Animerco for the titles, episodes and covers; AniList for the rest */
 
@@ -20,6 +21,8 @@ export type AnimeSeason = AnimeInfo & {
   /** The page of all its seasons, and what its progress is kept under */
   series: string;
   eps: Ep[];
+  /** Its number on MyAnimeList */
+  malId?: number | null;
 };
 export type SeasonSummary = {
   /** "Season 2" */
@@ -84,9 +87,32 @@ export async function getSeason(path: string): Promise<AnimeSeason> {
       path,
       series: season.series,
       eps: season.eps,
+      malId: season.malId,
     },
     complete,
   );
+}
+
+/** The season an episode is in, which its own page doesn't say */
+export async function getSeasonOf(series: string, episode: string) {
+  const { seasons } = await load(`scraped:animerco/animes/${series}`, () =>
+    animerco.getAnimes(series),
+  );
+  // "bleach-season-2-episode-3" most likely belongs to "bleach-season-2".
+  const likely = (path: string) =>
+    episode.startsWith(`${safeDecode(path)}-`) ? path.length : 0;
+  const paths = seasons
+    .map(({ path }) => path)
+    .sort((a, b) => likely(b) - likely(a));
+  const has = ({ eps }: { eps: Ep[] }) =>
+    eps.some(({ path }) => safeDecode(path) === episode);
+
+  if (paths[0] && has(await scrapeSeason(paths[0]))) return getSeason(paths[0]);
+  const rest = await Promise.allSettled(paths.slice(1).map(scrapeSeason));
+  const at = rest.findIndex(
+    (page) => page.status === 'fulfilled' && has(page.value),
+  );
+  return at === -1 ? null : getSeason(paths[at + 1]);
 }
 
 /** The seasons the site pins, then the newest ones it added */

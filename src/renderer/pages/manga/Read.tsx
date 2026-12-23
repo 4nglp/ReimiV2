@@ -13,14 +13,14 @@ import ChapterLoading from '../../components/reader/ChapterLoading';
 import PagedView, { ViewHandle } from '../../components/reader/PagedView';
 import Scrubber, { STRIP } from '../../components/reader/Scrubber';
 import StripView from '../../components/reader/StripView';
+import { BarButton, BarHeading, releaseFocus } from '../../components/ui/Bar';
 import Segmented from '../../components/ui/Segmented';
 import {
-  BackIcon,
   ChaptersIcon,
   ExitFullscreenIcon,
   FullscreenIcon,
-  NextIcon,
-  PreviousIcon,
+  SkipNextIcon,
+  SkipPreviousIcon,
 } from '../../components/ui/icons';
 import { LoadError, Message } from '../../components/ui/States';
 import {
@@ -154,9 +154,12 @@ function Reader({
   const top = pointed === 'top' || focused === 'top';
   const bottom = pointed === 'bottom' || focused === 'bottom';
 
+  const openLink = (chapter?: ChapterLink) =>
+    chapter && onOpen(safeDecode(chapter.path));
+
   const turn = (step: 1 | -1) => {
     if (step === 1 && page > total) {
-      if (next) onOpen(safeDecode(next.path));
+      openLink(next);
       return;
     }
     setPage(Math.max(1, page + step));
@@ -199,6 +202,8 @@ function Reader({
       NumpadSubtract: () => view.current?.zoom(-1),
       KeyF: onFullscreen,
       KeyC: () => setDrawer(true),
+      KeyN: () => openLink(next),
+      KeyV: () => openLink(previous),
     };
     if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
       actions.Space = () => turn(e.shiftKey ? -1 : 1);
@@ -220,20 +225,23 @@ function Reader({
       series={details?.title}
       posterURL={details?.posterURL}
       next={next}
-      onNext={() => next && onOpen(safeDecode(next.path))}
+      onNext={() => openLink(next)}
       onLeave={onLeave}
     />
   );
   const { name } = splitChapterTitle(title);
   const shown = Math.min(page, total);
-  const slide =
-    'motion-move transition-[transform,opacity] duration-200 ease-out';
+  const about = name ? `${chapterLabel(title)} - ${name}` : chapterLabel(title);
+  // The pages behind can be clicked everywhere but on the controls.
+  const bar = (visible: boolean) =>
+    `pointer-events-none absolute inset-x-0 flex items-center transition-opacity duration-200 ${visible ? '[&>*]:pointer-events-auto' : 'opacity-0'}`;
 
   return (
     <div
       className={`absolute inset-0 ${resting && !top && !bottom ? 'cursor-none' : ''}`}
       onMouseMove={onMouseMove}
       onMouseLeave={() => setPointed(null)}
+      onClick={releaseFocus}
     >
       {/* Ends above the page bar, which never covers the page */}
       <div className="absolute inset-x-0 bottom-6 top-0">
@@ -260,102 +268,75 @@ function Reader({
       </div>
 
       <div
-        className={`absolute inset-x-0 top-0 z-20 flex h-16 items-center gap-3 bg-paper/95 px-5 ${slide} ${top ? '' : 'pointer-events-none -translate-y-full opacity-0'}`}
+        data-bar
+        className={`top-0 z-20 gap-2 bg-gradient-to-b from-black via-black/85 to-transparent px-5 pb-14 pt-5 ${bar(top)}`}
         {...reveal('top')}
       >
-        <button
-          type="button"
-          title="Back (Esc)"
-          onClick={onLeave}
-          className="btn -ms-2 px-3 text-muted hover:text-ink"
-        >
-          <BackIcon aria-hidden className="h-[18px] w-[18px]" />
-          Back
-        </button>
-        <div className="me-auto min-w-0">
-          <h1 className="truncate font-medium leading-6">
-            <bdi>{details?.title ?? safeDecode(manga)}</bdi>
-          </h1>
-          <p className="truncate text-sm text-muted">
-            <bdi>{chapterLabel(title)}</bdi>
-            {name && (
-              <>
-                {': '}
-                <bdi>{name}</bdi>
-              </>
-            )}
-          </p>
-        </div>
-        <Segmented
-          label="View"
-          value={settings.mode === 'strip' ? 'strip' : settings.fit}
-          onChange={(value) => {
-            setPage(shown);
-            setPref(
-              value === 'strip'
-                ? { mode: 'strip' }
-                : { mode: 'paged', fit: value },
-            );
-          }}
-          options={[
-            { value: 'screen', label: 'Fit page' },
-            { value: 'width', label: 'Fit width' },
-            { value: 'strip', label: 'Strip' },
-          ]}
+        <BarHeading
+          title={details?.title ?? safeDecode(manga)}
+          label={about}
+          onBack={onLeave}
         />
-        <button
-          type="button"
-          title={isFullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}
-          aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          onClick={onFullscreen}
-          className="btn btn-icon text-muted hover:text-ink"
-        >
-          {isFullscreen ? (
-            <ExitFullscreenIcon aria-hidden className="h-5 w-5" />
-          ) : (
-            <FullscreenIcon aria-hidden className="h-5 w-5" />
-          )}
-        </button>
-        <button
-          type="button"
-          title="Chapters (C)"
-          disabled={!details}
-          onClick={() => setDrawer(true)}
-          className="btn btn-quiet"
-        >
-          <ChaptersIcon aria-hidden className="h-[18px] w-[18px]" />
-          Chapters
-        </button>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-20" {...reveal('bottom')}>
         <div
-          className={`absolute inset-x-0 bottom-full flex h-14 items-center justify-between bg-paper/95 px-4 ${slide} ${bottom ? '' : 'pointer-events-none translate-y-2 opacity-0'}`}
+          data-bar
+          className={`bottom-full gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${bar(bottom)}`}
         >
-          {previous ? (
-            <button
-              type="button"
-              aria-label={`Previous: ${chapterLabel(previous.title)}`}
-              onClick={() => onOpen(safeDecode(previous.path))}
-              className="btn -ms-3 px-3 text-muted hover:text-ink"
-            >
-              <PreviousIcon aria-hidden className="h-4 w-4" />
-              <bdi>{chapterLabel(previous.title)}</bdi>
-            </button>
-          ) : (
-            <span />
-          )}
-          {next && (
-            <button
-              type="button"
-              aria-label={`Next: ${chapterLabel(next.title)}`}
-              onClick={() => onOpen(safeDecode(next.path))}
-              className="btn -me-3 px-3 text-muted hover:text-ink"
-            >
-              <bdi>{chapterLabel(next.title)}</bdi>
-              <NextIcon aria-hidden className="h-4 w-4" />
-            </button>
-          )}
+          <BarButton
+            icon={SkipPreviousIcon}
+            label="Previous chapter"
+            hint={previous && chapterLabel(previous.title)}
+            keys="V"
+            disabled={!previous}
+            onClick={() => openLink(previous)}
+          >
+            Previous
+          </BarButton>
+          <BarButton
+            icon={SkipNextIcon}
+            label="Next chapter"
+            hint={next && chapterLabel(next.title)}
+            keys="N"
+            disabled={!next}
+            onClick={() => openLink(next)}
+          >
+            Next
+          </BarButton>
+          <span className="!pointer-events-none flex-1" />
+          <Segmented
+            label="View"
+            value={settings.mode === 'strip' ? 'strip' : settings.fit}
+            onChange={(value) => {
+              setPage(shown);
+              setPref(
+                value === 'strip'
+                  ? { mode: 'strip' }
+                  : { mode: 'paged', fit: value },
+              );
+            }}
+            options={[
+              { value: 'screen', label: 'Fit page' },
+              { value: 'width', label: 'Fit width' },
+              { value: 'strip', label: 'Strip' },
+            ]}
+          />
+          <BarButton
+            icon={ChaptersIcon}
+            label="Chapters"
+            keys="C"
+            disabled={!details}
+            onClick={() => setDrawer(true)}
+          >
+            Chapters
+          </BarButton>
+          <BarButton
+            icon={isFullscreen ? ExitFullscreenIcon : FullscreenIcon}
+            label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            keys="F"
+            onClick={onFullscreen}
+          />
         </div>
         <div className={`relative ${STRIP}`}>
           <Scrubber

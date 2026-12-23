@@ -1,5 +1,6 @@
 import ChapterCard from './ChapterCard';
 import { STRIP, segmentGap } from './Scrubber';
+import { BarButton } from '../ui/Bar';
 import Cover from '../ui/Cover';
 import { BackIcon } from '../ui/icons';
 import { prefs } from '../../lib/store';
@@ -41,16 +42,8 @@ export default function ChapterLoading({
   return (
     // Prefetched chapters open at once, so this waits before appearing.
     <div className="fade-in absolute inset-0 flex flex-col [animation-delay:150ms]">
-      <div className="absolute inset-x-0 top-0 flex h-16 items-center px-5">
-        <button
-          type="button"
-          title="Back (Esc)"
-          onClick={onLeave}
-          className="btn -ms-2 px-3 text-muted hover:text-ink"
-        >
-          <BackIcon aria-hidden className="h-[18px] w-[18px]" />
-          Back
-        </button>
+      <div className="absolute left-5 top-5">
+        <BarButton icon={BackIcon} label="Back" keys="Esc" onClick={onLeave} />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center">

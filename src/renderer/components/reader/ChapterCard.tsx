@@ -1,6 +1,9 @@
 import { ReactNode } from 'react';
 
-/** A cover beside a chapter's name: how the reader opens and ends one */
+/**
+ * A cover beside a chapter's name: how the reader opens and ends one, and how
+ * the player opens an episode
+ */
 export default function ChapterCard({
   cover,
   above,
