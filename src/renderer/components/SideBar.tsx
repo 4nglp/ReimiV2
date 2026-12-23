@@ -257,8 +257,8 @@ export default function SideBar() {
           </Section>
 
           <Section title="Anime">
-            <Item to="/anime4up" note={ARABIC}>
-              Anime4up
+            <Item to="/animerco" note={ARABIC}>
+              Animerco
             </Item>
           </Section>
 

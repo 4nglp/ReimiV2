@@ -5,9 +5,16 @@ import React, {
   ReactNode,
   useLayoutEffect,
 } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { getMp4EmbedUrl, getEpisodeControls } from '../../ext/animerco';
-import { EpisodeControls } from '../../ext/animerco/types';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import {
+  getCopies,
+  getVideo,
+  getEpisodeControls,
+  pageURL,
+} from '../../ext/animerco';
+import { Copy, EpisodeControls } from '../../ext/animerco/types';
+import { Message } from '../../components/ui/States';
+import { BackIcon, NextIcon, PreviousIcon } from '../../components/ui/icons';
 
 function Container({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -34,13 +41,28 @@ interface CtxProps {
   x: number;
   y: number;
   onClose: () => void;
+  copies: Copy[];
+  cur: string;
+  onCopy: (copy: Copy) => void;
   ep: EpisodeControls | null;
   nav: (p: string) => void;
   speed: number;
-  onSpeed: (s: number) => void;
+  /** Left out when the player isn't ours */
+  onSpeed?: (s: number) => void;
 }
 
-function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
+function ContextMenu({
+  x,
+  y,
+  onClose,
+  copies,
+  cur,
+  onCopy,
+  ep,
+  nav,
+  speed,
+  onSpeed,
+}: CtxProps) {
   const r = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x: -1000, y: -1000 });
 
@@ -111,9 +133,24 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
       <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
         Servers
       </div>
-      <div className="w-full px-4 py-3 text-sm flex items-center justify-center bg-white/10 text-white font-medium">
-        Mp4Upload
-      </div>
+      {copies.map((copy) => (
+        <button
+          key={copy.label}
+          type="button"
+          aria-pressed={copy.label === cur}
+          onClick={() => {
+            onCopy(copy);
+            onClose();
+          }}
+          className={`w-full px-4 py-3 text-sm flex items-center justify-center transition ${
+            copy.label === cur
+              ? 'bg-white/10 text-white font-medium'
+              : 'text-gray-300 hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          {copy.label}
+        </button>
+      ))}
       {ep && (ep.previousEp || ep.nextEp || ep.backToDetails) && (
         <div className="border-t border-white/20 mt-2 pt-2">
           <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
@@ -155,73 +192,77 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
           )}
         </div>
       )}
-      <div className="border-t border-white/20 mt-2 pt-2">
-        <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-          Playback speed
-        </div>
-        <div className="px-4 py-3">
-          <div className="flex items-center justify-center space-x-2 mb-2">
-            <span className="text-base text-gray-300">0.5x</span>
-            <input
-              type="range"
-              min="0.5"
-              max="2"
-              step="0.5"
-              value={speed}
-              onChange={(e) => onSpeed(parseFloat(e.target.value))}
-              className="flex-1 h-2 rounded-lg appearance-none cursor-pointer slider accent-white"
-              style={{
-                background: `linear-gradient(to right,
+      {onSpeed && (
+        <>
+          <div className="border-t border-white/20 mt-2 pt-2">
+            <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
+              Playback speed
+            </div>
+            <div className="px-4 py-3">
+              <div className="flex items-center justify-center space-x-2 mb-2">
+                <span className="text-base text-gray-300">0.5x</span>
+                <input
+                  type="range"
+                  min="0.5"
+                  max="2"
+                  step="0.5"
+                  value={speed}
+                  onChange={(e) => onSpeed(parseFloat(e.target.value))}
+                  className="flex-1 h-2 rounded-lg appearance-none cursor-pointer slider accent-white"
+                  style={{
+                    background: `linear-gradient(to right,
               white 0%,
               white ${((speed - 0.5) / 1.5) * 100}%,
               rgba(255,255,255,0.3) ${((speed - 0.5) / 1.5) * 100}%,
               rgba(255,255,255,0.3) 100%)`,
-              }}
-            />
-            <span className="text-base text-gray-300">2x</span>
+                  }}
+                />
+                <span className="text-base text-gray-300">2x</span>
+              </div>
+              <div className="text-center text-white text-base font-medium">
+                {speed}x
+              </div>
+            </div>
           </div>
-          <div className="text-center text-white text-base font-medium">
-            {speed}x
+          <div className="border-t border-white/20 mt-2 pt-2">
+            <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
+              Keyboard shortcuts
+            </div>
+            <div className="px-4 py-2 text-xs text-gray-300 space-y-1">
+              <div className="flex justify-between">
+                <span>Play / pause</span>
+                <span className="bg-white/20 px-2 py-1 rounded font-mono">
+                  SPACE
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Forward 5 seconds</span>
+                <span className="bg-white/20 px-2 py-1 rounded font-mono">
+                  D / →
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Back 5 seconds</span>
+                <span className="bg-white/20 px-2 py-1 rounded font-mono">
+                  A / ←
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Volume up</span>
+                <span className="bg-white/20 px-2 py-1 rounded font-mono">
+                  W / ↑
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Volume down</span>
+                <span className="bg-white/20 px-2 py-1 rounded font-mono">
+                  S / ↓
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <div className="border-t border-white/20 mt-2 pt-2">
-        <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-          Keyboard shortcuts
-        </div>
-        <div className="px-4 py-2 text-xs text-gray-300 space-y-1">
-          <div className="flex justify-between">
-            <span>Play / pause</span>
-            <span className="bg-white/20 px-2 py-1 rounded font-mono">
-              SPACE
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span>Forward 5 seconds</span>
-            <span className="bg-white/20 px-2 py-1 rounded font-mono">
-              D / →
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span>Back 5 seconds</span>
-            <span className="bg-white/20 px-2 py-1 rounded font-mono">
-              A / ←
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span>Volume up</span>
-            <span className="bg-white/20 px-2 py-1 rounded font-mono">
-              W / ↑
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span>Volume down</span>
-            <span className="bg-white/20 px-2 py-1 rounded font-mono">
-              S / ↓
-            </span>
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }
@@ -370,8 +411,12 @@ function ProgressBar({ time, duration, onSeek }: ProgressBarProps) {
 
 export default function Mp4(): JSX.Element {
   const { t } = useParams();
+  const movie = useLocation().pathname.startsWith('/es/movies/');
+  const kind = movie ? 'movies' : 'episodes';
   const navigate = useNavigate();
   const [url, setUrl] = useState('');
+  const [copies, setCopies] = useState<Copy[]>([]);
+  const [cur, setCur] = useState('');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [ep, setEp] = useState<EpisodeControls | null>(null);
@@ -393,25 +438,91 @@ export default function Mp4(): JSX.Element {
   const curTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** Copies already tried, so a broken one isn't picked again by itself */
+  const tried = useRef(new Set<string>());
+  /** Where to continue after changing to another copy */
+  const resumeAt = useRef(0);
+  /** Goes up with every request, so a late answer to an old one is ignored */
+  const request = useRef(0);
+  const latest = useRef(t);
+  latest.current = t;
+
+  const flash = (text: string, duration: number) => {
+    setSkipMsg(text);
+    if (skipTimer.current) clearTimeout(skipTimer.current);
+    skipTimer.current = setTimeout(() => setSkipMsg(null), duration);
+  };
+
+  const drop = (label: string) =>
+    setCopies((list) => list.filter((entry) => entry.label !== label));
+
+  /** Plays the best copy that still works */
+  const playFirst = async (list: Copy[]) => {
+    request.current += 1;
+    const id = request.current;
+    for (const copy of list.filter(({ label }) => !tried.current.has(label))) {
+      tried.current.add(copy.label);
+      try {
+        const next = await getVideo(copy);
+        if (id !== request.current) return;
+        setUrl(next);
+        setCur(copy.label);
+        return;
+      } catch (error) {
+        console.error(error);
+        if (id !== request.current) return;
+        drop(copy.label);
+      }
+    }
+    setErr('No copy could be played');
+  };
+
   const load = async () => {
     if (!t) {
       setErr('Episode ID missing');
       setLoading(false);
       return;
     }
+    request.current += 1;
+    const id = request.current;
     setLoading(true);
     setErr('');
+    tried.current.clear();
+    resumeAt.current = 0;
     try {
-      const { src: embedUrl } = await getMp4EmbedUrl(t);
-      const pageRes = await fetch(embedUrl);
-      const html = await pageRes.text();
-      const pos = html.indexOf('src:') + 6;
-      const videoUrl = html.slice(pos, html.indexOf('"', pos));
-      setUrl(videoUrl);
+      const list = await getCopies(t, kind);
+      if (id !== request.current) return;
+      setCopies(list);
+      await playFirst(list);
     } catch {
-      setErr('Failed to load video');
-    } finally {
-      setLoading(false);
+      if (latest.current === t) setErr('Failed to load video');
+    }
+    // Another episode may have been opened meanwhile
+    if (latest.current === t) setLoading(false);
+  };
+
+  const pick = async ({ label }: Copy) => {
+    if (!t || label === cur) return;
+    request.current += 1;
+    const id = request.current;
+    flash(label, 1500);
+    try {
+      // The addresses may have expired since the episode was opened
+      const copy = (await getCopies(t, kind)).find(
+        (entry) => entry.label === label,
+      );
+      if (!copy) throw new Error('Copy is gone');
+      const next = await getVideo(copy);
+      if (id !== request.current) return;
+      tried.current.add(label);
+      resumeAt.current = vid.current?.currentTime ?? resumeAt.current;
+      setUrl(next);
+      setCur(label);
+    } catch (error) {
+      console.error(error);
+      if (id !== request.current) return;
+      drop(label);
+      flash(`${label} was removed`, 2500);
     }
   };
 
@@ -430,6 +541,7 @@ export default function Mp4(): JSX.Element {
   };
 
   const wheel = (e: WheelEvent) => {
+    if (!vid.current) return;
     e.preventDefault();
     setVol((prev) => {
       const next = Math.max(0, Math.min(1, prev - Math.sign(e.deltaY) * 0.05));
@@ -460,9 +572,7 @@ export default function Mp4(): JSX.Element {
     const next = Math.max(0, Math.min(dur, vid.current.currentTime + sec));
     vid.current.currentTime = next;
     setTime(next);
-    setSkipMsg(`${sec > 0 ? '+' : ''}${sec}s`);
-    if (skipTimer.current) clearTimeout(skipTimer.current);
-    skipTimer.current = setTimeout(() => setSkipMsg(null), 600);
+    flash(`${sec > 0 ? '+' : ''}${sec}s`, 600);
   };
 
   const adjustVolume = (delta: number) => {
@@ -492,11 +602,14 @@ export default function Mp4(): JSX.Element {
 
   useEffect(() => {
     load();
-    loadEp();
+    // A movie has no other episodes to go to
+    if (!movie) loadEp();
   }, [t]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // Another player is showing: only moving between episodes is ours
+      if (!vid.current && !['KeyN', 'KeyV', 'KeyB'].includes(e.code)) return;
       if (
         [
           'Space',
@@ -552,11 +665,126 @@ export default function Mp4(): JSX.Element {
     };
   }, [dur, ep, navigate]);
 
+  const embedded = copies.some(({ label, embed }) => embed && label === cur);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen bg-black">
         <div className="animate-spin h-10 w-10 rounded-full border-4 border-white border-t-transparent" />
       </div>
+    );
+  }
+
+  if (err) {
+    return (
+      <div className="px-8">
+        <Message
+          title={`This ${movie ? 'movie' : 'episode'} can't be played here`}
+          action={
+            <div className="flex gap-3">
+              <a
+                href={pageURL(t ?? '', kind)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary"
+              >
+                Watch on Animerco
+              </a>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => navigate(-1)}
+              >
+                Go back
+              </button>
+            </div>
+          }
+        >
+          Its videos were removed from the servers Reimi can play. Animerco may
+          still have it on another one, which opens in your browser.
+        </Message>
+      </div>
+    );
+  }
+
+  const menu = ctx && (
+    <ContextMenu
+      x={ctx.x}
+      y={ctx.y}
+      onClose={() => setCtx(null)}
+      copies={copies}
+      cur={cur}
+      onCopy={pick}
+      ep={ep}
+      nav={navigate}
+      speed={speed}
+      onSpeed={embedded ? undefined : setPlaybackSpeed}
+    />
+  );
+
+  if (embedded) {
+    return (
+      <Container>
+        <div className="flex h-full w-full flex-col">
+          {/* Above the player, which keeps the mouse and keys to itself */}
+          <div className="flex h-14 shrink-0 items-center gap-2 px-4">
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => navigate(-1)}
+            >
+              <BackIcon aria-hidden className="h-[18px] w-[18px]" />
+              Back
+            </button>
+            <p className="min-w-0 flex-1 truncate px-2 font-semibold">
+              <bdi>{ep?.epTitle}</bdi>
+            </p>
+            {ep?.previousEp && (
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => navigate(`/es/${ep.previousEp}`)}
+              >
+                <PreviousIcon aria-hidden className="-ms-1 h-4 w-4" />
+                Previous
+              </button>
+            )}
+            {ep?.nextEp && (
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => navigate(`/es/${ep.nextEp}`)}
+              >
+                Next
+                <NextIcon aria-hidden className="-me-1 h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={(e) => setCtx({ x: e.clientX, y: e.clientY })}
+            >
+              {cur}
+            </button>
+          </div>
+          <iframe
+            key={url}
+            src={url}
+            title="Mega player"
+            allow="autoplay; fullscreen"
+            allowFullScreen
+            className="min-h-0 w-full flex-1"
+          />
+        </div>
+        {skipMsg && (
+          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+            <span className="rounded-lg bg-black/60 px-8 py-4 text-4xl font-bold text-white">
+              {skipMsg}
+            </span>
+          </div>
+        )}
+        {menu}
+      </Container>
     );
   }
 
@@ -605,31 +833,31 @@ export default function Mp4(): JSX.Element {
           </div>
         )}
 
-        {err ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-red-400">
-            <p>{err}</p>
-            <p className="text-sm opacity-70 mt-2">Right-click to open menu</p>
-          </div>
-        ) : (
-          <video
-            ref={vid}
-            key={url}
-            src={url}
-            className="w-full h-full bg-black"
-            autoPlay
-            preload="metadata"
-            controls={false}
-            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-            onDurationChange={(e) => setDur(e.currentTarget.duration)}
-            onLoadedMetadata={(e) => {
-              setDur(e.currentTarget.duration);
-              setVol(e.currentTarget.volume);
-              e.currentTarget.playbackRate = speed;
-            }}
-            onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
-          />
-        )}
+        <video
+          ref={vid}
+          key={url}
+          src={url}
+          className="w-full h-full bg-black"
+          autoPlay
+          preload="metadata"
+          controls={false}
+          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+          onDurationChange={(e) => setDur(e.currentTarget.duration)}
+          onLoadedMetadata={(e) => {
+            setDur(e.currentTarget.duration);
+            setVol(e.currentTarget.volume);
+            e.currentTarget.playbackRate = speed;
+            if (resumeAt.current)
+              e.currentTarget.currentTime = resumeAt.current;
+          }}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onError={(e) => {
+            resumeAt.current = e.currentTarget.currentTime || resumeAt.current;
+            drop(cur);
+            playFirst(copies);
+          }}
+        />
 
         {showCtrl && dur > 0 && (
           <div className="absolute bottom-0 left-4 right-4 z-20">
@@ -668,17 +896,7 @@ export default function Mp4(): JSX.Element {
           </div>
         )}
 
-        {ctx && (
-          <ContextMenu
-            x={ctx.x}
-            y={ctx.y}
-            onClose={() => setCtx(null)}
-            ep={ep}
-            nav={navigate}
-            speed={speed}
-            onSpeed={setPlaybackSpeed}
-          />
-        )}
+        {menu}
       </div>
     </Container>
   );

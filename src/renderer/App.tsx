@@ -15,6 +15,7 @@ import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
 import AnimeRco from './pages/animerco/AnimeRco';
 import SideBar from './components/SideBar';
+import { Message } from './components/ui/States';
 import TopBar from './components/TopBar';
 import SearchPage from './pages/animerco/AnimeRcoSearchResults';
 import Animes from './pages/animerco/Animes';
@@ -25,10 +26,6 @@ import Home from './pages/manga/Home';
 import Details from './pages/manga/Details';
 import Read from './pages/manga/Read';
 import Testing from './pages/Testing';
-import Anime4up from './pages/anime4up/Home';
-import AnimeDetails from './pages/anime4up/AnimeDetails';
-import SearchPageA4U from './pages/anime4up/SearchResults';
-import WatchA4U from './pages/anime4up/Watch';
 import SearchPageManga from './pages/manga/Search';
 
 /** Keeps each history entry's scroll position so going back lands in place. */
@@ -105,16 +102,23 @@ function AppRoutes() {
             <Route path="/animerco/animes/:a" element={<Animes />} />
             <Route path="/animerco/seasons/:s" element={<Seasons />} />
             <Route path="/es/:t" element={<Mp4 />} />
+            <Route path="/es/movies/:t" element={<Mp4 />} />
             {/* Manga */}
             <Route path="/:s" element={<Home />} />
             <Route path="/:s/manga/:m/" element={<Details />} />
             <Route path="/:s/read/:m/:n" element={<Read />} />
             <Route path="/:s/search/" element={<SearchPageManga />} />
-            {/* Anime4up */}
-            <Route path="/anime4up" element={<Anime4up />} />
-            <Route path="/anime4up/anime/:a" element={<AnimeDetails />} />
-            <Route path="/anime4up/search" element={<SearchPageA4U />} />
-            <Route path="/anime4up/watch/:t" element={<WatchA4U />} />
+            {/* Library titles from sources that were removed */}
+            <Route
+              path="*"
+              element={
+                <div className="px-8">
+                  <Message title="This source is no longer available">
+                    Look for the same title on another source from the sidebar.
+                  </Message>
+                </div>
+              }
+            />
           </Routes>
         </main>
       </div>

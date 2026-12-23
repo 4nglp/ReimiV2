@@ -4,16 +4,33 @@ import EpisodeCardSkeleton from './EpisodeCardSkeleton';
 import { LoadError } from '../ui/States';
 import { peek, remember } from '../../lib/load';
 import { episodeLabel } from '../../lib/text';
-import { getLatestEpisodes } from '../../ext/anime4up';
-import { LatestEpisode } from '../../ext/anime4up/types';
+
+type LatestEpisode = {
+  title: string;
+  path: string;
+  coverURL: string;
+  episode: string;
+};
 
 type Feed = { entries: LatestEpisode[]; page: number; done: boolean };
 
 const emptyFeed: Feed = { entries: [], page: 0, done: false };
 
-const cacheKey = 'latest:anime4up';
+type LatestEpisodesProps = {
+  source: string;
+  load: (page: number) => Promise<LatestEpisode[]>;
+  watchPath: (episode: string) => string;
+  /** The source shows pictures from the episode instead of covers */
+  wide?: boolean;
+};
 
-export default function LatestEpisodesA4U() {
+export default function LatestEpisodes({
+  source,
+  load,
+  watchPath,
+  wide = false,
+}: LatestEpisodesProps) {
+  const cacheKey = `latest:${source}`;
   const [feed, setFeed] = useState<Feed>(
     () => peek<Feed>(cacheKey) ?? emptyFeed,
   );
@@ -35,7 +52,7 @@ export default function LatestEpisodesA4U() {
     setFailed(false);
     try {
       const page = feed.page + 1;
-      const batch = await getLatestEpisodes(page);
+      const batch = await load(page);
       // Episodes move between pages when the site updates while scrolling.
       const seen = new Set(feed.entries.map((entry) => entry.path));
       const fresh = batch.filter((entry) => !seen.has(entry.path));
@@ -52,7 +69,7 @@ export default function LatestEpisodesA4U() {
     } finally {
       busy.current = false;
     }
-  }, [feed]);
+  }, [feed, load, cacheKey]);
 
   useEffect(() => {
     if (!sentinel.current || feed.done || failed) return undefined;
@@ -75,23 +92,26 @@ export default function LatestEpisodesA4U() {
       <h2 className="mb-4 font-heading text-2xl font-semibold">
         Latest episodes
       </h2>
-      <div className="grid grid-cols-3 gap-x-6 gap-y-8 xl:grid-cols-6">
+      <div
+        className={`grid grid-cols-3 gap-x-6 gap-y-8 ${wide ? 'xl:grid-cols-4' : 'xl:grid-cols-6'}`}
+      >
         {feed.entries.map((entry) => (
           <EpisodeCard
             key={entry.path}
-            to={`/anime4up/watch/${entry.path}`}
+            to={watchPath(entry.path)}
             title={entry.title}
             posterURL={entry.coverURL}
             episode={episodeLabel(entry.episode)}
+            wide={wide}
           />
         ))}
         {!feed.done &&
           !failed &&
           Array.from({ length: feed.page === 0 ? 12 : 6 }, (_, i) => (
-            <EpisodeCardSkeleton key={i} />
+            <EpisodeCardSkeleton key={i} wide={wide} />
           ))}
       </div>
-      {failed && <LoadError source="Anime4up" retry={loadMore} />}
+      {failed && <LoadError source={source} retry={loadMore} />}
       <div ref={sentinel} />
     </section>
   );

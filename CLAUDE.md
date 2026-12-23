@@ -21,7 +21,7 @@ npx jest src/__tests__/App.test.tsx -t "should render"   # single test
 
 The checks do not pass on a clean tree, so compare against the baseline rather than expecting green:
 
-- **tsc**: existing errors in `src/main/main.ts` (mostly implicit `any`), plus four in `ext/anime3rb`, `ext/anime4up` (`Server`) and `ext/comick`. Webpack runs with `TS_NODE_TRANSPILE_ONLY`, so type errors do not show up in `npm start` or `npm run build`.
+- **tsc**: existing errors in `src/main/main.ts` (mostly implicit `any`), plus a few in `ext/anime3rb` and `ext/comick`. Webpack runs with `TS_NODE_TRANSPILE_ONLY`, so type errors do not show up in `npm start` or `npm run build`.
 - **lint**: `npm run lint` crashes because `webpack.config.base.ts` imports `dependencies` from `release/app/package.json`, which has none. Setting `TS_NODE_TRANSPILE_ONLY=true` in the environment gets past it and reports the real problems (over 100 existing).
 - **jest**: the only test imports `App`, which fails on `swiper`'s ESM build (`node_modules` is not transformed). `check-build-exists.ts` also aborts the run if the production bundles are missing.
 
@@ -31,20 +31,20 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 
 `src/renderer/ext/<source>/index.ts` holds one module per site ("ext" = extension). Each exports async functions that `fetch` a page, parse it with `DOMParser`, and return plain objects. This only works because `main.ts` creates the window with `webSecurity: false`, which disables CORS; don't turn it back on.
 
-- When a source breaks, the usual causes are its `baseURL` (these domains move often) or its CSS selectors. `animerco` also hardcodes its domain in the `admin-ajax.php` calls.
+- When a source breaks, the usual causes are its `baseURL` (these domains move often) or its CSS selectors.
 - Renderer `fetch` cannot set headers such as `Referer`. If a host needs one, add it in `onBeforeSendHeaders` in `main.ts`, as is done for `mp4upload.com`.
 - `path` in returned objects is the last URL segment (slug), not a full URL. It is used as the route param and passed back to the scraper.
 - 3asq lives at `3asq.online`. Its chapter list is paginated and loaded by POST, and a redirect turns that POST into a GET, so `baseURL` must be the current domain. Some chapters are listed while their images are 404 on the site's own server; the reader reports those as missing.
 
 - Despair (`despair-world.com`) has no HTML to scrape: `ext/despair-manga` reads the site's own JSON. One request returns the whole catalogue (cached for 10 minutes and shared by every screen), a second one a chapter's pages. A few chapters are marked `is_free: false` there, but the site opens them for everyone, so ignore it.
 
-### Manga sources share pages; anime sources don't
+### Manga and anime
 
 - **Manga** (`pages/manga`, `components/manga`, `components/reader`) is generic over the `:s` route param. `sources/manga.ts` is the registry: each entry in `sites` adapts one `ext` module to the shared types in `types.ts` (`MangaEntry`, `MangaDetails`, `ChapterPages`). Adding a source means one entry there; the pages, search and sidebar read from it. The param for `ext/despair-manga` is `despair`.
-- **Anime** (`animerco`, `anime4up`) each have their own pages, components, routes and video player. The Animerco player is `pages/animerco/Mp4.tsx` at `/es/:t`; the Anime4up one is `pages/anime4up/Watch.tsx`. Player changes usually need making in both.
-- In the Anime4up player, `getAvailableServers` maps the site's server labels to the `Server` union, and `getUrl` resolves each server to a direct video URL. As of December 2026 the site no longer puts embed URLs (`data-ep-url`) in the page, only opaque server IDs, so no server is found and nothing plays.
+- **Anime** is Animerco only, with its own pages (`pages/animerco`) and cards (`components/anime`). The player is `pages/animerco/Mp4.tsx` at `/es/:t` (movies at `/es/movies/:t`). Anime4up was removed in December 2026: its site refuses to give other apps the video address.
+- Animerco puts the address of each server's embed in the episode page (`data-embed-url`). `getCopies` lists the ones the player can open (Mp4upload and ok.ru), best quality first; the player starts the first that still works and lists the rest in its right-click menu. `lib/videoHosts.ts` turns an embed into a video file: add a host there and to `hosts` in `ext/animerco`, if its video plays without faked headers. Mega comes last because its files are encrypted: hosts marked `embed` open in their own player in an iframe, with our bar above it (no resume, shortcuts or speed). `megaPlayer` asks Mega's API first whether the file still exists. Old copies are often removed everywhere, so the player links to the site then.
 
-`animerco` and `lekmanga` have routes but no sidebar link. `ext/comick` (site shut down) and `ext/anime3rb` are not wired in.
+`lekmanga` has routes but no sidebar link. `ext/comick` (site shut down) and `ext/anime3rb` are not wired in.
 
 ### AniList
 
@@ -56,7 +56,7 @@ AniList allows 30 lookups a minute and every title in a batched query counts, so
 
 There is no database. `lib/store.ts` wraps `localStorage` keys in stores that components subscribe to; go through it rather than calling `localStorage`, or the UI won't update.
 
-- `'all series'` (`library`): array of `{ title, posterURL, path, categories? }`, where `path` is a full in-app route such as `/3asq/manga/<slug>`. The Animerco pages still write this key directly.
+- `'all series'` (`library`): array of `{ title, posterURL, path, categories? }`, where `path` is a full in-app route such as `/3asq/manga/<slug>`.
 - `'categories'` (`categories`): array of names.
 - `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, and the chapters read.
 - `'anilist'` (`anilistMatches`): AniList's answer per title, `null` when it has none.
@@ -82,7 +82,7 @@ Controls show only where the pointer is (`edgeAt` in `Read.tsx`): the top bar ne
 - Nothing Arabic is shown except chapter names (and titles, as published). `lib/english.ts` translates status, genres and dates for every manga source, and drops what stays Arabic on sources that use AniList.
 - Wrap scraped text in `<bdi>`, or `dir="auto"` for paragraphs.
 - Colors are tokens defined in `App.css` and named in `tailwind.config.js`. Filled buttons are `ink` with `paper` text. `action` is a gray for the older anime screens, which put white text on their buttons; Tailwind's `gray` and `slate` are remapped to neutrals for them too.
-- Shared pieces: `.btn`, `.field`, `.skeleton` in `App.css`; `Cover`, `Dialog`, `Menu`, `Segmented`, `LoadError` in `components/ui`; `TitlePage` (with `About`) for the manga and Anime4up details pages.
+- Shared pieces: `.btn`, `.field`, `.skeleton` in `App.css`; `Cover`, `Dialog`, `Menu`, `Segmented`, `LoadError` in `components/ui`; `TitlePage` (with `About`) for the manga and anime details pages.
 - Fonts are bundled through `@fontsource` packages imported in `index.tsx`, except Cairo (Arabic), which `App.css` declares itself so it can be scaled to match Poppins. They are devDependencies because everything in `dependencies` is built into the dev DLL.
 - `TopBar` floats over `main`, which is padded to clear it; banners use `-mt-16` to reach behind it. It owns search for every source.
 - `lib/reorder.ts` (`useReorder`) animates rows to their new places when a list is sorted.

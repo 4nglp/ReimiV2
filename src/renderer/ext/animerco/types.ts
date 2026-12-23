@@ -65,9 +65,19 @@ export type AnimesDetails = {
   seasonsNumber: string;
   eps: string;
 };
+export type Copy = {
+  /** "Mp4upload 1080p" */
+  label: string;
+  host: string;
+  /** Opens in the host's own player instead of ours */
+  embed: boolean;
+  /** The page holding its embed; stops working after a while */
+  page: string;
+};
 export type Movie = {
   title: string;
   posterURL: string;
+  bannerURL: string;
   description: string;
   genres: string[];
 };

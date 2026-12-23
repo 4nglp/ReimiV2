@@ -6,7 +6,6 @@ import { useLoad } from '../lib/load';
 import { mangaSources } from '../sources/manga';
 
 const animeSources: Record<string, string> = {
-  anime4up: 'Anime4up',
   animerco: 'Animerco',
 };
 

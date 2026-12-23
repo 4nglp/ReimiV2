@@ -60,6 +60,12 @@ export const episodeLabel = (title: string) =>
     .replace(/^الحلقة\s*(?=\d)/, 'Episode ')
     .replace(/والاخيرة|والأخيرة/, '(final)');
 
+/** "الموسم 2" -> "Season 2"; other Arabic is left out */
+export const englishSeason = (season: string) => {
+  const text = season.replace(/^الموسم\s*(?=\d)/, 'Season ');
+  return /[\u0600-\u06ff]/.test(text) ? '' : text;
+};
+
 const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
