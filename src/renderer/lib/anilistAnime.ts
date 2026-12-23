@@ -1,0 +1,244 @@
+import {
+  askAniList,
+  normalize,
+  plainText,
+  similarity,
+  statuses,
+} from './anilist';
+import { animeMatches } from './store';
+
+/** What AniList says about one season or movie */
+export type AniListAnime = {
+  romaji: string;
+  english?: string;
+  banner?: string;
+  description: string;
+  genres: string[];
+  status: string;
+  /** TV, ONA, Movie... */
+  type: string;
+  /** Viewers' average, e.g. "8.4 / 10" */
+  score: string;
+  studio: string;
+  /** "Fall 2026" */
+  aired: string;
+  /** How many there will be, not how many are out */
+  episodes: string;
+  /** "24 min" */
+  length: string;
+  next?: { episode: number; at: number };
+  /** Episode names by number; only the shows sold abroad have them */
+  names: Record<string, string>;
+};
+
+type Media = {
+  idMal: number | null;
+  title: { romaji: string; english?: string; native?: string };
+  synonyms: string[];
+  bannerImage?: string;
+  description?: string | null;
+  genres: string[];
+  status: string;
+  format?: string;
+  episodes?: number;
+  duration?: number;
+  averageScore?: number;
+  season?: string;
+  seasonYear?: number;
+  startDate: { year?: number };
+  studios: { nodes: { name: string }[] };
+  nextAiringEpisode?: { episode: number; airingAt: number };
+  streamingEpisodes: { title: string | null }[];
+};
+
+const DAY = 24 * 60 * 60 * 1000;
+const KEEP_MATCH = 7 * DAY;
+const KEEP_MISS = DAY;
+const SIMILAR_ENOUGH = 0.78;
+
+const FIELDS = `
+  idMal title { romaji english native } synonyms bannerImage
+  description(asHtml: false) genres status format episodes duration
+  averageScore season seasonYear startDate { year }
+  studios(isMain: true) { nodes { name } }
+  nextAiringEpisode { episode airingAt } streamingEpisodes { title }`;
+
+const types: Record<string, string> = {
+  TV: 'TV',
+  TV_SHORT: 'TV short',
+  MOVIE: 'Movie',
+  SPECIAL: 'Special',
+  OVA: 'OVA',
+  ONA: 'ONA',
+  MUSIC: 'Music',
+};
+
+const capital = (word: string) => word[0] + word.slice(1).toLowerCase();
+
+function lengthOf(minutes?: number) {
+  if (!minutes) return '';
+  if (minutes < 60) return `${minutes} min`;
+  return [
+    `${Math.floor(minutes / 60)} h`,
+    minutes % 60 && `${minutes % 60} min`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** From "Episode 1 - The End of the Beginning" */
+function namesOf({ streamingEpisodes, episodes }: Media) {
+  const names = streamingEpisodes.flatMap(({ title }) => {
+    const parts = title?.match(/^Episode (\d+)\s+-\s+(.+)$/);
+    return parts ? [[parts[1], parts[2]] as const] : [];
+  });
+  // Some later seasons are numbered on from the one before.
+  const fits = names.every(([number]) => !episodes || +number <= episodes);
+  return fits ? Object.fromEntries(names) : {};
+}
+
+function toAnime(media: Media): AniListAnime {
+  const { nextAiringEpisode: next, seasonYear, season } = media;
+  return {
+    romaji: media.title.romaji,
+    english: media.title.english || undefined,
+    banner: media.bannerImage || undefined,
+    description: plainText(media.description),
+    genres: media.genres,
+    status: statuses[media.status] ?? '',
+    type: types[media.format ?? ''] ?? '',
+    score: media.averageScore
+      ? `${(media.averageScore / 10).toFixed(1)} / 10`
+      : '',
+    studio: media.studios.nodes.map(({ name }) => name).join(', '),
+    aired:
+      season && seasonYear
+        ? `${capital(season)} ${seasonYear}`
+        : String(media.startDate.year ?? ''),
+    episodes: media.episodes ? String(media.episodes) : '',
+    length: lengthOf(media.duration),
+    names: namesOf(media),
+    next: next && { episode: next.episode, at: next.airingAt * 1000 },
+  };
+}
+
+/** What was found before, unless it is old or its next episode has aired */
+function saved(key: string) {
+  const hit = animeMatches.get()[key];
+  if (!hit) return undefined;
+  const { at, media } = hit;
+  const now = Date.now();
+  if (now - at > (media ? KEEP_MATCH : KEEP_MISS)) return undefined;
+  if (media?.next && media.next.at < now) return undefined;
+  // Saved before episode names were asked for
+  if (media && !media.names) return undefined;
+  return media;
+}
+
+function keep(found: Map<string, AniListAnime | null>) {
+  const now = Date.now();
+  animeMatches.update((all) => ({
+    ...Object.fromEntries(
+      Object.entries(all).filter(([, { at }]) => now - at < KEEP_MATCH),
+    ),
+    ...Object.fromEntries(
+      [...found].map(([key, media]) => [key, { at: now, media }]),
+    ),
+  }));
+}
+
+type Answer = { found: (AniListAnime | null)[]; complete: boolean };
+
+/**
+ * Seasons by their MyAnimeList number, which is exact and takes one request
+ * however many there are. Like the manga lookups it never rejects.
+ */
+export async function findSeasons(ids: (number | null)[]): Promise<Answer> {
+  const keyOf = (id: number | null) => `mal:${id}`;
+  const unknown = [...new Set(ids)].filter(
+    (id) => id !== null && saved(keyOf(id)) === undefined,
+  );
+  const found = new Map<string, AniListAnime | null>();
+  let complete = true;
+  if (unknown.length > 0) {
+    try {
+      const data = await askAniList<{ Page: { media: Media[] } }>(
+        `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { ${FIELDS} } } }`,
+        { ids: unknown },
+      );
+      unknown.forEach((id) => {
+        const media = data.Page.media.find(({ idMal }) => idMal === id);
+        found.set(keyOf(id), media ? toAnime(media) : null);
+      });
+      keep(found);
+    } catch (err) {
+      complete = false;
+      console.error(err);
+    }
+  }
+  return {
+    found: ids.map((id) => found.get(keyOf(id)) ?? saved(keyOf(id)) ?? null),
+    complete,
+  };
+}
+
+/** Movies carry no number, so they are matched by either of their names. */
+export async function findMovie(names: string[]): Promise<Answer> {
+  const key = `movie:${names[0]}`;
+  const known = saved(key);
+  if (known !== undefined) return { found: [known], complete: true };
+  // "Movie 1" sits in another place on AniList, or isn't there at all.
+  const terms = [
+    ...new Set([
+      ...names,
+      names[0].replace(/\s+movie(\s+\d+)?(?=\s*:|\s|$)/i, ''),
+    ]),
+  ];
+  try {
+    const params = terms.map((_, i) => `$s${i}: String`).join(', ');
+    const fields = terms.map(
+      (_, i) =>
+        `r${i}: Page(perPage: 10) { media(search: $s${i}, type: ANIME, format_not: MUSIC) { ${FIELDS} } }`,
+    );
+    const data = await askAniList<Record<string, { media: Media[] }>>(
+      `query (${params}) { ${fields.join('\n')} }`,
+      Object.fromEntries(terms.map((term, i) => [`s${i}`, term])),
+    );
+    let best: Media | null = null;
+    let bestScore = SIMILAR_ENOUGH;
+    const wanted = terms.map(normalize);
+    Object.values(data)
+      .flatMap(({ media }) => media)
+      .forEach((media) => {
+        const { romaji, english, native } = media.title;
+        // Some are listed as a season, but a film of the same name comes first.
+        const doubt = media.format === 'TV' ? 0.05 : 0;
+        const likeness = Math.max(
+          ...[romaji, english, native, ...media.synonyms].flatMap((name) =>
+            name ? wanted.map((term) => similarity(term, normalize(name))) : 0,
+          ),
+        );
+        const score = likeness - doubt;
+        if (score > bestScore) {
+          best = media;
+          bestScore = score;
+        }
+      });
+    const match = best && toAnime(best);
+    keep(new Map([[key, match]]));
+    return { found: [match], complete: true };
+  } catch (err) {
+    console.error(err);
+    return { found: [null], complete: false };
+  }
+}
+
+/** "in 3 days"; empty once it has aired */
+export function nextEpisode(next: AniListAnime['next']) {
+  const hours = next ? (next.at - Date.now()) / 3_600_000 : 0;
+  if (!next || hours <= 0) return '';
+  const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  return hours < 24
+    ? format.format(Math.max(1, Math.round(hours)), 'hour')
+    : format.format(Math.round(hours / 24), 'day');
+}

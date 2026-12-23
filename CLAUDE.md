@@ -1,0 +1,98 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Reimi is an Electron + React desktop app for streaming Arabic-subtitled anime and reading Arabic manga. It has no backend: everything is scraped live from third-party sites. It is built on electron-react-boilerplate, and `README.md` and `CHANGELOG.md` are still the boilerplate's, not this app's.
+
+## Commands
+
+```bash
+npm install             # postinstall also builds the dev DLL into .erb/dll
+npm start               # dev app: webpack-dev-server with HMR, plus electronmon for the main process
+npm run build           # production main + renderer bundles into release/app/dist
+npm run package         # build + electron-builder installer into release/build
+npx tsc --noEmit        # typecheck
+npm run lint            # see below
+npm test                # jest; needs `npm run build` first
+npx jest src/__tests__/App.test.tsx -t "should render"   # single test
+```
+
+`package.json` requires Node >= 24 and npm >= 11 (`devEngines`).
+
+The checks do not pass on a clean tree, so compare against the baseline rather than expecting green:
+
+- **tsc**: existing errors in `src/main/main.ts` (mostly implicit `any`), plus a few in `ext/anime3rb` and `ext/comick`. Webpack runs with `TS_NODE_TRANSPILE_ONLY`, so type errors do not show up in `npm start` or `npm run build`.
+- **lint**: `npm run lint` crashes because `webpack.config.base.ts` imports `dependencies` from `release/app/package.json`, which has none. Setting `TS_NODE_TRANSPILE_ONLY=true` in the environment gets past it and reports the real problems (over 100 existing).
+- **jest**: the only test imports `App`, which fails on `swiper`'s ESM build (`node_modules` is not transformed). `check-build-exists.ts` also aborts the run if the production bundles are missing.
+
+## Architecture
+
+### Scraping happens in the renderer
+
+`src/renderer/ext/<source>/index.ts` holds one module per site ("ext" = extension). Each exports async functions that `fetch` a page, parse it with `DOMParser`, and return plain objects. This only works because `main.ts` creates the window with `webSecurity: false`, which disables CORS; don't turn it back on.
+
+- When a source breaks, the usual causes are its `baseURL` (these domains move often) or its CSS selectors.
+- Renderer `fetch` cannot set headers such as `Referer`. If a host needs one, add it in `onBeforeSendHeaders` in `main.ts`, as is done for `mp4upload.com`.
+- `path` in returned objects is the last URL segment (slug), not a full URL. It is used as the route param and passed back to the scraper.
+- 3asq lives at `3asq.online`. Its chapter list is paginated and loaded by POST, and a redirect turns that POST into a GET, so `baseURL` must be the current domain. Some chapters are listed while their images are 404 on the site's own server; the reader reports those as missing.
+
+- Despair (`despair-world.com`) has no HTML to scrape: `ext/despair-manga` reads the site's own JSON. One request returns the whole catalogue (cached for 10 minutes and shared by every screen), a second one a chapter's pages. A few chapters are marked `is_free: false` there, but the site opens them for everyone, so ignore it.
+
+### Manga and anime
+
+- **Manga** (`pages/manga`, `components/manga`, `components/reader`) is generic over the `:s` route param. `sources/manga.ts` is the registry: each entry in `sites` adapts one `ext` module to the shared types in `types.ts` (`MangaEntry`, `MangaDetails`, `ChapterPages`). Adding a source means one entry there; the pages, search and sidebar read from it. The param for `ext/despair-manga` is `despair`.
+- **Anime** is Animerco only: `ext/animerco` scrapes, `sources/anime.ts` adds AniList and is what the pages (`pages/animerco`) use, and the cards are in `components/anime`. `components/Shelf.tsx` (the books) is shared with manga. The player is `pages/animerco/Mp4.tsx` at `/es/:t` (movies at `/es/movies/:t`). A series with one season shows that season's page directly. The site links to thumbnails, so `lib/pictures.ts` (`sharp`) asks TMDB for the same picture in a larger size; the site's own follows after a `#` and `Cover` falls back to it. Anime4up was removed in December 2026: its site refuses to give other apps the video address.
+- Animerco puts the address of each server's embed in the episode page (`data-embed-url`). `getCopies` lists the ones the player can open (Mp4upload and ok.ru), best quality first; the player starts the first that still works and lists the rest in its settings (also on right click). `lib/videoHosts.ts` turns an embed into a video file: add a host there and to `hosts` in `ext/animerco`, if its video plays without faked headers. Mega comes last because its files are encrypted: hosts marked `embed` open in their own player in an iframe, with our bar above it (no resume, shortcuts or speed). `megaPlayer` asks Mega's API first whether the file still exists. Old copies are often removed everywhere, so the player links to the site then.
+- The player's parts are in `components/player`. Its controls follow the reader's rule: the title shows only near the top edge and the bar near the bottom, or both while paused. The preview over the timeline is a second `<video>` of the same file, created on first hover. `lib/skipTimes.ts` gets intro and credits times from aniskip.com by MyAnimeList number and episode; many new anime have none. Episodes replace each other in history, so Back leaves the player, and leaving fullscreen with Esc does too (`F` stays).
+
+`lekmanga` has routes but no sidebar link. `ext/comick` (site shut down) and `ext/anime3rb` are not wired in.
+
+### AniList
+
+`lib/anilist.ts` looks series up by title for descriptions, banners, credits, genres, status, type, score, years and total chapters; covers stay the source's own. A source opts in with `anilist: true` in `sources/manga.ts` (3asq and Despair). Titles are matched by similarity, so add wrong matches to `notListed`.
+
+For anime, `lib/anilistAnime.ts` finds seasons by the MyAnimeList number linked on their page: exact, and one request for any number of them. Movies have no number and are matched by name.
+
+AniList allows 30 lookups a minute and every title in a batched query counts, so only the shelf and the details page use it, not list rows. Matches are kept in `localStorage` for a week. If AniList refuses, the screen still loads and the result is not cached (`markIncomplete`), so the next visit tries again.
+
+### State
+
+There is no database. `lib/store.ts` wraps `localStorage` keys in stores that components subscribe to; go through it rather than calling `localStorage`, or the UI won't update.
+
+- `'all series'` (`library`): array of `{ title, posterURL, path, categories? }`, where `path` is a full in-app route such as `/3asq/manga/<slug>`.
+- `'categories'` (`categories`): array of names.
+- `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, and the chapters read.
+- `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>`; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
+- `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
+- `'reader settings'` (`prefs`): view mode, fit, direction, fullscreen, and the player's volume, speed and fullscreen.
+
+`lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant.
+
+Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App.tsx` restores scroll position per history entry; the scrolling element is `main`, not the window. Navigate with `state: { keepScroll: true }` to stay in place, as the page numbers under Latest updates do.
+
+### Main process and IPC
+
+`preload.ts` exposes `window.electron` (boilerplate) and `window.electronAPI.downloadChapter`, which calls the `download-chapter` handler in `main.ts` to save a chapter's pages to `Downloads/Reimi downloads/<manga>/<chapter>`. It is a prototype: no UI calls it, `electronAPI` is not declared in `preload.d.ts`, and the Downloads and Settings pages are placeholders.
+
+### Reader
+
+`ChapterLoading` and `ChapterEnd` share `ChapterCard`, so the cover and text stay put between chapters. `lib/chapterImages.ts` downloads every page of a chapter to blob URLs, and `pages/manga/Read.tsx` shows `ChapterLoading` until all have settled, so no page is ever waited for. This is deliberate; don't go back to loading pages as they are reached. Once reading starts, the next chapter is downloaded the same way in the background. At most three chapters are kept in memory.
+
+Controls show only where the pointer is (`edgeAt` in `Read.tsx`): the title near the top edge, the buttons near the bottom. They are the video player's (`components/ui/Bar.tsx`), so change both together. Moving the mouse over the page shows nothing. The page bar (`Scrubber`) is always visible in its own strip under the page (`STRIP`), so it never covers it; the loading screen uses the same strip.
+
+### UI conventions
+
+- The interface is English, left to right, dark only, and black and white: the covers are the only color. Controls keep their words, with an icon beside them where it helps; only universal ones (close, clear, more, add, fullscreen) stand alone, with an `aria-label`. Every icon comes from `components/ui/icons.tsx` (paths copied from MingCute); filled means the current page.
+- Nothing Arabic is shown except chapter names (and titles, as published). `lib/english.ts` translates status, genres and dates for every manga source, and drops what stays Arabic on sources that use AniList.
+- Wrap scraped text in `<bdi>`, or `dir="auto"` for paragraphs.
+- Colors are tokens defined in `App.css` and named in `tailwind.config.js`. Filled buttons are `ink` with `paper` text. `action` is a gray for the older anime screens, which put white text on their buttons; Tailwind's `gray` and `slate` are remapped to neutrals for them too.
+- Shared pieces: `.btn`, `.field`, `.skeleton` in `App.css`; `Cover`, `Dialog`, `Menu`, `Segmented`, `LoadError` in `components/ui`; `TitlePage` (with `About`) for the manga and anime details pages.
+- Fonts are bundled through `@fontsource` packages imported in `index.tsx`, except Cairo (Arabic), which `App.css` declares itself so it can be scaled to match Poppins. They are devDependencies because everything in `dependencies` is built into the dev DLL.
+- `TopBar` floats over `main`, which is padded to clear it; banners use `-mt-16` to reach behind it. It owns search for every source.
+- `lib/reorder.ts` (`useReorder`) animates rows to their new places when a list is sorted.
+- Page turns and other keyboard actions are deliberately not animated.
+- Reader shortcuts use physical keys (`e.code`), so they work with an Arabic layout.
+
+### Dependencies
+
+This uses the boilerplate's two-`package.json` structure: native modules go in `release/app/package.json`, everything else in the root one. The app version is in both files.

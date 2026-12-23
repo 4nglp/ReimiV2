@@ -1,34 +1,340 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-* {
-  outline: none;
-}
-body {
-  position: relative;
-  color: white;
-  height: 100vh;
-  background: #141517;
-  font-family: sans-serif;
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  overflow: auto;
+
+/* Cairo for Arabic only, scaled up: at the same size its letters are much
+   smaller than Poppins'. */
+@font-face {
+  font-family: 'Cairo Arabic';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  size-adjust: 116%;
+  src: url('@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 
-::-webkit-scrollbar {
-  width: 8px;
+:root {
+  color-scheme: dark;
+  --paper: 0 0 0;
+  --surface: 22 22 22;
+  --line: 42 42 42;
+  --control: 118 118 118;
+  --ink: 255 255 255;
+  --muted: 163 163 163;
+  /* Black and white: the covers are the only color. */
+  --spot: 255 255 255;
+  /* Filled controls that carry white text on the older anime screens */
+  --action: 64 64 64;
+  --danger: 255 255 255;
 }
 
-::-webkit-scrollbar-track {
-  background: #1a1b1e;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    color: rgb(var(--ink));
+    background: rgb(var(--paper));
+    font-family: theme('fontFamily.sans');
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--spot));
+    outline-offset: 2px;
+  }
+
+  /* Arabic names still line up with the English around them. */
+  bdi {
+    text-align: left;
+  }
+
+  ::selection {
+    color: rgb(var(--paper));
+    background: rgb(var(--ink));
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: rgb(var(--line)) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--control)) padding-box;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: #555;
-  border-radius: 6px;
+@layer components {
+  .btn {
+    @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-5 text-[15px] font-medium;
+    transition:
+      transform 140ms theme('transitionTimingFunction.out'),
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    @apply cursor-default opacity-40;
+  }
+
+  .btn-primary {
+    @apply bg-ink text-paper hover:bg-ink/85;
+  }
+
+  .btn-quiet {
+    @apply bg-surface text-ink hover:bg-line;
+  }
+
+  .btn-danger {
+    @apply bg-ink text-paper hover:bg-ink/85;
+  }
+
+  .btn-icon {
+    @apply w-11 px-0;
+  }
+
+  .field {
+    @apply h-11 rounded-lg border border-control/70 bg-paper px-4 text-[15px] text-ink placeholder:text-muted;
+    transition: border-color 140ms ease;
+  }
+
+  .field:hover {
+    @apply border-control;
+  }
+
+  .field:focus {
+    @apply border-spot outline-none;
+  }
+
+  /* A line draws itself under the field while it has focus. */
+  .find::after {
+    content: '';
+    @apply pointer-events-none absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-ink;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 250ms theme('transitionTimingFunction.out');
+  }
+
+  .find:focus-within::after {
+    transform: none;
+  }
+
+  .skeleton {
+    @apply rounded bg-surface;
+    animation: skeleton 1.4s ease-in-out infinite alternate;
+  }
+
+  /* Popovers and dialogs: enter from slightly smaller, leave the same way. */
+  .pop {
+    transition:
+      opacity 160ms theme('transitionTimingFunction.out'),
+      transform 160ms theme('transitionTimingFunction.out');
+  }
+
+  @starting-style {
+    .pop {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  dialog.sheet {
+    opacity: 0;
+    transform: scale(0.97);
+    transition:
+      opacity 200ms theme('transitionTimingFunction.out'),
+      transform 200ms theme('transitionTimingFunction.out'),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  dialog.sheet[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    dialog.sheet[open] {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  dialog.sheet::backdrop {
+    background: rgb(0 0 0 / 0.65);
+  }
+
+  /* The text beside the shelf turns over with the book, line by line. */
+  .turn > * {
+    transition:
+      opacity 420ms theme('transitionTimingFunction.out'),
+      transform 420ms theme('transitionTimingFunction.out');
+  }
+
+  .turn > :nth-child(2) {
+    transition-delay: 50ms;
+  }
+
+  .turn > :nth-child(3) {
+    transition-delay: 100ms;
+  }
+
+  .turn > :nth-child(4) {
+    transition-delay: 150ms;
+  }
+
+  @starting-style {
+    .turn > * {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  /* Books slide up onto the shelf one after another when it first appears. */
+  .book-in {
+    animation: book-in 500ms theme('transitionTimingFunction.out') backwards;
+  }
+
+  .rise-in {
+    animation: rise-in 420ms theme('transitionTimingFunction.out') backwards;
+  }
+
+  /* A row that was just added to a list */
+  .row-in {
+    animation: row-in 220ms theme('transitionTimingFunction.out') backwards;
+  }
+
+  /* Two icons in one place; the one that applies replaces the other. */
+  .swap {
+    @apply relative h-[18px] w-[18px] shrink-0;
+  }
+
+  .swap > * {
+    @apply absolute inset-0 h-full w-full;
+    transition:
+      opacity 160ms theme('transitionTimingFunction.out'),
+      transform 160ms theme('transitionTimingFunction.out');
+  }
+
+  .swap > [data-off='true'] {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  /* The player is looking for a video; there is no telling how long. */
+  .sweep {
+    animation: sweep 1.2s ease-in-out infinite alternate;
+  }
+
+  /* Short waits come and go without being mentioned. */
+  .late {
+    animation: fade-in 200ms ease 400ms backwards;
+  }
+
+  .fade-in {
+    animation: fade-in 200ms theme('transitionTimingFunction.out') backwards;
+  }
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #777;
+@keyframes skeleton {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(200%);
+  }
+}
+
+@keyframes book-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
+  .sweep {
+    width: 100%;
+    animation: skeleton 1.2s ease-in-out infinite alternate;
+  }
+
+  .btn:active:not(:disabled),
+  .pop,
+  dialog.sheet {
+    transform: none;
+  }
+
+  .book-in,
+  .row-in,
+  .rise-in {
+    animation-name: fade-in;
+  }
+
+  .turn > * {
+    transition-property: opacity;
+    transform: none;
+  }
+
+  .swap > * {
+    transition-property: opacity;
+    transform: none !important;
+  }
+
+  .find::after {
+    transition: none;
+  }
+
+  .motion-move {
+    transition-property: opacity !important;
+  }
 }

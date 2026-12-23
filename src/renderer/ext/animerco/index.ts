@@ -1,5 +1,4 @@
 import {
-  pinnedAnime,
   Episode,
   EpisodeDetails,
   Server,
@@ -12,36 +11,46 @@ import {
   M,
   SeasonDetails,
   Ep,
+  Copy,
 } from './types';
+import { seasonTitle } from '../../lib/text';
+import { sharp } from '../../lib/pictures';
+import { megaPlayer, mp4uploadVideo, okVideo } from '../../lib/videoHosts';
 
-const baseURL = 'https://web.animerco.org/';
+const baseURL = 'https://jet.animerco.org/';
 const ext = 'animerco';
 const parser = new DOMParser();
 const parseHTML = (html: string) => parser.parseFromString(html, 'text/html');
 
-export async function getPinnedAnimes() {
-  const res = await fetch(`${baseURL}`);
-  const doc = parseHTML(await res.text());
-  const pinnedAnimes: pinnedAnime[] = [];
+/** Where an episode or movie can be watched on the site itself */
+export const pageURL = (t: string, kind: 'episodes' | 'movies') =>
+  `${baseURL}${kind}/${t}/`;
 
-  doc.querySelectorAll('.media-carousel .anime-card').forEach((e) => {
-    const title = e.querySelector('.info a h3')?.textContent?.trim() || '';
-    const posterURL =
-      e.querySelector('a.lazyactive')?.getAttribute('data-src') || '';
-    const season = e.querySelector('.info a h4')?.textContent?.trim() || '';
-    const status =
-      e.querySelector('.anime-status a')?.textContent?.trim() || '';
-    const href = e.querySelector('a')?.getAttribute('href') || '';
-    const path =
-      href
-        .split('/')
-        .filter((segment) => segment)
-        .pop() || '';
-    if (title && path && posterURL) {
-      pinnedAnimes.push({ ext, title, path, posterURL, season, status });
-    }
-  });
-  return pinnedAnimes;
+/** Each server's button carries the address of a page holding its embed */
+async function embedAt(page: string): Promise<string> {
+  const doc = parseHTML(await (await fetch(page)).text());
+  const src = doc.querySelector('iframe')?.getAttribute('src');
+  if (!src) throw new Error('Server has no embed');
+  return new URL(src, baseURL).href;
+}
+
+const getEmbed = (server: Element | null) =>
+  embedAt(server?.getAttribute('data-embed-url') ?? '');
+
+const lastSegment = (url?: string | null) =>
+  url?.split('/').filter(Boolean).pop() ?? '';
+
+/** Paths of the seasons on the front page: the pinned ones, then the newest */
+export async function getFeaturedSeasons(): Promise<string[]> {
+  const doc = parseHTML(await (await fetch(baseURL)).text());
+  const links = doc.querySelectorAll('.anime-card a.image[href*="/seasons/"]');
+  return [
+    ...new Set(
+      [...links].map((a) =>
+        decodeURIComponent(lastSegment(a.getAttribute('href'))),
+      ),
+    ),
+  ];
 }
 
 export async function getLatestEpisodes(page = 1) {
@@ -62,7 +71,14 @@ export async function getLatestEpisodes(page = 1) {
     const episode = e.querySelector('.episode span')?.textContent?.trim() || '';
 
     if (title && path && coverURL) {
-      episodes.push({ ext, title, path, coverURL, season, episode });
+      episodes.push({
+        ext,
+        title,
+        path,
+        coverURL: sharp(coverURL),
+        season,
+        episode,
+      });
     }
   });
 
@@ -78,34 +94,12 @@ export async function getEpisode(t: string, nume: string) {
   const type = selectedServer?.getAttribute('data-type') || '';
   const post = selectedServer?.getAttribute('data-post') || '';
 
-  const req = await fetch('https://web.animerco.org/wp-admin/admin-ajax.php', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-      Origin: 'https://web.animerco.org',
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
-      Accept: '*/*',
-      'Accept-Encoding': 'gzip, deflate, br, zstd',
-      'Accept-Language': 'en-US,en;q=0.7',
-      'Cache-Control': 'no-cache',
-      Pragma: 'no-cache',
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    body: new URLSearchParams({
-      action: 'player_ajax',
-      post,
-      nume,
-      type,
-    }),
-  });
-
-  const src = await req.json();
+  const src = await getEmbed(selectedServer);
   const details: EpisodeDetails = {
     type,
     post,
     nume,
-    src: src.embed_url,
+    src,
   };
   return details;
 }
@@ -137,7 +131,10 @@ export async function getEpisodeControls(t: string): Promise<EpisodeControls> {
   const doc = parseHTML(html);
   const controls = doc.querySelectorAll('.page-controls a');
   const e = doc.querySelector('.page-head .container');
-  const epTitle = e?.querySelector('h1')?.textContent || '';
+  const epTitle = e?.querySelector('h1')?.textContent?.trim() || '';
+  const posterURL =
+    doc.querySelector('meta[property="og:image"]')?.getAttribute('content') ??
+    '';
   let nextEp = '';
   let backToDetails = '';
   let previousEp = '';
@@ -166,6 +163,7 @@ export async function getEpisodeControls(t: string): Promise<EpisodeControls> {
   });
   const episodeControls: EpisodeControls = {
     epTitle,
+    posterURL: sharp(posterURL),
     previousEp,
     backToDetails,
     nextEp,
@@ -214,14 +212,21 @@ export async function getResults(s: string) {
       '';
     const rating = e.querySelector('.info a.badge')?.textContent || '';
     if (title && path && posterURL) {
-      results.push({ title, path, posterURL, releaseYear, type, rating });
+      results.push({
+        title,
+        path,
+        posterURL: sharp(posterURL),
+        releaseYear,
+        type,
+        rating,
+      });
     }
   });
   return results;
 }
 
 export async function getAnimes(a: string) {
-  const res = await fetch(`${baseURL}/animes/${a}`);
+  const res = await fetch(`${baseURL}animes/${a}`);
   const doc = parseHTML(await res.text());
 
   const p = doc.querySelector('.anime-card');
@@ -264,21 +269,20 @@ export async function getAnimes(a: string) {
 
     return {
       title: posterAnchor?.getAttribute('title')?.trim() || '',
-      posterURL: posterAnchor?.getAttribute('data-src')?.trim() || '',
+      posterURL: sharp(posterAnchor?.getAttribute('data-src')?.trim() || ''),
       path:
         (posterAnchor?.getAttribute('href') || '')
           .split('/')
           .filter((segment) => segment)
           .pop() || '',
-      status:
-        seasonEl.querySelector('.badge')?.textContent?.trim() || 'غير معروف',
+      status: seasonEl.querySelector('.badge')?.textContent?.trim() || '',
     };
   });
 
   const animeDetails: AnimesDetails = {
     title,
-    posterURL,
-    bannerURL,
+    posterURL: sharp(posterURL),
+    bannerURL: sharp(bannerURL, 'w1280'),
     genres,
     description,
     type,
@@ -290,19 +294,27 @@ export async function getAnimes(a: string) {
   return animeDetails;
 }
 export async function getMovie(a: string) {
-  const res = await fetch(`${baseURL}/movies/${a}`);
+  const res = await fetch(`${baseURL}movies/${a}`);
   const doc = parseHTML(await res.text());
   const p = doc.querySelector('.anime-card');
   const title = p?.querySelector('.image')?.getAttribute('title') || '';
   const posterURL = p?.querySelector('.image')?.getAttribute('data-src') || '';
-  const description = doc.querySelector('.content')?.textContent?.trim() || '';
+  const bannerURL =
+    doc.querySelector('.banner')?.getAttribute('data-src')?.trim() || '';
+  const description =
+    doc.querySelector('.content p')?.textContent?.trim() || '';
   const genres = Array.from(doc.querySelectorAll('.genres a')).map(
     (element) => element.textContent?.trim() || '',
   );
 
+  const altTitle =
+    doc.querySelector('.head-box .media-title h3')?.textContent?.trim() || '';
+
   const movie: Movie = {
     title,
-    posterURL,
+    altTitle,
+    posterURL: sharp(posterURL),
+    bannerURL: sharp(bannerURL, 'w1280'),
     description,
     genres,
   };
@@ -311,11 +323,20 @@ export async function getMovie(a: string) {
 }
 
 export async function getSeason(s: string) {
-  const res = await fetch(`${baseURL}/seasons/${s}`);
+  const res = await fetch(`${baseURL}seasons/${s}`);
   const doc = parseHTML(await res.text());
 
   const p = doc.querySelector('.head-box');
-  const title = p?.querySelector('.media-title h1')?.textContent || '';
+  const heading =
+    p?.querySelector('.media-title h1')?.textContent?.trim() || '';
+  const title = seasonTitle(heading);
+  const mal = p
+    ?.querySelector('a[href*="myanimelist.net/anime/"]')
+    ?.getAttribute('href')
+    ?.match(/anime\/(\d+)/)?.[1];
+  const series = decodeURIComponent(
+    lastSegment(p?.querySelector('a[href*="/animes/"]')?.getAttribute('href')),
+  );
   const bannerURL =
     doc.querySelector('.banner')?.getAttribute('data-src')?.trim() || '';
   const posterURL =
@@ -334,7 +355,7 @@ export async function getSeason(s: string) {
 
     return {
       title: posterAnchor?.getAttribute('title')?.trim() || '',
-      coverURL: posterAnchor?.getAttribute('data-src')?.trim() || '',
+      coverURL: sharp(posterAnchor?.getAttribute('data-src')?.trim() || ''),
       path:
         (posterAnchor?.getAttribute('href') || '')
           .split('/')
@@ -345,8 +366,10 @@ export async function getSeason(s: string) {
 
   const seasonsDetails: SeasonDetails = {
     title,
-    posterURL,
-    bannerURL,
+    malId: mal ? Number(mal) : null,
+    series,
+    posterURL: sharp(posterURL),
+    bannerURL: sharp(bannerURL, 'w1280'),
     genres,
     status,
     description,
@@ -356,57 +379,67 @@ export async function getSeason(s: string) {
   return seasonsDetails;
 }
 
-export async function getMp4EmbedUrl(t: string): Promise<EpisodeDetails> {
-  const res = await fetch(`${baseURL}episodes/${t}`);
+/** The servers whose video the player can open, the preferred one first */
+const hosts = [
+  { name: 'mp4upload', label: 'Mp4upload', video: mp4uploadVideo },
+  { name: 'ok', label: 'OK', video: okVideo },
+  { name: 'mega', label: 'Mega', video: megaPlayer, embed: true },
+];
+const qualities = [
+  { name: 'fhd', label: '1080p' },
+  { name: 'hd', label: '720p' },
+  { name: 'sd', label: '480p' },
+];
+
+/**
+ * The playable copies of an episode or movie, best quality first. The ones that
+ * need the host's own player come last, whatever their quality.
+ */
+export async function getCopies(
+  t: string,
+  kind: 'episodes' | 'movies',
+): Promise<Copy[]> {
+  const res = await fetch(`${baseURL}${kind}/${t}`);
   const doc = parseHTML(await res.text());
-
-  const mp4uploadServer = Array.from(
-    doc.querySelectorAll('ul.server-list li a'),
-  ).find((el) =>
-    el
-      .querySelector('.server')
-      ?.textContent?.toLowerCase()
-      .includes('mp4upload'),
-  );
-
-  if (!mp4uploadServer) {
-    throw new Error('mp4upload server not found');
-  }
-
-  const type = mp4uploadServer.getAttribute('data-type') || '';
-  const post = mp4uploadServer.getAttribute('data-post') || '';
-  const serNume = mp4uploadServer.getAttribute('data-nume') || '';
-
-  const req = await fetch('https://web.animerco.org/wp-admin/admin-ajax.php', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-      Origin: 'https://web.animerco.org',
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
-      Accept: '*/*',
-      'Accept-Encoding': 'gzip, deflate, br, zstd',
-      'Accept-Language': 'en-US,en;q=0.7',
-      'Cache-Control': 'no-cache',
-      Pragma: 'no-cache',
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    body: new URLSearchParams({
-      action: 'player_ajax',
-      post,
-      nume: serNume,
-      type,
-    }),
+  const found = [...doc.querySelectorAll('ul.server-list li a')].map((el) => {
+    const [host, quality] = (
+      el.querySelector('.server')?.textContent?.trim().toLowerCase() ?? ''
+    ).split(/\s+/);
+    return {
+      host: hosts.findIndex(({ name }) => name === host),
+      quality: qualities.findIndex(({ name }) => name === quality),
+      page: el.getAttribute('data-embed-url') ?? '',
+    };
   });
+  const last = (quality: number) =>
+    quality === -1 ? qualities.length : quality;
 
-  const src = await req.json();
-  const details: EpisodeDetails = {
-    type,
-    post,
-    nume: serNume,
-    src: src.embed_url,
-  };
-  return details;
+  const copies = found
+    .filter(({ host, page }) => host !== -1 && page)
+    .sort(
+      (a, b) =>
+        Number(!!hosts[a.host].embed) - Number(!!hosts[b.host].embed) ||
+        last(a.quality) - last(b.quality) ||
+        a.host - b.host,
+    )
+    .map(({ host, quality, page }) => ({
+      label: [hosts[host].label, qualities[quality]?.label]
+        .filter(Boolean)
+        .join(' '),
+      host: hosts[host].name,
+      embed: !!hosts[host].embed,
+      page,
+    }));
+  // The label is how a copy is picked, so each needs its own
+  return copies.filter(
+    ({ label }, i) => copies.findIndex((copy) => copy.label === label) === i,
+  );
+}
+
+/** Fails when the copy was removed, which is common for older ones */
+export async function getVideo({ host, page }: Copy) {
+  const { video } = hosts.find(({ name }) => name === host)!;
+  return video(await embedAt(page));
 }
 
 export async function getM(t: string, nume: string) {
@@ -418,34 +451,12 @@ export async function getM(t: string, nume: string) {
   const type = selectedServer?.getAttribute('data-type') || '';
   const post = selectedServer?.getAttribute('data-post') || '';
 
-  const req = await fetch('https://web.animerco.org/wp-admin/admin-ajax.php', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-      Origin: 'https://web.animerco.org',
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
-      Accept: '*/*',
-      'Accept-Encoding': 'gzip, deflate, br, zstd',
-      'Accept-Language': 'en-US,en;q=0.7',
-      'Cache-Control': 'no-cache',
-      Pragma: 'no-cache',
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    body: new URLSearchParams({
-      action: 'player_ajax',
-      post,
-      nume,
-      type,
-    }),
-  });
-
-  const src = await req.json();
+  const src = await getEmbed(selectedServer);
   const m: M = {
     type,
     post,
     nume,
-    src: src.embed_url,
+    src,
   };
   return m;
 }

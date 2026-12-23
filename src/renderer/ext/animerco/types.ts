@@ -1,11 +1,3 @@
-export type pinnedAnime = {
-  ext: string;
-  title: string;
-  path: string;
-  posterURL: string;
-  season: string;
-  status: string;
-};
 export type Episode = {
   ext: string;
   title: string;
@@ -44,6 +36,7 @@ export type SearchResults = {
 };
 export type EpisodeControls = {
   epTitle: string;
+  posterURL: string;
   previousEp: string;
   backToDetails: string;
   nextEp: string;
@@ -65,9 +58,21 @@ export type AnimesDetails = {
   seasonsNumber: string;
   eps: string;
 };
+export type Copy = {
+  /** "Mp4upload 1080p" */
+  label: string;
+  host: string;
+  /** Opens in the host's own player instead of ours */
+  embed: boolean;
+  /** The page holding its embed; stops working after a while */
+  page: string;
+};
 export type Movie = {
   title: string;
+  /** Usually the English one */
+  altTitle: string;
   posterURL: string;
+  bannerURL: string;
   description: string;
   genres: string[];
 };
@@ -84,6 +89,10 @@ export type Ep = {
 };
 export type SeasonDetails = {
   title: string;
+  /** Its number on MyAnimeList */
+  malId: number | null;
+  /** Path of the anime it belongs to */
+  series: string;
   posterURL: string;
   bannerURL: string;
   genres: string[];

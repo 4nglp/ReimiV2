@@ -1,12 +1,13 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   MemoryRouter as Router,
   Routes,
   Route,
+  useLocation,
   useNavigate,
+  useNavigationType,
 } from 'react-router-dom';
-import { FiArrowRight } from 'react-icons/fi';
 import './App.css';
-import 'tailwindcss/tailwind.css';
 
 import Library from './pages/Library';
 import Watch from './pages/animerco/Watch';
@@ -14,64 +15,114 @@ import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
 import AnimeRco from './pages/animerco/AnimeRco';
 import SideBar from './components/SideBar';
+import { Message } from './components/ui/States';
+import TopBar from './components/TopBar';
 import SearchPage from './pages/animerco/AnimeRcoSearchResults';
 import Animes from './pages/animerco/Animes';
 import Movies from './pages/animerco/Movies';
 import Seasons from './pages/animerco/Season';
 import Mp4 from './pages/animerco/Mp4';
-import CategoryView from './pages/CategoryView';
 import Home from './pages/manga/Home';
 import Details from './pages/manga/Details';
 import Read from './pages/manga/Read';
 import Testing from './pages/Testing';
-import Anime4up from './pages/anime4up/Home';
-import AnimeDetails from './pages/anime4up/AnimeDetails';
-import SearchPageA4U from './pages/anime4up/SearchResults';
-import WatchA4U from './pages/anime4up/Watch';
 import SearchPageManga from './pages/manga/Search';
+
+/** Keeps each history entry's scroll position so going back lands in place. */
+function useScrollMemory() {
+  const { key, state } = useLocation();
+  const keepScroll = !!state?.keepScroll;
+  const type = useNavigationType();
+  const ref = useRef<HTMLElement>(null);
+  const positions = useRef(new Map<string, number>());
+  const [scrolled, setScrolled] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    if (type === 'POP') el.scrollTop = positions.current.get(key) ?? 0;
+    else if (!keepScroll) el.scrollTop = 0;
+    positions.current.set(key, el.scrollTop);
+    const save = () => {
+      positions.current.set(key, el.scrollTop);
+      setScrolled(el.scrollTop > 8);
+    };
+    setScrolled(el.scrollTop > 8);
+    el.addEventListener('scroll', save, { passive: true });
+    return () => el.removeEventListener('scroll', save);
+  }, [key, type, keepScroll]);
+
+  return [ref, scrolled] as const;
+}
 
 function AppRoutes() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [main, scrolled] = useScrollMemory();
+  // The reader and the player take the whole window.
+  const reading = /^\/([^/]+\/read|es)\//.test(pathname);
+
+  useEffect(() => {
+    // They decide for themselves what Escape does.
+    if (reading) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !document.querySelector('dialog[open]')
+      ) {
+        navigate(-1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navigate, reading]);
 
   return (
-    <div className="flex h-screen relative">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="absolute top-4 right-60 z-50 p-2 bg-gray-800 hover:bg-gray-700 rounded-full mt-[10px] mr-[45px]"
-        aria-label="Back"
-      >
-        <FiArrowRight className="text-white text-xl" />
-      </button>
-      <div className="flex-1 overflow-auto h-full overflow-x-hidden">
-        <Routes>
-          {/* App */}
-          <Route path="/" element={<Library />} />
-          <Route path="/category/:categoryName" element={<CategoryView />} />
-          <Route path="/downloads" element={<Downloads />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/testing" element={<Testing />} />
-          {/* Animerco */}
-          <Route path="/animerco" element={<AnimeRco />} />
-          <Route path="/animerco/search" element={<SearchPage />} />
-          <Route path="/animerco/episodes/:t" element={<Watch />} />
-          <Route path="/animerco/movies/:a" element={<Movies />} />
-          <Route path="/animerco/animes/:a" element={<Animes />} />
-          <Route path="/animerco/seasons/:s" element={<Seasons />} />
-          <Route path="/es/:t" element={<Mp4 />} />
-          {/* Manga */}
-          <Route path="/:s" element={<Home />} />
-          <Route path="/:s/manga/:m/" element={<Details />} />
-          <Route path="/:s/read/:m/:n" element={<Read />} />
-          <Route path="/:s/search/" element={<SearchPageManga />} />
-          {/* Anime4up */}
-          <Route path="/anime4up" element={<Anime4up />} />
-          <Route path="/anime4up/anime/:a" element={<AnimeDetails />} />
-          <Route path="/anime4up/search" element={<SearchPageA4U />} />
-          <Route path="/anime4up/watch/:t" element={<WatchA4U />} />
-        </Routes>
+    <div className="flex h-screen">
+      {!reading && <SideBar />}
+      <div className="relative min-w-0 flex-1">
+        {!reading && <TopBar solid={scrolled} />}
+        <main
+          ref={main}
+          // Screens start under the floating top bar; banners reach behind it.
+          className={`h-full overflow-y-auto overflow-x-hidden ${reading ? '' : 'pt-16 [scrollbar-gutter:stable]'}`}
+        >
+          <Routes>
+            {/* App */}
+            <Route path="/" element={<Library />} />
+            <Route path="/category/:categoryName" element={<Library />} />
+            <Route path="/downloads" element={<Downloads />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/testing" element={<Testing />} />
+            {/* Animerco */}
+            <Route path="/animerco" element={<AnimeRco />} />
+            <Route path="/animerco/search" element={<SearchPage />} />
+            <Route path="/animerco/episodes/:t" element={<Watch />} />
+            <Route path="/animerco/movies/:a" element={<Movies />} />
+            <Route path="/animerco/animes/:a" element={<Animes />} />
+            <Route path="/animerco/seasons/:s" element={<Seasons />} />
+            <Route path="/es/:t" element={<Mp4 />} />
+            <Route path="/es/movies/:t" element={<Mp4 />} />
+            {/* Manga */}
+            <Route path="/:s" element={<Home />} />
+            <Route path="/:s/manga/:m/" element={<Details />} />
+            <Route path="/:s/read/:m/:n" element={<Read />} />
+            <Route path="/:s/search/" element={<SearchPageManga />} />
+            {/* Library titles from sources that were removed */}
+            <Route
+              path="*"
+              element={
+                <div className="px-8">
+                  <Message title="This source is no longer available">
+                    Look for the same title on another source from the sidebar.
+                  </Message>
+                </div>
+              }
+            />
+          </Routes>
+        </main>
       </div>
-      <SideBar />
     </div>
   );
 }

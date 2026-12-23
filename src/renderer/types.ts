@@ -8,6 +8,7 @@ export type Chapter = {
   title: string;
   path: string;
   pages: string[];
+  date?: string;
   nextChapterPath?: string;
   prevChapterPath?: string;
 };
@@ -21,9 +22,43 @@ export type mangaDetails = {
   pubYear: string;
   posterURL: string;
   chapters: Chapter[];
+  altTitle?: string;
+  status?: string;
 };
 export type Results = {
   title: string;
   path: string;
   posterURL: string;
 };
+
+/** What the manga screens work with, whichever source it came from. */
+export type ChapterLink = { title: string; path: string; date?: string };
+export type MangaEntry = {
+  title: string;
+  path: string;
+  posterUrl: string;
+  chapters?: ChapterLink[];
+  author?: string;
+  status?: string;
+  description?: string;
+  type?: string;
+};
+export type MangaInfo = {
+  title: string;
+  posterURL: string;
+  /** Wide artwork for the top of the details page */
+  bannerURL?: string;
+  description: string;
+  genres: string[];
+  altTitle?: string;
+  author?: string;
+  artist?: string;
+  status?: string;
+  pubYear?: string;
+  type?: string;
+  score?: string;
+  /** How many the original has, to compare with what the source lists */
+  totalChapters?: string;
+};
+export type MangaDetails = MangaInfo & { chapters: ChapterLink[] };
+export type ChapterPages = { title: string; pages: string[] };
