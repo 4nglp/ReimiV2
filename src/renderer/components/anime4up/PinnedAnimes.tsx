@@ -1,86 +1,33 @@
-import { Swiper, SwiperSlide } from 'swiper/react';
-import { Link } from 'react-router-dom';
-import 'swiper/css';
-import 'swiper/css/free-mode';
-import { FreeMode, Autoplay } from 'swiper/modules';
-import { useState, useEffect } from 'react';
 import { getPinnedAnimes } from '../../ext/anime4up';
-import { PinnedAnime } from '../../ext/anime4up/types';
+import { useLoad } from '../../lib/load';
+import EpisodeCard from './EpisodeCard';
+import EpisodeCardSkeleton from './EpisodeCardSkeleton';
 
 export default function PinnedAnimesA4U() {
-  const [pinnedAnimes, setPinnedAnimes] = useState<PinnedAnime[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const fetchPinnedAnimes = async () => {
-      try {
-        const data: PinnedAnime[] = await getPinnedAnimes();
-        setPinnedAnimes(data);
-      } catch (err) {
-        console.error(err);
-        setError('Failed to fetch pinned animes');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchPinnedAnimes();
-  }, []);
-  if (loading) {
-    return (
-      <div className="w-[90%] pb-4 ml-12">
-        <div className="flex gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="w-1/4">
-              <div className="relative w-full h-80 overflow-hidden rounded-lg bg-gray-800 animate-pulse">
-                <div className="absolute inset-0 flex flex-col justify-end p-4">
-                  <div className="h-6 w-3/4 bg-gray-700 rounded animate-pulse mb-2" />
-                  <div className="h-4 w-1/2 bg-gray-700 rounded animate-pulse" />
-                </div>
-                <div className="absolute top-2 right-2 h-6 w-16 bg-gray-700 rounded animate-pulse" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (error) return <p>{error}</p>;
+  const { data, error } = useLoad('pinned:anime4up', getPinnedAnimes);
+
+  // If this fails the episodes below fail too, and say so once.
+  if (error || data?.length === 0) return null;
+
   return (
-    <div className="w-[90%] pb-4 ml-12">
-      <Swiper
-        modules={[FreeMode, Autoplay]}
-        slidesPerView={4}
-        spaceBetween={15}
-        loop
-        autoplay={{ delay: 3000 }}
-        className="w-full"
-      >
-        {pinnedAnimes.map((anime) => (
-          <SwiperSlide key={anime.path}>
-            <Link to={`/anime4up/anime/${anime.path}`}>
-              <div className="relative w-full h-80 overflow-hidden rounded-lg">
-                <img
-                  src={anime.posterURL}
-                  alt={anime.title}
-                  className="opacity-95 w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="absolute inset-0 flex flex-col justify-end p-4 bg-gradient-to-t from-black/80 to-transparent">
-                  <h3 className="text-base font-bold text-white text-center">
-                    {anime.title}
-                  </h3>
-                  <p className="text-sm opacity-75 text-white font-cairo text-right text-bold">
-                    {anime.season}
-                  </p>
-                </div>
-                <div className="absolute top-2 right-2 bg-black text-white text-xs px-2 py-1 rounded font-cairo">
-                  {anime.status}
-                </div>
-              </div>
-            </Link>
-          </SwiperSlide>
-        ))}
-      </Swiper>
-    </div>
+    <section className="mb-10">
+      <h2 className="mb-4 font-heading text-2xl font-semibold">
+        Featured anime
+      </h2>
+      <div className="grid grid-cols-3 gap-x-6 gap-y-8 xl:grid-cols-6">
+        {data
+          ? data.map((anime) => (
+              <EpisodeCard
+                key={anime.path}
+                to={`/anime4up/anime/${anime.path}`}
+                title={anime.title}
+                posterURL={anime.posterURL}
+              />
+            ))
+          : Array.from({ length: 6 }, (_, i) => (
+              <EpisodeCardSkeleton key={i} />
+            ))}
+      </div>
+    </section>
   );
 }

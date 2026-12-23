@@ -108,7 +108,7 @@ export default function Movies() {
 
   if (isLoading) {
     return (
-      <div className="font-cairo" dir="rtl">
+      <div className="font-cairo">
         <div className="container mx-auto px-6">
           <div className="flex flex-row gap-8 mt-6">
             <div className="w-1/4">
@@ -143,7 +143,7 @@ export default function Movies() {
               </div>
               <div className="mt-6">
                 <div className="h-6 w-32 bg-gray-800 rounded animate-pulse mb-3" />
-                <div className="flex w-full gap-6 bg-[#0a0a0a] rounded-lg p-4">
+                <div className="flex w-full gap-6 bg-paper rounded-lg p-4">
                   <div className="w-full flex flex-col gap-4">
                     <div className="aspect-video w-full rounded-xl bg-gray-800 animate-pulse" />
                     <div className="grid grid-cols-6 gap-2">
@@ -167,7 +167,7 @@ export default function Movies() {
   if (!details) return null;
 
   return (
-    <div className="font-cairo" dir="rtl">
+    <div className="font-cairo">
       <div className="container mx-auto px-6">
         <div className="flex flex-row gap-8 mt-6">
           <div className="w-1/4">
@@ -188,7 +188,7 @@ export default function Movies() {
                   className={`flex items-center justify-center gap-2 w-full py-3 rounded-lg text-white transition-all h-[30px] ${
                     added
                       ? 'cursor-not-allowed'
-                      : 'bg-primary hover:bg-primary/80 hover:scale-105'
+                      : 'bg-primary hover:bg-action hover:scale-105'
                   }`}
                   disabled={added}
                 >
@@ -208,7 +208,7 @@ export default function Movies() {
                           d="M5 13l4 4L19 7"
                         />
                       </svg>
-                      <span>مضاف للمكتبة</span>
+                      <span>In library</span>
                     </>
                   ) : (
                     <>
@@ -226,7 +226,7 @@ export default function Movies() {
                           d="M12 4v16m8-8H4"
                         />
                       </svg>
-                      <span>اضف للمكتبة</span>
+                      <span>Add to library</span>
                     </>
                   )}
                 </button>
@@ -240,7 +240,7 @@ export default function Movies() {
               </div>
             </div>
             <h2 className="text-xl font-bold border-s-4 border-primary rounded-sm ps-3 mb-3">
-              التفاصيل
+              Details
             </h2>
             <div className="bg-gray-800/80 rounded-lg p-6 mb-3">
               <p className="text-gray-300 leading-relaxed text-justify">
@@ -259,9 +259,9 @@ export default function Movies() {
             </div>
             <div className="mt-6">
               <h2 className="text-xl font-bold border-s-4 border-primary rounded-sm ps-3 mb-3">
-                المشاهدة
+                Watch
               </h2>
-              <div className="flex w-full gap-6 bg-[#0a0a0a] rounded-lg p-4">
+              <div className="flex w-full gap-6 bg-paper rounded-lg p-4">
                 <div className="w-full flex flex-col gap-4">
                   <div className="aspect-video w-full rounded-xl overflow-hidden">
                     <iframe
@@ -280,8 +280,8 @@ export default function Movies() {
                         onClick={() => handleServerClick(server.nume)}
                         className={`p-2 rounded transition-all text-sm ${
                           selectedNume === server.nume
-                            ? 'bg-[#1a1b1e] cursor-default'
-                            : 'bg-[#0a0a0a] hover:bg-[#1a1b1e]'
+                            ? 'bg-surface cursor-default'
+                            : 'bg-paper hover:bg-surface'
                         }`}
                       >
                         <span className="truncate block">{server.name}</span>

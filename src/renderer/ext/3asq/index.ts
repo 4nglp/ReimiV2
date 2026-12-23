@@ -1,334 +1,209 @@
-import { Entry, Chapter, mangaDetails } from '../../types';
-import { Pinned, Latest, Results } from './types';
+import {
+  ChapterLink,
+  ChapterPages,
+  MangaDetails,
+  MangaEntry,
+  MangaInfo,
+} from '../../types';
 
-const baseURL = 'https://3asq.org/';
-const ext = '3asq';
+const baseURL = 'https://3asq.online/';
 const parser = new DOMParser();
 const parseHTML = (html: string) => parser.parseFromString(html, 'text/html');
 
-export async function getEntries3asq(page = 1) {
-  const res = await fetch(`${baseURL}page/${page}`);
-  const doc = parseHTML(await res.text());
-  const entries: Latest[] = [];
+const text = (el?: Element | null) => el?.textContent?.trim() || '';
+// Rows the site has nothing for are filled with a dash.
+const orEmpty = (value: string) => (/[\p{L}\p{N}]/u.test(value) ? value : '');
+const lastSegment = (url?: string | null) =>
+  (url || '').split('/').filter(Boolean).pop() || '';
 
-  const elements = doc.querySelectorAll('.page-item-detail.manga');
-  elements.forEach((e) => {
-    const title = e.querySelector('.item-thumb a')?.getAttribute('title') || '';
-    const path =
-      e
-        .querySelector('.item-thumb a')
-        ?.getAttribute('href')
-        ?.split('/')
-        .at(-2) || '';
-    const posterURLs =
-      e.querySelector('.item-thumb img')?.getAttribute('srcset') || '';
-    const posterUrl = posterURLs.split(', ').at(-1)?.split(' ').at(0);
-    const latestChapter =
-      e.querySelector('.list-chapter .chapter-item a')?.textContent?.trim() ||
-      '';
-    if (title && path && posterUrl && latestChapter) {
-      entries.push({ title, path, posterUrl, latestChapter });
-    }
-  });
-  return entries;
+// The site lazy-loads images: the real URL is in data-src, while src is either
+// missing or a placeholder.
+const getImageURL = (img?: Element | null) =>
+  (img?.getAttribute('data-src') || img?.getAttribute('src') || '').trim();
+
+/** The smallest version of a cover that is still sharp at `width` pixels */
+function getCoverURL(scope: Element, width: number) {
+  const candidates = Array.from(scope.querySelectorAll('source, img'))
+    .flatMap((el) =>
+      (el.getAttribute('data-srcset') || el.getAttribute('srcset') || '').split(
+        ', ',
+      ),
+    )
+    .map((candidate) => candidate.trim().split(/\s+/))
+    .filter((parts) => parts.length === 2)
+    .map(([url, size]) => ({ url, width: parseInt(size, 10) }))
+    .sort((a, b) => a.width - b.width);
+  const best =
+    candidates.find((c) => c.width >= width) ||
+    candidates[candidates.length - 1];
+  return best?.url || getImageURL(scope.querySelector('img'));
 }
 
-export async function getDetails3asq(
-  entryTitle: string,
-): Promise<mangaDetails> {
-  const formattedTitle = entryTitle.toLowerCase().replace(/\s+/g, '-');
-  const detailsURL = `${baseURL}manga/${formattedTitle}/`;
+function getChapterLinks(scope: Element): ChapterLink[] {
+  return Array.from(scope.querySelectorAll('.chapter-item')).flatMap((item) => {
+    const date = text(item.querySelector('.timediff'));
+    return Array.from(item.querySelectorAll('.chapter a')).map((a) => ({
+      title: text(a),
+      path: lastSegment(a.getAttribute('href')),
+      date: date || undefined,
+    }));
+  });
+}
 
-  const res = await fetch(detailsURL);
-  const doc = parseHTML(await res.text());
+async function fetchPage(url: string) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} responded with ${res.status}`);
+  return parseHTML(await res.text());
+}
 
-  const mangaTitle =
-    doc.querySelector('.post-title h1')?.textContent?.trim() || '';
-  const posterURL =
-    doc.querySelector('.tab-summary .summary_image img')?.getAttribute('src') ||
-    '';
-  const description =
-    doc.querySelector('.manga-excerpt')?.textContent?.trim() || '';
+export async function getEntries3asq(page = 1): Promise<MangaEntry[]> {
+  const doc = await fetchPage(`${baseURL}page/${page}`);
+  return Array.from(doc.querySelectorAll('.page-item-detail.manga'))
+    .map((e) => {
+      const link = e.querySelector('.item-thumb a');
+      return {
+        title: link?.getAttribute('title') || '',
+        path: lastSegment(link?.getAttribute('href')),
+        posterUrl: link ? getCoverURL(link, 200) : '',
+        chapters: getChapterLinks(e),
+      };
+    })
+    .filter((entry) => entry.title && entry.path && entry.posterUrl);
+}
 
-  const author =
-    doc
-      .querySelector('.post-content_item .author-content a')
-      ?.textContent?.trim() || '';
-  const artist =
-    doc
-      .querySelector('.post-content_item .artist-content a')
-      ?.textContent?.trim() || '';
-  const genres =
-    doc
-      .querySelector('.post-content_item .genres-content')
-      ?.textContent?.split(',')
-      .map((genre) => genre.trim()) || [];
+export async function getPinnedEntries(): Promise<MangaEntry[]> {
+  const doc = await fetchPage(baseURL);
+  return Array.from(doc.querySelectorAll('.slider__item .item__wrap'))
+    .map((item) => {
+      const link = item.querySelector('.post-title a');
+      const thumb = item.querySelector('.slider__thumb_item');
+      return {
+        title: text(link),
+        path: lastSegment(link?.getAttribute('href')),
+        posterUrl: thumb ? getCoverURL(thumb, 480) : '',
+        chapters: getChapterLinks(item),
+      };
+    })
+    .filter((entry) => entry.title && entry.path && entry.posterUrl);
+}
 
-  const pubYear =
-    doc
-      .querySelector('.post-status .post-content_item .summary-content a')
-      ?.textContent?.trim() || 'Not specified';
+async function fetchChaptersPage(manga: string, page: number) {
+  const res = await fetch(`${baseURL}manga/${manga}/ajax/chapters/?t=${page}`, {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch chapters page ${page}: ${res.status}`);
+  }
+  return parseHTML(await res.text());
+}
 
-  const chapters: Chapter[] = [];
-
-  const chaptersRes = await fetch(
-    `${baseURL}manga/${formattedTitle}/ajax/chapters/?t=1`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        Accept: '*/*',
-        Origin: baseURL.replace(/\/$/, ''),
-        Referer: `${baseURL}manga/${formattedTitle}/`,
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36',
-        'X-Requested-With': 'XMLHttpRequest',
-      },
-    },
+async function getChapters(manga: string): Promise<ChapterLink[]> {
+  const firstPage = await fetchChaptersPage(manga, 1);
+  const pageNumbers = Array.from(
+    firstPage.querySelectorAll('.pagination a[data-page]'),
+  ).map((a) => Number(a.getAttribute('data-page')) || 1);
+  const lastPage = Math.max(1, ...pageNumbers);
+  const otherPages = await Promise.all(
+    Array.from({ length: lastPage - 1 }, (_, i) =>
+      fetchChaptersPage(manga, i + 2),
+    ),
   );
 
-  const chaptersHTML = await chaptersRes.text();
-  const chapterDoc = parseHTML(chaptersHTML);
-  const chapterElements = chapterDoc.querySelectorAll('.wp-manga-chapter a');
-
-  chapterElements.forEach((e) => {
-    const chapterTitle = e.textContent?.trim() || '';
-    const chapterFullPath = e.getAttribute('href') || '';
-    const chapterPath = chapterFullPath.split('/').filter(Boolean).pop() || '';
-
-    if (chapterTitle && chapterPath) {
-      chapters.push({ title: chapterTitle, path: chapterPath, pages: [] });
-    }
-  });
-
-  const details: mangaDetails = {
-    ext,
-    title: mangaTitle,
-    description,
-    author,
-    artist,
-    genres,
-    pubYear,
-    posterURL,
-    chapters,
-  };
-
-  return details;
+  return [firstPage, ...otherPages]
+    .flatMap((doc) => Array.from(doc.querySelectorAll('.wp-manga-chapter')))
+    .map((item) => {
+      const link = item.querySelector(':scope > a');
+      return {
+        title: text(link),
+        path: lastSegment(link?.getAttribute('href')),
+        date:
+          text(
+            item.querySelector(
+              '.chapter-release-date .timediff, .chapter-release-date i',
+            ),
+          ) || undefined,
+      };
+    })
+    .filter((chapter) => chapter.title && chapter.path);
 }
 
-export async function getChapter(m: string, n: string) {
-  const fullChapterPath = `${m}/${n}`;
-  const res = await fetch(`${baseURL}/manga/${fullChapterPath}`);
-  const doc = parseHTML(await res.text());
+export async function getInfo3asq(manga: string): Promise<MangaInfo> {
+  const doc = await fetchPage(`${baseURL}manga/${manga}/`);
 
-  const title = doc.querySelector('li.active')?.textContent?.trim() || '';
-  const pages: string[] = [];
-  doc.querySelectorAll('.page-break img').forEach((img) => {
-    const pageURL = img.getAttribute('src');
-    if (pageURL) {
-      pages.push(pageURL.trim());
-    }
-  });
+  // Rows without a class of their own are only told apart by their heading.
+  const row = (heading: string) =>
+    orEmpty(
+      text(
+        Array.from(doc.querySelectorAll('.post-content_item'))
+          .find((item) => text(item.querySelector('h5')) === heading)
+          ?.querySelector('.summary-content'),
+      ),
+    );
 
-  const extractChapterNumber = (path: string) => {
-    const match = path.match(/(\d+)(?!.*\d)/);
-    return match ? parseInt(match[0], 10) : null;
-  };
-
-  const currentChapterNumber = extractChapterNumber(n);
-
-  let nextChapterPath: string | null = null;
-  let prevChapterPath: string | null = null;
-
-  if (currentChapterNumber !== null) {
-    const nextChapterNumber = currentChapterNumber + 1;
-    const prevChapterNumber = currentChapterNumber - 1;
-
-    nextChapterPath = `/manga/${m}/${n.replace(/\d+(?!.*\d)/, nextChapterNumber.toString())}`;
-    prevChapterPath =
-      prevChapterNumber > 0
-        ? `/manga/${m}/${n.replace(/\d+(?!.*\d)/, prevChapterNumber.toString())}`
-        : null;
-  }
+  const cover = doc.querySelector('.tab-summary .summary_image');
 
   return {
-    title,
-    path: fullChapterPath,
-    pages,
-    nextChapterPath,
-    prevChapterPath,
+    title: text(doc.querySelector('.post-title h1')),
+    altTitle: row('أسماء أخرى'),
+    posterURL: cover ? getCoverURL(cover, 480) : '',
+    description: text(doc.querySelector('.manga-excerpt')),
+    author: orEmpty(text(doc.querySelector('.author-content a'))),
+    artist: orEmpty(text(doc.querySelector('.artist-content a'))),
+    status: row('الحالة'),
+    pubYear: row('سنة الإصدار'),
+    // "100%" and "3asq" are the site's own bookkeeping tags.
+    genres: Array.from(doc.querySelectorAll('.genres-content a'))
+      .map(text)
+      .filter((genre) => genre && genre !== '100%' && genre !== '3asq'),
   };
 }
-export async function getResults(query: string) {
-  try {
-    const url = `${baseURL}/?s=${query}&post_type=wp-manga`;
-    const res = await fetch(url);
-    const htmlText = await res.text();
-    const doc = parseHTML(htmlText);
-    console.log('=== DEBUGGING SEARCH RESULTS ===');
-    const mainContent =
-      doc.querySelector('.main-content') ||
-      doc.querySelector('.site-content') ||
-      doc.querySelector('.content');
-    let mangaItems = doc.querySelectorAll('.row.c-tabs-item__content');
-    if (mangaItems.length === 0) {
-      mangaItems = doc.querySelectorAll('.tab-thumb');
-      if (mangaItems.length === 0) {
-        mangaItems = doc.querySelectorAll('.post-title');
-      }
-    }
-    console.log(`Found ${mangaItems.length} manga items`);
-    const results: Results[] = [];
-    if (mangaItems.length > 0) {
-      mangaItems.forEach((item, index) => {
-        try {
-          let titleElement =
-            item.querySelector('.post-title h3 a') ||
-            item.querySelector('.post-title a') ||
-            item.querySelector('h3 a');
-          let imageElement =
-            item.querySelector('.tab-thumb img') || item.querySelector('img');
-          if (!titleElement || !imageElement) {
-            const parentRow = item.closest('.row') || item.parentElement;
-            if (parentRow) {
-              titleElement =
-                titleElement ||
-                parentRow.querySelector('.post-title h3 a') ||
-                parentRow.querySelector('.post-title a') ||
-                parentRow.querySelector('h3 a');
-              imageElement =
-                imageElement ||
-                parentRow.querySelector('.tab-thumb img') ||
-                parentRow.querySelector('img');
-            }
-          }
-          if (titleElement && imageElement) {
-            const title = titleElement.textContent?.trim() || '';
-            const href = titleElement.getAttribute('href') || '';
-            const imageUrl = imageElement.getAttribute('src') || '';
-            const pathMatch = href.match(/\/manga\/([^\/]+)\/?$/);
-            const path = pathMatch ? pathMatch[1] : '';
 
-            if (title && path && imageUrl) {
-              results.push({
-                title,
-                path,
-                posterUrl: imageUrl,
-              });
-
-              console.log(`Result ${index}:`, {
-                title,
-                path,
-                posterUrl: imageUrl,
-              });
-            }
-          }
-        } catch (err) {
-          console.error(`Error processing item ${index}:`, err);
-        }
-      });
-    }
-    if (results.length === 0) {
-      console.log('No results found with main method, trying alternative...');
-      const mangaLinks = doc.querySelectorAll('a[href*="/manga/"]');
-      console.log(`Found ${mangaLinks.length} manga links`);
-      const seenPaths = new Set<string>();
-      mangaLinks.forEach((link, index) => {
-        try {
-          const href = link.getAttribute('href') || '';
-          const title =
-            link.getAttribute('title') || link.textContent?.trim() || '';
-          const pathMatch = href.match(/\/manga\/([^\/]+)\/?$/);
-          const path = pathMatch ? pathMatch[1] : '';
-          if (path && title && !seenPaths.has(path)) {
-            seenPaths.add(path);
-            let imageUrl = '';
-            const container =
-              link.closest('.row') ||
-              link.closest('.tab-thumb') ||
-              link.closest('.post');
-            if (container) {
-              const img = container.querySelector('img');
-              if (img) {
-                imageUrl = img.getAttribute('src') || '';
-              }
-            }
-            if (!imageUrl) {
-              const { parentElement } = link;
-              if (parentElement) {
-                const nearbyImg =
-                  parentElement.querySelector('img') ||
-                  parentElement.previousElementSibling?.querySelector('img') ||
-                  parentElement.nextElementSibling?.querySelector('img');
-                if (nearbyImg) {
-                  imageUrl = nearbyImg.getAttribute('src') || '';
-                }
-              }
-            }
-
-            if (imageUrl) {
-              results.push({
-                title,
-                path,
-                posterUrl: imageUrl,
-              });
-
-              console.log(`Alternative result ${index}:`, {
-                title,
-                path,
-                posterUrl: imageUrl,
-              });
-            }
-          }
-        } catch (err) {
-          console.error(`Error processing link ${index}:`, err);
-        }
-      });
-    }
-
-    console.log(`Total results found: ${results.length}`);
-    console.log('Results:', results);
-
-    return results;
-  } catch (error) {
-    console.error('Error in getResults:', error);
-    throw error;
-  }
+export async function getDetails3asq(manga: string): Promise<MangaDetails> {
+  const [info, chapters] = await Promise.all([
+    getInfo3asq(manga),
+    getChapters(manga),
+  ]);
+  return { ...info, chapters };
 }
-export async function getPinnedEntries() {
-  const res = await fetch(`${baseURL}`);
-  const doc = parseHTML(await res.text());
-  const pinned: Pinned[] = [];
 
-  doc.querySelectorAll('.slider__item .item__wrap').forEach((itemWrap) => {
-    const title =
-      itemWrap.querySelector('.post-title a')?.textContent?.trim() || '';
-    const href =
-      itemWrap.querySelector('.post-title a')?.getAttribute('href') || '';
-    const path = href.split('/').filter(Boolean).pop() || '';
-    const imgEl = itemWrap.querySelector('.slider__thumb_item img');
-    let posterUrl = imgEl?.getAttribute('src') || '';
-    const srcset = imgEl?.getAttribute('srcset') || '';
+export async function getChapter(
+  manga: string,
+  chapter: string,
+): Promise<ChapterPages> {
+  const doc = await fetchPage(`${baseURL}manga/${manga}/${chapter}/`);
+  return {
+    title: text(doc.querySelector('li.active')),
+    pages: Array.from(doc.querySelectorAll('.page-break img'))
+      .map(getImageURL)
+      .filter(Boolean),
+  };
+}
 
-    if (srcset) {
-      const sources = srcset
-        .split(',')
-        .map((s) => s.trim().split(' '))
-        .filter((pair) => pair.length === 2)
-        .map(([url, size]) => ({
-          url,
-          width: parseInt(size.replace('w', ''), 10),
-        }))
-        .sort((a, b) => b.width - a.width);
-
-      if (sources.length > 0) {
-        posterUrl = sources[0].url;
-      }
-    }
-    if (title && path && posterUrl) {
-      pinned.push({ title, path, posterUrl });
-    }
-  });
-
-  return pinned;
+export async function getResults(query: string): Promise<MangaEntry[]> {
+  const doc = await fetchPage(
+    `${baseURL}?s=${encodeURIComponent(query)}&post_type=wp-manga`,
+  );
+  return Array.from(doc.querySelectorAll('.c-tabs-item__content'))
+    .map((item) => {
+      const link = item.querySelector('.post-title a[href*="/manga/"]');
+      const thumb = item.querySelector('.tab-thumb');
+      const latest = item.querySelector('.latest-chap .chapter a');
+      return {
+        title: text(link),
+        path: lastSegment(link?.getAttribute('href')),
+        posterUrl: thumb ? getCoverURL(thumb, 200) : '',
+        author: text(item.querySelector('.mg_author .summary-content')),
+        status: text(item.querySelector('.mg_status .summary-content')),
+        chapters: latest
+          ? [
+              {
+                title: text(latest),
+                path: lastSegment(latest.getAttribute('href')),
+              },
+            ]
+          : [],
+      };
+    })
+    .filter((entry) => entry.title && entry.path);
 }

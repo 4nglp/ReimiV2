@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getSeason } from '../../ext/animerco/index';
 import { SeasonDetails } from '../../ext/animerco/types';
-import SearchBar from '../../components/animerco/Sb';
 
 export default function Seasons() {
   const { s } = useParams();
@@ -28,7 +27,7 @@ export default function Seasons() {
         setLoading(false);
       } catch (err) {
         console.error(err);
-        setError('حدث خطأ أثناء تحميل البيانات');
+        setError("Couldn't load this page");
         setLoading(false);
       }
     };
@@ -62,11 +61,8 @@ export default function Seasons() {
 
   if (loading) {
     return (
-      <div className="font-cairo" dir="rtl">
+      <div className="font-cairo">
         <div className="container mx-auto px-6">
-          <div className="mt-6 mb-4">
-            <SearchBar />
-          </div>
           <div className="flex flex-row gap-8 mt-6">
             <div className="w-1/4">
               <div className="mb-3">
@@ -130,14 +126,14 @@ export default function Seasons() {
     return (
       <div className="container mx-auto h-screen flex items-center justify-center font-cairo">
         <div className="text-center p-8 bg-gray-800 rounded-xl max-w-lg">
-          <h2 className="text-xl font-bold mb-2">حدث خطأ</h2>
+          <h2 className="text-xl font-bold mb-2">Something went wrong</h2>
           <p className="text-gray-400">{error}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-6 px-4 py-2 bg-primary rounded-lg text-white hover:bg-primary/80 transition-colors"
+            className="mt-6 px-4 py-2 bg-primary rounded-lg text-white hover:bg-action transition-colors"
           >
-            إعادة المحاولة
+            Try again
           </button>
         </div>
       </div>
@@ -147,11 +143,8 @@ export default function Seasons() {
   if (!details) return null;
 
   return (
-    <div className="font-cairo" dir="rtl">
+    <div className="font-cairo">
       <div className="container mx-auto px-6">
-        <div className="mt-6 mb-4">
-          <SearchBar />
-        </div>
         <div className="flex flex-row gap-8 mt-6">
           <div className="w-1/4">
             <div className="mb-3">
@@ -168,17 +161,19 @@ export default function Seasons() {
                 {details.status.includes('يعرض') && (
                   <div className="flex items-center justify-center">
                     <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse ml-2"></span>
-                    <span className="text-green-400 text-md">يعرض الآن</span>
+                    <span className="text-green-400 text-md">Airing</span>
                   </div>
                 )}
                 {details.status.includes('مكتمل') && (
                   <div className="flex items-center justify-center">
-                    <span className="text-white-400 text-md">مكتمل</span>
+                    <span className="text-white-400 text-md">Completed</span>
                   </div>
                 )}
                 {details.status.includes('Unknown') && (
                   <div className="flex items-center justify-center">
-                    <span className="text-yellow-400 text-md">غير متوفر</span>
+                    <span className="text-yellow-400 text-md">
+                      Unknown status
+                    </span>
                   </div>
                 )}
               </div>
@@ -191,7 +186,7 @@ export default function Seasons() {
                   className={`flex items-center justify-center gap-2 w-full py-2.5 rounded-lg text-white transition-all h-[30px] ${
                     added
                       ? 'cursor-not-allowed'
-                      : 'bg-primary hover:bg-primary/80 hover:scale-105'
+                      : 'bg-primary hover:bg-action hover:scale-105'
                   }`}
                   disabled={added}
                 >
@@ -211,7 +206,7 @@ export default function Seasons() {
                           d="M5 13l4 4L19 7"
                         />
                       </svg>
-                      <span>مضاف للمكتبة</span>
+                      <span>In library</span>
                     </>
                   ) : (
                     <>
@@ -229,7 +224,7 @@ export default function Seasons() {
                           d="M12 4v16m8-8H4"
                         />
                       </svg>
-                      <span>اضف للمكتبة</span>
+                      <span>Add to library</span>
                     </>
                   )}
                 </button>
@@ -243,7 +238,7 @@ export default function Seasons() {
               </div>
             </div>
             <h2 className="text-xl font-bold border-s-4 border-primary rounded-sm ps-3 mb-3">
-              التفاصيل
+              Details
             </h2>
             <div className="bg-gray-800/80 rounded-lg p-6 mb-3">
               <p className="text-gray-300 leading-relaxed text-justify">
@@ -262,7 +257,7 @@ export default function Seasons() {
             </div>
             <div className="mt-6">
               <h2 className="text-xl font-bold border-s-4 border-primary rounded-sm ps-3 mb-3">
-                قائمة الحلقات
+                Episodes
               </h2>
               {details.eps.length > 0 ? (
                 <div className="bg-gray-800/80 rounded-xl shadow-lg overflow-y-auto max-h-96">
@@ -306,9 +301,11 @@ export default function Seasons() {
               ) : (
                 <div className="p-8 text-center bg-gray-800/80 rounded-xl">
                   <h3 className="text-xl font-medium text-gray-400 mb-2">
-                    لا توجد حلقات متاحة
+                    No episodes yet
                   </h3>
-                  <p className="text-gray-500">سيتم إضافة الحلقات قريباً</p>
+                  <p className="text-gray-500">
+                    They will show up here once added.
+                  </p>
                 </div>
               )}
             </div>

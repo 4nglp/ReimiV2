@@ -1,6 +1,7 @@
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 /* eslint-disable jsx-a11y/media-has-caption */
+import { Message } from '../../components/ui/States';
 import React, {
   useEffect,
   useRef,
@@ -144,7 +145,7 @@ function ContextMenu({
       className="fixed z-50 min-w-[30vh] max-h-[50vh] bg-black/50 backdrop-blur-sm border border-white/20 rounded-xl shadow-xl py-3 font-cairo overflow-y-auto"
     >
       <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-        قائمة السرفرات
+        Servers
       </div>
       {servers.map((s) => (
         <button
@@ -165,15 +166,14 @@ function ContextMenu({
       {ep && (ep.prev || ep.next || ep.back) && (
         <div className="border-t border-white/20 mt-2 pt-2">
           <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-            التنقل
+            Navigation
           </div>
           {ep.prev && (
             <button
               onClick={() => nav(`/anime4up/watch/${ep.prev}`)}
               className="w-full px-4 py-3 text-sm text-gray-300 hover:bg-white/10 hover:text-white flex justify-between items-center"
-              dir="rtl"
             >
-              <span>الحلقة السابقة</span>
+              <span>Previous episode</span>
               <span className="bg-white/20 px-2 py-1 rounded text-xs font-mono">
                 V
               </span>
@@ -183,9 +183,8 @@ function ContextMenu({
             <button
               onClick={() => nav(`/anime4up/watch/${ep.next}`)}
               className="w-full px-4 py-3 text-sm text-gray-300 hover:bg-white/10 hover:text-white flex justify-between items-center"
-              dir="rtl"
             >
-              <span>الحلقة التالية</span>
+              <span>Next episode</span>
               <span className="bg-white/20 px-2 py-1 rounded text-xs font-mono">
                 N
               </span>
@@ -195,9 +194,8 @@ function ContextMenu({
             <button
               onClick={() => nav(`/anime4up/anime/${ep.back}`)}
               className="w-full px-4 py-3 text-sm text-gray-300 hover:bg-white/10 hover:text-white flex justify-between items-center"
-              dir="rtl"
             >
-              <span>العودة للتفاصيل</span>
+              <span>Back to details</span>
               <span className="bg-white/20 px-2 py-1 rounded text-xs font-mono">
                 B
               </span>
@@ -208,7 +206,7 @@ function ContextMenu({
 
       <div className="border-t border-white/20 mt-2 pt-2">
         <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-          سرعة التشغيل
+          Playback speed
         </div>
         <div className="px-4 py-3">
           <div className="flex items-center justify-center space-x-2 mb-2">
@@ -238,37 +236,37 @@ function ContextMenu({
         </div>
       </div>
 
-      <div className="border-t border-white/20 mt-2 pt-2" dir="rtl">
+      <div className="border-t border-white/20 mt-2 pt-2">
         <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-          اختصارات لوحة المفاتيح
+          Keyboard shortcuts
         </div>
         <div className="px-4 py-2 text-xs text-gray-300 space-y-1">
           <div className="flex justify-between">
-            <span>تشغيل/إيقاف</span>
+            <span>Play / pause</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               SPACE
             </span>
           </div>
           <div className="flex justify-between">
-            <span>تقديم 5 ثواني</span>
+            <span>Forward 5 seconds</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               D / →
             </span>
           </div>
           <div className="flex justify-between">
-            <span>تراجع 5 ثواني</span>
+            <span>Back 5 seconds</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               A / ←
             </span>
           </div>
           <div className="flex justify-between">
-            <span>رفع الصوت</span>
+            <span>Volume up</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               W / ↑
             </span>
           </div>
           <div className="flex justify-between">
-            <span>خفض الصوت</span>
+            <span>Volume down</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               S / ↓
             </span>
@@ -428,6 +426,7 @@ export default function Mp4(): JSX.Element {
   const [url, setUrl] = useState('');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
+  const [noServers, setNoServers] = useState(false);
   const [cur, setCur] = useState<Server | null>(null);
   const [ep, setEp] = useState<EpisodeControls | null>(null);
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
@@ -498,6 +497,10 @@ export default function Mp4(): JSX.Element {
     try {
       const availableServers = await getAvailableServers(t);
       setServers(availableServers);
+      if (availableServers.length === 0) {
+        setLoading(false);
+        setNoServers(true);
+      }
       if (availableServers.length > 0 && !cur) {
         setCur(availableServers[0]);
       }
@@ -654,6 +657,27 @@ export default function Mp4(): JSX.Element {
     };
   }, [dur, ep, navigate]);
 
+  if (noServers) {
+    return (
+      <div className="px-8">
+        <Message
+          title="This episode can't be played"
+          action={
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => navigate(-1)}
+            >
+              Go back
+            </button>
+          }
+        >
+          Anime4up has no video server the app supports for this episode.
+        </Message>
+      </div>
+    );
+  }
+
   if (loading || servers.length === 0 || !cur) {
     return (
       <div className="flex items-center justify-center h-screen bg-black">
@@ -685,10 +709,7 @@ export default function Mp4(): JSX.Element {
       >
         {showTitle && ep?.title && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-            <span
-              className="bg-black/50 backdrop-blur-sm text-white px-4 py-1 rounded-xl text-lg font-semibold whitespace-nowrap max-w-[90vw] overflow-hidden text-ellipsis font-cairo shadow-xl border border-white/20"
-              dir="rtl"
-            >
+            <span className="bg-black/50 backdrop-blur-sm text-white px-4 py-1 rounded-xl text-lg font-semibold whitespace-nowrap max-w-[90vw] overflow-hidden text-ellipsis font-cairo shadow-xl border border-white/20">
               {ep.title}
             </span>
           </div>
@@ -714,7 +735,7 @@ export default function Mp4(): JSX.Element {
           <div className="absolute inset-0 flex flex-col items-center justify-center text-red-400">
             <p>{err}</p>
             <p className="text-sm opacity-70 mt-2">
-              Right‑click للتحويل للسرفر الآخر
+              Right-click to switch server
             </p>
           </div>
         ) : (

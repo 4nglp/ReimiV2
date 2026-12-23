@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import SearchBar from '../../components/animerco/Sb';
 import AnimeCard from '../../components/animerco/AnimeCard';
 import { getResults } from '../../ext/animerco/index';
 import { SearchResults } from '../../ext/animerco/types';
@@ -46,9 +45,8 @@ export default function SearchPage() {
 
   return (
     <div className="font-cairo p-6">
-      <SearchBar />
-      <h1 className="text-lg text-center mb-4" dir="rtl">
-        نتائج البحث ل&quot;{query}&quot;
+      <h1 className="text-lg text-center mb-4">
+        Results for &quot;{query}&quot;
       </h1>
       {resultsRes && resultsRes.length > 0 ? (
         <div className="flex flex-wrap flex-row-reverse justify-center gap-5">
@@ -59,7 +57,7 @@ export default function SearchPage() {
           ))}
         </div>
       ) : (
-        <h1 className="text-center">لا نتائج متوفرة</h1>
+        <h1 className="text-center">No results</h1>
       )}
     </div>
   );

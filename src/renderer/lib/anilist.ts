@@ -1,0 +1,234 @@
+import { anilistMatches } from './store';
+
+/**
+ * English descriptions, banners, status and credits for series the source
+ * describes in Arabic. Titles are matched by name, so a series AniList doesn't
+ * have resolves to null rather than to the nearest guess.
+ */
+export type AniListMedia = {
+  romaji: string;
+  english?: string;
+  banner?: string;
+  description: string;
+  genres: string[];
+  status: string;
+  year: string;
+  author: string;
+  artist: string;
+};
+
+type Media = {
+  title: { romaji: string; english?: string; native?: string };
+  synonyms: string[];
+  bannerImage?: string;
+  description?: string;
+  genres: string[];
+  status: string;
+  startDate: { year?: number };
+  staff: { edges: { role: string; node: { name: { full: string } } }[] };
+};
+
+const API = 'https://graphql.anilist.co';
+const DAY = 24 * 60 * 60 * 1000;
+const KEEP_MATCH = 7 * DAY;
+const KEEP_MISS = DAY;
+const TIMEOUT = 6000;
+/** Every search in a request counts against AniList's 30 a minute. */
+const BATCH = 10;
+const SIMILAR_ENOUGH = 0.78;
+
+const FIELDS = `
+  title { romaji english native } synonyms bannerImage
+  description(asHtml: false) genres status startDate { year }
+  staff(perPage: 6, sort: RELEVANCE) { edges { role node { name { full } } } }`;
+
+const statuses: Record<string, string> = {
+  RELEASING: 'Ongoing',
+  FINISHED: 'Completed',
+  HIATUS: 'Hiatus',
+  CANCELLED: 'Cancelled',
+  NOT_YET_RELEASED: 'Upcoming',
+};
+
+/** "Kingdom (WAN)" and "Tower Of God s3" are listed without their suffix. */
+const searchTitle = (title: string) =>
+  title
+    .replace(/\s*[([][^)\]]*[)\]]/g, '')
+    .replace(/\s*[-–]?\s+colou?red$/i, '')
+    .replace(/\s+(s|season|part)\s*\d+(?=\s*:|\s*$)/i, '')
+    .trim() || title;
+
+const normalize = (title: string) =>
+  title
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/^the\s+/, '')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+
+/** How alike two titles are, from the letter pairs they share (0 to 1) */
+function similarity(a: string, b: string) {
+  if (a === b) return 1;
+  const pairs = new Map<string, number>();
+  for (let i = 0; i < a.length - 1; i += 1) {
+    const pair = a.slice(i, i + 2);
+    pairs.set(pair, (pairs.get(pair) ?? 0) + 1);
+  }
+  let shared = 0;
+  for (let i = 0; i < b.length - 1; i += 1) {
+    const pair = b.slice(i, i + 2);
+    const left = pairs.get(pair) ?? 0;
+    if (left > 0) shared += 1;
+    pairs.set(pair, left - 1);
+  }
+  return Math.min(0.99, (2 * shared) / Math.max(1, a.length + b.length - 2));
+}
+
+/** Not on AniList, but another series lists the same name as a synonym */
+const notListed = new Set(['unordinary']);
+
+function bestMatch(title: string, candidates: Media[]) {
+  const wanted = normalize(searchTitle(title));
+  if (notListed.has(wanted)) return null;
+  let best: Media | null = null;
+  let bestScore = SIMILAR_ENOUGH;
+  candidates.forEach((media) => {
+    const names = [
+      media.title.romaji,
+      media.title.english,
+      media.title.native,
+      ...media.synonyms,
+    ];
+    const score = Math.max(
+      ...names.map((name) => (name ? similarity(wanted, normalize(name)) : 0)),
+    );
+    if (score > bestScore) {
+      best = media;
+      bestScore = score;
+    }
+  });
+  return best as Media | null;
+}
+
+function plainText(description = '') {
+  const html = description
+    .replace(/~!.*?!~/gs, '')
+    .replace(/\s*<br\s*\/?>\s*/gi, '\n');
+  const text =
+    new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+  return text
+    .replace(/\(Source:[^)]*\)/gi, '')
+    .replace(/\n\s*Notes?:[\s\S]*$/i, '')
+    .replace(/\n{2,}/g, '\n\n')
+    .trim();
+}
+
+function toMedia(media: Media): AniListMedia {
+  const credited = (role: RegExp) => [
+    ...new Set(
+      media.staff.edges
+        .filter((edge) => role.test(edge.role))
+        .map((edge) => edge.node.name.full),
+    ),
+  ];
+  return {
+    romaji: media.title.romaji,
+    english: media.title.english || undefined,
+    banner: media.bannerImage || undefined,
+    description: plainText(media.description),
+    genres: media.genres,
+    status: statuses[media.status] ?? '',
+    year: media.startDate.year ? String(media.startDate.year) : '',
+    author: credited(/^(story|original (creator|story))/i).join(', '),
+    artist: credited(/^(story & art|art)\b(?!.*assist)/i).join(', '),
+  };
+}
+
+async function search(terms: string[]): Promise<Media[][]> {
+  const params = terms.map((_, i) => `$s${i}: String`).join(', ');
+  const fields = terms
+    .map(
+      (_, i) =>
+        `r${i}: Page(perPage: 10) { media(search: $s${i}, type: MANGA, format_not: NOVEL) { ${FIELDS} } }`,
+    )
+    .join('\n');
+  const response = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      query: `query (${params}) { ${fields} }`,
+      variables: Object.fromEntries(terms.map((term, i) => [`s${i}`, term])),
+    }),
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
+  if (!response.ok) throw new Error(`AniList answered ${response.status}`);
+  const { data } = await response.json();
+  return terms.map((_, i) => data[`r${i}`].media);
+}
+
+async function searchAll(
+  titles: string[],
+  term: (title: string) => string,
+  found: Map<string, AniListMedia | null>,
+) {
+  for (let i = 0; i < titles.length; i += BATCH) {
+    const batch = titles.slice(i, i + BATCH);
+    // One at a time: a refused batch means the next would be refused too.
+    // eslint-disable-next-line no-await-in-loop
+    const results = await search(batch.map(term));
+    batch.forEach((title, j) => {
+      const match = bestMatch(title, results[j]);
+      found.set(title, match && toMedia(match));
+    });
+  }
+}
+
+const beforeSubtitle = (title: string) =>
+  searchTitle(title).split(/\s*:\s*|\s+[-–—]\s+/)[0];
+
+/**
+ * Looks titles up together, in the order given. Never rejects: when AniList
+ * can't be reached, `complete` is false and the gaps may not be real.
+ */
+export async function findOnAniList(
+  titles: string[],
+): Promise<{ found: (AniListMedia | null)[]; complete: boolean }> {
+  const now = Date.now();
+  const saved = anilistMatches.get();
+  const unknown = [...new Set(titles)].filter((title) => {
+    const hit = saved[title];
+    return !hit || now - hit.at > (hit.media ? KEEP_MATCH : KEEP_MISS);
+  });
+
+  const found = new Map<string, AniListMedia | null>();
+  let complete = true;
+  if (unknown.length > 0) {
+    try {
+      await searchAll(unknown, searchTitle, found);
+      // Some subtitles are spelled differently and hide the series entirely.
+      const retry = unknown.filter(
+        (title) =>
+          !found.get(title) && beforeSubtitle(title) !== searchTitle(title),
+      );
+      await searchAll(retry, beforeSubtitle, found);
+    } catch (err) {
+      // Offline or over the limit: the misses so far may not be real.
+      complete = false;
+      console.error(err);
+      found.forEach((media, title) => media || found.delete(title));
+    }
+    anilistMatches.update((all) => ({
+      ...Object.fromEntries(
+        Object.entries(all).filter(([, { at }]) => now - at < KEEP_MATCH),
+      ),
+      ...Object.fromEntries(
+        [...found].map(([title, media]) => [title, { at: now, media }]),
+      ),
+    }));
+  }
+  return {
+    found: titles.map(
+      (title) => found.get(title) ?? saved[title]?.media ?? null,
+    ),
+    complete,
+  };
+}

@@ -1,95 +1,98 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { getLatestEpisodes } from '../../ext/anime4up';
-import { LatestEpisode } from '../../ext/anime4up/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import EpisodeCard from './EpisodeCard';
 import EpisodeCardSkeleton from './EpisodeCardSkeleton';
+import { LoadError } from '../ui/States';
+import { peek, remember } from '../../lib/load';
+import { episodeLabel } from '../../lib/text';
+import { getLatestEpisodes } from '../../ext/anime4up';
+import { LatestEpisode } from '../../ext/anime4up/types';
+
+type Feed = { entries: LatestEpisode[]; page: number; done: boolean };
+
+const emptyFeed: Feed = { entries: [], page: 0, done: false };
+
+const cacheKey = 'latest:anime4up';
 
 export default function LatestEpisodesA4U() {
-  const [episodes, setEpisodes] = useState<LatestEpisode[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-
-  const fetchEpisodes = async (page: number) => {
-    try {
-      if (page === 1) setLoading(true);
-      else setIsFetchingMore(true);
-
-      const data: LatestEpisode[] = await getLatestEpisodes(page);
-
-      setEpisodes((prev) => {
-        const uniqueEpisodes = [...prev, ...data].filter(
-          (v, i, a) => a.findIndex((t) => t.path === v.path) === i,
-        );
-        return uniqueEpisodes;
-      });
-    } catch (err) {
-      console.error('Fetch error:', err);
-      setError('Failed to fetch episodes');
-    } finally {
-      setLoading(false);
-      setIsFetchingMore(false);
-    }
-  };
+  const [feed, setFeed] = useState<Feed>(
+    () => peek<Feed>(cacheKey) ?? emptyFeed,
+  );
+  const [failed, setFailed] = useState(false);
+  const busy = useRef(false);
+  const mounted = useRef(true);
+  const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetchEpisodes(1);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
-  const handleScroll = useCallback(() => {
-    if (!contentRef.current || isFetchingMore || loading) return;
-    const { scrollTop, clientHeight, scrollHeight } = contentRef.current;
-    const threshold = 200;
-    if (scrollHeight - scrollTop - clientHeight <= threshold) {
-      setCurrentPage((prev) => {
-        const nextPage = prev + 1;
-        fetchEpisodes(nextPage);
-        return nextPage;
-      });
+  const loadMore = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setFailed(false);
+    try {
+      const page = feed.page + 1;
+      const batch = await getLatestEpisodes(page);
+      // Episodes move between pages when the site updates while scrolling.
+      const seen = new Set(feed.entries.map((entry) => entry.path));
+      const fresh = batch.filter((entry) => !seen.has(entry.path));
+      const next = {
+        entries: [...feed.entries, ...fresh],
+        page,
+        done: batch.length === 0,
+      };
+      remember(cacheKey, next);
+      if (mounted.current) setFeed(next);
+    } catch (err) {
+      console.error(err);
+      if (mounted.current) setFailed(true);
+    } finally {
+      busy.current = false;
     }
-  }, [isFetchingMore, loading]);
+  }, [feed]);
 
   useEffect(() => {
-    const contentDiv = contentRef.current;
-    if (!contentDiv) return;
-
-    contentDiv.addEventListener('scroll', handleScroll);
-
-    // eslint-disable-next-line consistent-return
-    return () => {
-      contentDiv.removeEventListener('scroll', handleScroll);
-    };
-  }, [handleScroll]);
-
-  if (loading && currentPage === 1) {
-    return (
-      <div className="p-4 max-w-4xl mx-auto">
-        <div className="grid grid-cols-4 gap-4">
-          {Array.from({ length: 16 }).map((_, i) => (
-            <EpisodeCardSkeleton key={i} />
-          ))}
-        </div>
-      </div>
+    if (!sentinel.current || feed.done || failed) return undefined;
+    // The first page can't wait for the sentinel: placeholders push it away.
+    if (feed.page === 0) {
+      loadMore();
+      return undefined;
+    }
+    // A new observer reports immediately, so a short page keeps loading.
+    const observer = new IntersectionObserver(
+      ([entry]) => entry.isIntersecting && loadMore(),
+      { root: sentinel.current.closest('main'), rootMargin: '600px' },
     );
-  }
-
-  if (error) return <p>{error}</p>;
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [loadMore, feed.done, feed.page, failed]);
 
   return (
-    <div
-      ref={contentRef}
-      className="p-4 max-w-4xl mx-auto h-screen overflow-auto"
-    >
-      <div className="grid grid-cols-4 gap-4">
-        {episodes.map((episode) => (
-          <EpisodeCard key={episode.path} episode={episode} />
+    <section>
+      <h2 className="mb-4 font-heading text-2xl font-semibold">
+        Latest episodes
+      </h2>
+      <div className="grid grid-cols-3 gap-x-6 gap-y-8 xl:grid-cols-6">
+        {feed.entries.map((entry) => (
+          <EpisodeCard
+            key={entry.path}
+            to={`/anime4up/watch/${entry.path}`}
+            title={entry.title}
+            posterURL={entry.coverURL}
+            episode={episodeLabel(entry.episode)}
+          />
         ))}
+        {!feed.done &&
+          !failed &&
+          Array.from({ length: feed.page === 0 ? 12 : 6 }, (_, i) => (
+            <EpisodeCardSkeleton key={i} />
+          ))}
       </div>
-      {isFetchingMore && (
-        <p className="text-center mt-4 font-cairo">... تحميل المزيد</p>
-      )}
-    </div>
+      {failed && <LoadError source="Anime4up" retry={loadMore} />}
+      <div ref={sentinel} />
+    </section>
   );
 }

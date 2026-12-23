@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useState } from 'react';
+
+const TTL = 10 * 60 * 1000;
+const cache = new Map<string, { at: number; value: unknown }>();
+const inFlight = new Map<string, Promise<unknown>>();
+
+/** Results worth showing but not keeping, so the next visit tries again */
+const incomplete = new WeakSet<object>();
+
+export function markIncomplete<T extends object>(value: T) {
+  incomplete.add(value);
+  return value;
+}
+
+export function peek<T>(key: string): T | undefined {
+  const hit = cache.get(key);
+  return hit && Date.now() - hit.at < TTL ? (hit.value as T) : undefined;
+}
+
+export function remember(key: string, value: unknown) {
+  cache.set(key, { at: Date.now(), value });
+}
+
+export function load<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const hit = peek<T>(key);
+  if (hit !== undefined) return Promise.resolve(hit);
+  const pending = inFlight.get(key);
+  if (pending) return pending as Promise<T>;
+  const request = fetcher()
+    .then((value) => {
+      const partial =
+        typeof value === 'object' && value !== null && incomplete.has(value);
+      if (!partial) remember(key, value);
+      return value;
+    })
+    .finally(() => inFlight.delete(key));
+  inFlight.set(key, request);
+  return request;
+}
+
+/**
+ * Loads through the cache. Cached data is available on the first render, so
+ * going back to a screen shows it immediately at its old scroll position.
+ * Pass a null key to wait.
+ */
+export function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
+  const [state, setState] = useState<{
+    key: string | null;
+    data?: T;
+    error?: boolean;
+  }>({ key: null });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (key === null) return undefined;
+    let active = true;
+    load(key, fetcher).then(
+      (data) => active && setState({ key, data }),
+      (err) => {
+        console.error(err);
+        if (active) setState({ key, error: true });
+      },
+    );
+    return () => {
+      active = false;
+    };
+    // The key identifies the request; fetcher is a new closure every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, attempt]);
+
+  const retry = useCallback(() => {
+    setState({ key: null });
+    setAttempt((n) => n + 1);
+  }, []);
+
+  const current = state.key === key ? state : undefined;
+  return {
+    data: current?.data ?? (key === null ? undefined : peek<T>(key)),
+    error: current?.error ?? false,
+    retry,
+  };
+}

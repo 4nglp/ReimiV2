@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { Pinned, Latest, Chapter, Details } from './types';
-import { Results } from '../3asq/types';
+import { MangaEntry as Results } from '../../types';
 
 const baseURL = 'https://despair-manga.com/';
 const parser = new DOMParser();

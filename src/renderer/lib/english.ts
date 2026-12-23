@@ -1,0 +1,211 @@
+import type { AniListMedia } from './anilist';
+import { ChapterLink, MangaDetails, MangaEntry, MangaInfo } from '../types';
+
+/**
+ * The sites are Arabic. Status, genres and dates are translated here; what
+ * can't be translated comes from AniList where a source uses it. Titles and
+ * chapter names are always shown as published.
+ */
+
+const months: Record<string, string> = {
+  يناير: 'Jan',
+  فبراير: 'Feb',
+  مارس: 'Mar',
+  أبريل: 'Apr',
+  ابريل: 'Apr',
+  إبريل: 'Apr',
+  مايو: 'May',
+  يونيو: 'Jun',
+  يوليو: 'Jul',
+  أغسطس: 'Aug',
+  اغسطس: 'Aug',
+  سبتمبر: 'Sep',
+  أكتوبر: 'Oct',
+  اكتوبر: 'Oct',
+  نوفمبر: 'Nov',
+  ديسمبر: 'Dec',
+};
+
+const units: [RegExp, string][] = [
+  [/ثاني|ثوان/, 'second'],
+  [/دقيق|دقائق/, 'minute'],
+  [/ساع/, 'hour'],
+  [/يوم|أيام|ايام/, 'day'],
+  [/أسبوع|أسابيع|اسبوع|اسابيع/, 'week'],
+  [/شهر|أشهر|شهور/, 'month'],
+  [/سنة|سنوات|سنتين|عام|أعوام/, 'year'],
+];
+
+export function englishDate(date: string) {
+  const absolute = date.match(/(\d{1,2})\s+(\S+?)[،,]?\s+(\d{4})/);
+  if (absolute && months[absolute[2]]) {
+    return `${months[absolute[2]]} ${absolute[1]}, ${absolute[3]}`;
+  }
+  const unit = units.find(([pattern]) => pattern.test(date))?.[1];
+  if (!unit) return date;
+  // Arabic has a dual form, so "two days" carries no digit.
+  const n = Number(date.match(/\d+/)?.[0] ?? (/ين(\s|$)/.test(date) ? 2 : 1));
+  return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+}
+
+export function englishStatus(status: string) {
+  if (/مستمر|يعرض/.test(status)) return 'Ongoing';
+  if (/مكتمل|منته/.test(status)) return 'Completed';
+  if (/متوقف|هدنة|استراحة/.test(status)) return 'Hiatus';
+  if (/ملغ|ملغي/.test(status)) return 'Cancelled';
+  return status;
+}
+
+const genres: Record<string, string> = {
+  أكشن: 'Action',
+  اكشن: 'Action',
+  مغامرة: 'Adventure',
+  مغامرات: 'Adventure',
+  كوميديا: 'Comedy',
+  كوميدي: 'Comedy',
+  دراما: 'Drama',
+  خيال: 'Fantasy',
+  فانتازيا: 'Fantasy',
+  فنتازيا: 'Fantasy',
+  'خيال علمي': 'Sci-Fi',
+  رومانسي: 'Romance',
+  رومانسية: 'Romance',
+  رومنسي: 'Romance',
+  رعب: 'Horror',
+  غموض: 'Mystery',
+  نفسي: 'Psychological',
+  إثارة: 'Thriller',
+  اثارة: 'Thriller',
+  تشويق: 'Suspense',
+  مأساة: 'Tragedy',
+  مأساوي: 'Tragedy',
+  تراجيدي: 'Tragedy',
+  تاريخي: 'Historical',
+  رياضة: 'Sports',
+  رياضي: 'Sports',
+  مدرسي: 'School Life',
+  'حياة مدرسية': 'School Life',
+  'شريحة من الحياة': 'Slice of Life',
+  'شرائح من الحياة': 'Slice of Life',
+  'قوى خارقة': 'Superpowers',
+  'خارق للطبيعة': 'Supernatural',
+  'خارق للطبيعه': 'Supernatural',
+  'ما وراء الطبيعة': 'Supernatural',
+  'فنون قتالية': 'Martial Arts',
+  'فنون قتال': 'Martial Arts',
+  سحر: 'Magic',
+  شياطين: 'Demons',
+  'مصاصي دماء': 'Vampires',
+  'مصاصي الدماء': 'Vampires',
+  زومبي: 'Zombies',
+  وحوش: 'Monsters',
+  عسكري: 'Military',
+  حربي: 'War',
+  حرب: 'War',
+  بوليسي: 'Police',
+  جريمة: 'Crime',
+  شرطة: 'Police',
+  موسيقى: 'Music',
+  طبخ: 'Cooking',
+  طعام: 'Food',
+  طبي: 'Medical',
+  ألعاب: 'Games',
+  العاب: 'Games',
+  لعبة: 'Games',
+  ميكا: 'Mecha',
+  آليات: 'Mecha',
+  فضاء: 'Space',
+  حريم: 'Harem',
+  إيسيكاي: 'Isekai',
+  ايسيكاي: 'Isekai',
+  'عالم آخر': 'Isekai',
+  نينجا: 'Ninja',
+  ساموراي: 'Samurai',
+  شونين: 'Shounen',
+  شوجو: 'Shoujo',
+  سينين: 'Seinen',
+  سينن: 'Seinen',
+  جوسي: 'Josei',
+  راشد: 'Adult',
+  للكبار: 'Adult',
+  'ون شوت': 'One-shot',
+  ونشوت: 'One-shot',
+  'ويب تون': 'Webtoon',
+  ويبتون: 'Webtoon',
+  ملون: 'Full Color',
+  أطفال: 'Kids',
+  حيوانات: 'Animals',
+  'سفر عبر الزمن': 'Time Travel',
+  'السفر عبر الزمن': 'Time Travel',
+  تناسخ: 'Reincarnation',
+  انتقام: 'Revenge',
+  عنف: 'Violence',
+  دموي: 'Gore',
+  أساطير: 'Mythology',
+  مانجا: 'Manga',
+  مانهوا: 'Manhwa',
+  مانها: 'Manhua',
+};
+
+export const englishGenre = (genre: string) => genres[genre.trim()] ?? genre;
+
+const englishDates = (chapters: ChapterLink[]) =>
+  chapters.map((chapter) => ({
+    ...chapter,
+    date: chapter.date && englishDate(chapter.date),
+  }));
+
+export const englishEntry = (entry: MangaEntry): MangaEntry => ({
+  ...entry,
+  status: entry.status && englishStatus(entry.status),
+  chapters: entry.chapters && englishDates(entry.chapters),
+});
+
+export const englishInfo = (info: MangaInfo): MangaInfo => ({
+  ...info,
+  status: info.status && englishStatus(info.status),
+  genres: [...new Set(info.genres.map(englishGenre))],
+});
+
+export const englishDetails = (details: MangaDetails): MangaDetails => ({
+  ...englishInfo(details),
+  chapters: englishDates(details.chapters),
+});
+
+/** Empty for Arabic text, so it is left out instead of shown */
+const latin = (text?: string) =>
+  /[\u0600-\u06ff]/.test(text ?? '') ? '' : text;
+
+export const withAniListEntry = (
+  entry: MangaEntry,
+  media: AniListMedia | null,
+): MangaEntry => ({
+  ...entry,
+  author: media?.author || latin(entry.author),
+  status: media?.status || latin(entry.status),
+  description: media?.description || latin(entry.description),
+});
+
+export const withAniListDetails = (
+  details: MangaDetails,
+  media: AniListMedia | null,
+): MangaDetails => {
+  const sameAsTitle = (name?: string) =>
+    name?.toLowerCase() === details.title.toLowerCase();
+  const otherName = [media?.english, media?.romaji, latin(details.altTitle)]
+    .filter(Boolean)
+    .find((name) => !sameAsTitle(name));
+  return {
+    ...details,
+    bannerURL: media?.banner,
+    altTitle: otherName,
+    description: media?.description || latin(details.description) || '',
+    genres: media?.genres.length
+      ? media.genres
+      : details.genres.filter((genre) => latin(genre)),
+    author: media?.author || latin(details.author),
+    artist: media?.artist || latin(details.artist),
+    status: media?.status || latin(details.status),
+    pubYear: media?.year || details.pubYear,
+  };
+};

@@ -51,8 +51,7 @@ export async function getLatestEpisodes(page = 1) {
       e.querySelector('.anime-card-type a')?.textContent?.trim() || '';
     const status =
       e.querySelector('.anime-card-status a')?.textContent?.trim() || '';
-    const href =
-      e.querySelector('.episodes-card-title h3 a')?.getAttribute('href') || '';
+    const href = e.querySelector('.ep_num a')?.getAttribute('href') || '';
     const path =
       href
         .split('/')
@@ -60,8 +59,7 @@ export async function getLatestEpisodes(page = 1) {
         .pop() || '';
     const coverURL =
       e.querySelector('img.img-responsive')?.getAttribute('src') || '';
-    const episode =
-      e.querySelector('.episodes-card-title h3 a')?.textContent?.trim() || '';
+    const episode = e.querySelector('.ep_num a')?.textContent?.trim() || '';
 
     if (title && path && coverURL) {
       episodes.push({ ext, title, path, coverURL, status, type, episode });
@@ -97,19 +95,16 @@ export async function getAnimeDetails(a: string) {
   const status =
     statusLabel?.querySelector('a')?.textContent?.trim() || 'Unknown';
 
-  const episodesWrapper = doc.querySelector('.episodes-list-content');
   const episodesList = Array.from(
-    episodesWrapper?.querySelectorAll('.episodes-card') || [],
+    doc.querySelectorAll('#episodesList .anime-card-container'),
   );
   const episodes: Episode[] = episodesList.map((epEl) => {
-    const link =
-      epEl.querySelector<HTMLAnchorElement>('h3 a') ||
-      epEl.querySelector<HTMLAnchorElement>('a.overlay');
+    const link = epEl.querySelector<HTMLAnchorElement>('.ep_num a');
     const img = epEl.querySelector<HTMLImageElement>('img.img-responsive');
     return {
       title: link?.textContent?.trim() || '',
       coverURL:
-        img?.getAttribute('data-src')?.trim() ||
+        img?.getAttribute('data-image')?.trim() ||
         img?.getAttribute('src')?.trim() ||
         '',
       path:
@@ -151,7 +146,6 @@ export async function getResults(s: string) {
       results.push({ title, path, posterURL, status, type });
     }
   });
-  console.log(results);
   return results.slice(0, 24);
 }
 

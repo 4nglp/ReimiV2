@@ -1,5 +1,5 @@
 import { mangaDetails, Chapter } from '../../types';
-import { Latest } from '../manga/types';
+import { Latest } from '../despair-manga/types';
 import pins from './pins.json';
 
 const baseURL = 'https://lekmanga.net/';

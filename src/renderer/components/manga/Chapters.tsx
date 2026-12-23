@@ -1,0 +1,318 @@
+import { KeyboardEvent, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import Segmented from '../ui/Segmented';
+import { CloseIcon, SearchIcon } from '../ui/icons';
+import useReorder from '../../lib/reorder';
+import { Progress, prefs } from '../../lib/store';
+import {
+  chapterLabel,
+  chapterSearchTerm,
+  countChapters,
+  findChapters,
+  safeDecode,
+  splitChapterTitle,
+} from '../../lib/text';
+import { ChapterLink } from '../../types';
+
+/** Longer lists are split into groups of this many */
+const GROUP = 100;
+/** Shorter lists are quicker to look at than to search */
+const SEARCHABLE = 10;
+
+type Row = ChapterLink & { key: string; number: string; name?: string };
+
+/** Marks the part of a chapter's number or name that was searched for */
+function Found({ text, term }: { text?: string; term: string }) {
+  const at = term && text ? text.toLowerCase().indexOf(term) : -1;
+  if (!text || at < 0) return <bdi>{text}</bdi>;
+  return (
+    <bdi>
+      {text.slice(0, at)}
+      <mark className="bg-ink text-paper">
+        {text.slice(at, at + term.length)}
+      </mark>
+      {text.slice(at + term.length)}
+    </bdi>
+  );
+}
+
+function ChapterRow({
+  row,
+  to,
+  read,
+  stopped,
+  term,
+  target,
+}: {
+  row: Row;
+  to: string;
+  read: boolean;
+  /** Set on the chapter being read */
+  stopped?: Progress;
+  term: string;
+  /** Enter in the search field opens this one */
+  target: boolean;
+}) {
+  let state = null;
+  if (target) {
+    state = (
+      <kbd className="shrink-0 rounded border border-control px-1.5 py-0.5 font-sans text-xs">
+        Enter
+      </kbd>
+    );
+  } else if (stopped) {
+    state = (
+      <span className="flex shrink-0 items-center gap-3 text-sm">
+        <span className="h-1 w-16 overflow-hidden rounded-full bg-control/60">
+          <span
+            className="block h-full bg-ink"
+            style={{ width: `${(stopped.page / stopped.total) * 100}%` }}
+          />
+        </span>
+        Page {stopped.page} of {stopped.total}
+      </span>
+    );
+  } else if (read) {
+    state = <span className="shrink-0 text-sm">Read</span>;
+  }
+  const quiet = read && !stopped && !target;
+
+  return (
+    <li
+      data-key={row.key}
+      className="border-b border-line [contain-intrinsic-size:auto_57px] [content-visibility:auto]"
+    >
+      <Link
+        to={to}
+        className={`flex h-14 items-center gap-4 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface ${target ? 'bg-surface' : ''} ${quiet ? 'text-muted' : ''}`}
+      >
+        <span className="min-w-32 shrink-0 font-semibold tabular-nums">
+          <Found text={chapterLabel(row.title)} term={term} />
+        </span>
+        <span className="min-w-0 flex-1 truncate">
+          <Found text={row.name} term={term} />
+        </span>
+        {state}
+        <span className="w-24 shrink-0 text-end text-sm tabular-nums text-muted">
+          {row.date}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** `chapters` come newest first. The open group is kept in `?group=`. */
+export default function Chapters({
+  chapters,
+  base,
+  saved,
+}: {
+  chapters: ChapterLink[];
+  base: string;
+  saved?: Progress;
+}) {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const { chapterOrder } = prefs.use();
+  const [filter, setFilter] = useState('');
+  const term = chapterSearchTerm(filter);
+  const section = useRef<HTMLElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const rows = useMemo(
+    () =>
+      chapters.map((chapter) => ({
+        ...chapter,
+        ...splitChapterTitle(chapter.title),
+        key: safeDecode(chapter.path),
+      })),
+    [chapters],
+  );
+  const ordered = useMemo(
+    () => (chapterOrder === 'oldest' ? [...rows].reverse() : rows),
+    [rows, chapterOrder],
+  );
+  const read = useMemo(() => new Set(saved?.read), [saved?.read]);
+  const readCount = rows.filter((row) => read.has(row.key)).length;
+
+  const groups = Array.from(
+    { length: Math.ceil(ordered.length / GROUP) },
+    (_, i) => ordered.slice(i * GROUP, (i + 1) * GROUP),
+  );
+  const group = Math.min(
+    Number(new URLSearchParams(search).get('group')) || 0,
+    Math.max(0, groups.length - 1),
+  );
+  const visible = term ? findChapters(ordered, term) : (groups[group] ?? []);
+
+  const animateFrom = useReorder(list, `${chapterOrder}/${group}`);
+
+  // Replaces the entry: Back should leave the page, not undo the group.
+  const goToGroup = (next: number) =>
+    navigate(`${pathname}?group=${next}`, {
+      replace: true,
+      state: { keepScroll: true },
+    });
+  const openGroup = (next: number) => {
+    if (next === group) return;
+    animateFrom(next > group ? 1 : -1);
+    goToGroup(next);
+  };
+  const sort = (next: typeof chapterOrder) => {
+    if (next === chapterOrder) return;
+    animateFrom(next === 'oldest' ? 1 : -1);
+    prefs.update((all) => ({ ...all, chapterOrder: next }));
+    if (group > 0) goToGroup(0);
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && filter) {
+      // Otherwise Escape also leaves the page.
+      e.preventDefault();
+      setFilter('');
+    } else if (e.key === 'Enter' && term && visible[0]) {
+      navigate(`${base}/${visible[0].path}`);
+    }
+  };
+  const nextGroup = !term && groups[group + 1];
+
+  return (
+    <section
+      ref={section}
+      aria-label="Chapters"
+      className="min-w-0 scroll-mt-16"
+    >
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <h2 className="text-2xl font-bold">
+          {countChapters(chapters.length)}
+          {readCount > 0 && (
+            <span className="ms-3 text-base font-normal text-muted">
+              {readCount} read
+            </span>
+          )}
+        </h2>
+        {rows.length > 1 && (
+          <Segmented
+            label="Order"
+            value={chapterOrder}
+            onChange={sort}
+            options={[
+              { value: 'newest', label: 'Newest' },
+              { value: 'oldest', label: 'Oldest' },
+            ]}
+          />
+        )}
+      </div>
+
+      {rows.length > SEARCHABLE && (
+        <div className="sticky top-0 z-20 -mx-1 bg-paper px-1 py-3">
+          <div className="find relative flex h-12 items-center rounded-lg bg-surface">
+            <SearchIcon
+              aria-hidden
+              className="pointer-events-none absolute start-4 h-[18px] w-[18px] text-muted"
+            />
+            <input
+              ref={input}
+              type="text"
+              inputMode="search"
+              aria-label="Find a chapter"
+              placeholder="Find a chapter by number or name"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={onKeyDown}
+              className="h-full min-w-0 flex-1 bg-transparent pe-4 ps-11 outline-none placeholder:text-muted"
+            />
+            {filter && (
+              <>
+                <span role="status" className="text-sm tabular-nums text-muted">
+                  {visible.length} found
+                </span>
+                <button
+                  type="button"
+                  aria-label="Clear"
+                  title="Clear (Esc)"
+                  onClick={() => {
+                    setFilter('');
+                    input.current?.focus();
+                  }}
+                  className="mx-1.5 flex h-9 w-9 items-center justify-center rounded-md text-muted transition-colors hover:bg-line hover:text-ink"
+                >
+                  <CloseIcon aria-hidden className="h-4 w-4" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {groups.length > 1 && !term && (
+        <div
+          role="group"
+          aria-label="Chapter range"
+          className="-mx-3 mb-2 flex flex-wrap"
+        >
+          {groups.map((part, i) => {
+            const here =
+              saved && part.some((row) => row.key === saved.chapterPath);
+            return (
+              <button
+                key={part[0].key}
+                type="button"
+                aria-pressed={i === group}
+                onClick={() => openGroup(i)}
+                className={`h-10 rounded-lg px-3 text-sm tabular-nums transition-colors ${
+                  i === group
+                    ? 'font-semibold text-ink'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {part[0].number} – {part[part.length - 1].number}
+                {here && i !== group && (
+                  <span className="ms-2 text-ink">Reading</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {visible.length === 0 ? (
+        <p className="border-t border-line py-8 text-muted">
+          {term
+            ? `No chapter matches “${filter.trim()}”.`
+            : 'No chapters have been published yet.'}
+        </p>
+      ) : (
+        <ol
+          ref={list}
+          className={`border-t border-line ${rows.length > SEARCHABLE ? 'mt-1' : 'mt-3'}`}
+        >
+          {visible.map((row, i) => (
+            <ChapterRow
+              key={row.path}
+              row={row}
+              to={`${base}/${row.path}`}
+              read={read.has(row.key)}
+              stopped={saved?.chapterPath === row.key ? saved : undefined}
+              term={term}
+              target={!!term && i === 0}
+            />
+          ))}
+        </ol>
+      )}
+      {nextGroup && (
+        <button
+          type="button"
+          onClick={() => {
+            openGroup(group + 1);
+            section.current?.scrollIntoView();
+          }}
+          className="btn btn-quiet mt-6 w-full"
+        >
+          Show {nextGroup[0].number} – {nextGroup[nextGroup.length - 1].number}
+        </button>
+      )}
+    </section>
+  );
+}

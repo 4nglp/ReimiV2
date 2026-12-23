@@ -109,7 +109,7 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
       className="fixed z-50 min-w-[30vh] max-h-[50vh] bg-black/50 backdrop-blur-sm border border-white/20 rounded-xl shadow-xl py-3 font-cairo overflow-y-auto"
     >
       <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-        قائمة السرفرات
+        Servers
       </div>
       <div className="w-full px-4 py-3 text-sm flex items-center justify-center bg-white/10 text-white font-medium">
         Mp4Upload
@@ -117,15 +117,14 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
       {ep && (ep.previousEp || ep.nextEp || ep.backToDetails) && (
         <div className="border-t border-white/20 mt-2 pt-2">
           <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-            التنقل
+            Navigation
           </div>
           {ep.previousEp && (
             <button
               onClick={() => nav(`/es/${ep.previousEp}`)}
               className="w-full px-4 py-3 text-sm text-gray-300 hover:bg-white/10 hover:text-white flex justify-between items-center"
-              dir="rtl"
             >
-              <span>الحلقة السابقة</span>
+              <span>Previous episode</span>
               <span className="bg-white/20 px-2 py-1 rounded text-xs font-mono">
                 V
               </span>
@@ -135,9 +134,8 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
             <button
               onClick={() => nav(`/es/${ep.nextEp}`)}
               className="w-full px-4 py-3 text-sm text-gray-300 hover:bg-white/10 hover:text-white flex justify-between items-center"
-              dir="rtl"
             >
-              <span>الحلقة التالية</span>
+              <span>Next episode</span>
               <span className="bg-white/20 px-2 py-1 rounded text-xs font-mono">
                 N
               </span>
@@ -148,9 +146,8 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
             <button
               onClick={() => nav(`/animerco/animes/${ep.backToDetails}`)}
               className="w-full px-4 py-3 text-sm text-gray-300 hover:bg-white/10 hover:text-white flex justify-between items-center"
-              dir="rtl"
             >
-              <span>العودة للتفاصيل</span>
+              <span>Back to details</span>
               <span className="bg-white/20 px-2 py-1 rounded text-xs font-mono">
                 B
               </span>
@@ -160,7 +157,7 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
       )}
       <div className="border-t border-white/20 mt-2 pt-2">
         <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-          سرعة التشغيل
+          Playback speed
         </div>
         <div className="px-4 py-3">
           <div className="flex items-center justify-center space-x-2 mb-2">
@@ -188,37 +185,37 @@ function ContextMenu({ x, y, onClose, ep, nav, speed, onSpeed }: CtxProps) {
           </div>
         </div>
       </div>
-      <div className="border-t border-white/20 mt-2 pt-2" dir="rtl">
+      <div className="border-t border-white/20 mt-2 pt-2">
         <div className="px-4 py-3 text-sm font-medium text-white border-b border-white/20 text-center">
-          اختصارات لوحة المفاتيح
+          Keyboard shortcuts
         </div>
         <div className="px-4 py-2 text-xs text-gray-300 space-y-1">
           <div className="flex justify-between">
-            <span>تشغيل/إيقاف</span>
+            <span>Play / pause</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               SPACE
             </span>
           </div>
           <div className="flex justify-between">
-            <span>تقديم 5 ثوانٍ</span>
+            <span>Forward 5 seconds</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               D / →
             </span>
           </div>
           <div className="flex justify-between">
-            <span>تراجع 5 ثوانٍ</span>
+            <span>Back 5 seconds</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               A / ←
             </span>
           </div>
           <div className="flex justify-between">
-            <span>رفع الصوت</span>
+            <span>Volume up</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               W / ↑
             </span>
           </div>
           <div className="flex justify-between">
-            <span>خفض الصوت</span>
+            <span>Volume down</span>
             <span className="bg-white/20 px-2 py-1 rounded font-mono">
               S / ↓
             </span>

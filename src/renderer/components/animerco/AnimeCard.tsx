@@ -22,10 +22,10 @@ function AnimeCard({
       <div className="relative bg-gray-800 text-white rounded-lg overflow-hidden w-60 shadow-lg">
         <div className="flex">
           <div className="p-4 flex flex-col justify-center flex-1">
-            <h2 className="text-white font-bold text-base text-right mt-1 line-clamp-1">
+            <h2 className="text-white font-bold text-base text-left mt-1 line-clamp-1">
               {s.title}
             </h2>
-            <p className="text-sm text-gray-400 text-right">
+            <p className="text-sm text-gray-400 text-left">
               {s.releaseYear} • {s.type}
             </p>
             <div className="mt-2 bg-gray-700 text-xs px-2 py-1 w-[50px] rounded-md flex justify-center items-center self-end">

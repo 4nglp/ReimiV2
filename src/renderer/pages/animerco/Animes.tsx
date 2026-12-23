@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getAnimes } from '../../ext/animerco/index';
 import { AnimesDetails } from '../../ext/animerco/types';
-import SearchBar from '../../components/animerco/Sb';
 
 export default function Animes() {
   const { a } = useParams();
@@ -20,7 +19,7 @@ export default function Animes() {
         setLoading(false);
       } catch (err) {
         console.error(err);
-        setError('حدث خطأ أثناء تحميل البيانات');
+        setError("Couldn't load this page");
         setLoading(false);
       }
     };
@@ -39,14 +38,14 @@ export default function Animes() {
     return (
       <div className="container mx-auto h-screen flex items-center justify-center font-cairo">
         <div className="text-center p-8 bg-gray-800 rounded-xl max-w-lg">
-          <h2 className="text-xl font-bold mb-2">حدث خطأ</h2>
+          <h2 className="text-xl font-bold mb-2">Something went wrong</h2>
           <p className="text-gray-400">{error}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-6 px-4 py-2 bg-primary rounded-lg text-white hover:bg-primary/80 transition-colors"
+            className="mt-6 px-4 py-2 bg-primary rounded-lg text-white hover:bg-action transition-colors"
           >
-            إعادة المحاولة
+            Try again
           </button>
         </div>
       </div>
@@ -56,11 +55,8 @@ export default function Animes() {
   if (!details) return null;
 
   return (
-    <div className="font-cairo" dir="rtl">
+    <div className="font-cairo">
       <div className="container mx-auto px-6">
-        <div className="mt-6 mb-4">
-          <SearchBar />
-        </div>
         <div className="flex flex-row gap-8 mt-6">
           <div className="w-1/4">
             <div className="mb-3">
@@ -77,19 +73,19 @@ export default function Animes() {
                 <tbody className="divide-y divide-gray-700">
                   <tr className="hover:bg-gray-700/50 transition-colors">
                     <td className="px-4 py-3 text-gray-400 font-medium">
-                      النوع
+                      Type
                     </td>
                     <td className="px-4 py-3 font-medium">{details.type}</td>
                   </tr>
                   <tr className="hover:bg-gray-700/50 transition-colors">
                     <td className="px-4 py-3 text-gray-400 font-medium">
-                      عدد الحلقات
+                      Episodes
                     </td>
                     <td className="px-4 py-3 font-medium">{details.eps}</td>
                   </tr>
                   <tr className="hover:bg-gray-700/50 transition-colors">
                     <td className="px-4 py-3 text-gray-400 font-medium">
-                      عدد المواسم
+                      Seasons
                     </td>
                     <td className="px-4 py-3 font-medium">
                       {details.seasonsNumber}
@@ -106,7 +102,7 @@ export default function Animes() {
               </div>
             </div>
             <h2 className="text-xl font-bold border-s-4 border-primary rounded-sm ps-3 mb-3">
-              التفاصيل
+              Details
             </h2>
             <div className="bg-gray-800/80 rounded-lg p-6 mb-3">
               <p className="text-gray-300 leading-relaxed text-justify">
@@ -125,7 +121,7 @@ export default function Animes() {
             </div>
             <div className="mt-6">
               <h2 className="text-xl font-bold border-s-4 border-primary rounded-sm ps-3 mb-3">
-                قائمة المواسم
+                Seasons
               </h2>
               {details.seasons.length > 0 ? (
                 <div className="bg-gray-800/80 rounded-xl shadow-lg overflow-y-auto max-h-96">
@@ -167,9 +163,11 @@ export default function Animes() {
               ) : (
                 <div className="p-8 text-center bg-gray-800/80 rounded-xl">
                   <h3 className="text-xl font-medium text-gray-400 mb-2">
-                    لا توجد مواسم متاحة
+                    No seasons yet
                   </h3>
-                  <p className="text-gray-500">سيتم إضافة المواسم قريباً</p>
+                  <p className="text-gray-500">
+                    They will show up here once added.
+                  </p>
                 </div>
               )}
             </div>

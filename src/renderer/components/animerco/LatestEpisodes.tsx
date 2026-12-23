@@ -100,7 +100,7 @@ export default function LatestEpisodes() {
         ))}
       </div>
       {isFetchingMore && (
-        <p className="text-center mt-4 font-cairo">... تحميل المزيد</p>
+        <p className="text-center mt-4 font-cairo">Loading more...</p>
       )}
     </div>
   );

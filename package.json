@@ -111,6 +111,9 @@
   },
   "devDependencies": {
     "@electron/rebuild": "^3.3.0",
+    "@fontsource-variable/cairo": "^5.3.1",
+    "@fontsource/league-spartan": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "@pmmmwh/react-refresh-webpack-plugin": "^0.5.11",
     "@svgr/webpack": "^8.1.0",
     "@teamsupercell/typings-for-css-modules-loader": "^2.5.2",
@@ -247,8 +250,16 @@
     "url": "https://opencollective.com/electron-react-boilerplate-594"
   },
   "devEngines": {
-    "node": ">=14.x",
-    "npm": ">=7.x"
+    "runtime": {
+      "name": "node",
+      "version": ">=24",
+      "onFail": "error"
+    },
+    "packageManager": {
+      "name": "npm",
+      "version": ">=11",
+      "onFail": "error"
+    }
   },
   "electronmon": {
     "patterns": [
