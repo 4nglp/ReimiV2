@@ -10,6 +10,7 @@ import { Watching, watching } from '../../lib/store';
 import { episodeLabel, safeDecode } from '../../lib/text';
 import { upNext, watchPath } from '../../lib/watching';
 import { AnimeSeason, getSeason } from '../../sources/anime';
+import { Opening } from '../../types';
 
 const factsOf = (season: AnimeSeason): Fact[] => [
   { label: 'AniList score', value: season.score },
@@ -44,15 +45,22 @@ export function WatchButton({
   episode,
   going,
   season = '',
+  title,
+  coverURL,
 }: {
   episode: Ep;
   going: boolean;
   /** Said too where there are several */
   season?: string;
+  title: string;
+  coverURL: string;
 }) {
   return (
     <Link
       to={watchPath('', safeDecode(episode.path))}
+      state={
+        { title, coverURL, pictureURL: episode.coverURL } satisfies Opening
+      }
       className="btn btn-primary"
     >
       <PlayIcon aria-hidden className="h-5 w-5" />
@@ -100,9 +108,25 @@ export function SeasonPage({ path }: { path: string }) {
       facts={factsOf(data)}
       tags={data.genres}
       description={data.description}
-      action={episode && <WatchButton episode={episode} going={going} />}
+      action={
+        episode && (
+          <WatchButton
+            episode={episode}
+            going={going}
+            title={data.title}
+            coverURL={data.posterURL}
+          />
+        )
+      }
     >
-      <Episodes key={path} eps={data.eps} names={data.names} saved={saved} />
+      <Episodes
+        key={path}
+        eps={data.eps}
+        title={data.title}
+        coverURL={data.posterURL}
+        names={data.names}
+        saved={saved}
+      />
     </TitlePage>
   );
 }

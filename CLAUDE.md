@@ -47,6 +47,8 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 
 `lekmanga` has routes but no sidebar link. `ext/comick` (site shut down) and `ext/anime3rb` are not wired in.
 
+Links to the player and the reader bring an `Opening` (`types.ts`) as router state: title, cover and picture from the page before, so the loading screen has them at once.
+
 ### AniList
 
 `lib/anilist.ts` looks series up by title for descriptions, banners, credits, genres, status, type, score, years and total chapters; covers stay the source's own. A source opts in with `anilist: true` in `sources/manga.ts` (3asq and Despair). Titles are matched by similarity, so add wrong matches to `notListed`.
@@ -64,7 +66,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, and the chapters read.
 - `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>`; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
 - `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
-- `'reader settings'` (`prefs`): view mode, fit, direction, fullscreen, and the player's volume, speed and fullscreen.
+- `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, and the player's volume, speed and fullscreen.
 
 `lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant.
 
@@ -78,7 +80,7 @@ Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App
 
 `ChapterLoading` and `ChapterEnd` share `ChapterCard`, so the cover and text stay put between chapters. `lib/chapterImages.ts` downloads every page of a chapter to blob URLs, and `pages/manga/Read.tsx` shows `ChapterLoading` until all have settled, so no page is ever waited for. This is deliberate; don't go back to loading pages as they are reached. Once reading starts, the next chapter is downloaded the same way in the background. At most three chapters are kept in memory.
 
-Controls show only where the pointer is (`edgeAt` in `Read.tsx`): the title near the top edge, the buttons near the bottom. They are the video player's (`components/ui/Bar.tsx`), so change both together. Moving the mouse over the page shows nothing. The page bar (`Scrubber`) is always visible in its own strip under the page (`STRIP`), so it never covers it; the loading screen uses the same strip.
+Controls show only where the pointer is (`edgeAt` in `Read.tsx`): the title near the top edge, the buttons near the bottom. They are the video player's (`components/ui/Bar.tsx`), so change both together. The settings panel (also on right click) is `components/ui/Panel.tsx` in both; keep its shortcut list in step with the keys. Zoom belongs to the view: `StripView` keeps its own in `prefs` and holds the page under the pointer still, `PagedView` starts at 100%. Moving the mouse over the page shows nothing. The page bar (`Scrubber`) is always visible in its own strip under the page (`STRIP`), so it never covers it; the loading screen uses the same strip.
 
 ### UI conventions
 

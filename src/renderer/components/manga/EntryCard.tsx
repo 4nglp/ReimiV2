@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
 import { progress } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
-import { ChapterLink, MangaEntry } from '../../types';
+import { ChapterLink, MangaEntry, Opening } from '../../types';
 
 const VISIBLE_CHAPTERS = 2;
 /** Delay between one card appearing and the next */
@@ -14,10 +14,12 @@ const card = 'relative flex gap-4 rounded bg-surface p-3';
 function ChapterRow({
   chapter,
   to,
+  opening,
   done,
 }: {
   chapter: ChapterLink;
   to: string | null;
+  opening: Opening;
   done?: boolean;
 }) {
   const { name } = splitChapterTitle(chapter.title);
@@ -46,6 +48,7 @@ function ChapterRow({
   return (
     <Link
       to={to}
+      state={opening}
       // Above the title's link, which covers the whole card
       className={`${layout} relative z-10 transition-colors hover:bg-ink hover:text-paper hover:[&_span]:text-paper ${done ? 'text-muted' : ''}`}
     >
@@ -92,6 +95,7 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
                     ? `/${source}/read/${entry.path}/${chapter.path}`
                     : null
                 }
+                opening={{ title: entry.title, coverURL: entry.posterUrl }}
                 done={read?.includes(safeDecode(chapter.path))}
               />
             </li>

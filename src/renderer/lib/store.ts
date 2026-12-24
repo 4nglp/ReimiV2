@@ -95,7 +95,9 @@ export const progress = createStore<Record<string, Progress>>(
 
 export type Watching = {
   title: string;
+  /** The picture of the episode; `coverURL` is the anime's */
   posterURL: string;
+  coverURL?: string;
   /** The last episode or movie opened */
   path: string;
   /** Where it was left, in seconds; 0 in players that aren't ours */
@@ -123,6 +125,8 @@ export type Prefs = {
   fit: 'screen' | 'width';
   /** Which arrow key and which side of the page moves forward */
   forward: 'right' | 'left';
+  /** 1 is a comfortable width for reading */
+  stripZoom: number;
   fullscreen: boolean;
   /** How chapter lists are sorted */
   chapterOrder: 'newest' | 'oldest';
@@ -138,6 +142,7 @@ const defaultPrefs: Prefs = {
   mode: 'paged',
   fit: 'screen',
   forward: 'right',
+  stripZoom: 1,
   fullscreen: true,
   chapterOrder: 'newest',
   episodeOrder: 'oldest',

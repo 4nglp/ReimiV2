@@ -1,6 +1,7 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Cover from './ui/Cover';
+import { Opening } from '../types';
 
 export type Book = {
   to: string;
@@ -160,7 +161,16 @@ export default function Shelf({
               {openLabel}
             </Link>
             {current.newest && (
-              <Link to={current.newest.to} className="btn btn-quiet">
+              <Link
+                to={current.newest.to}
+                state={
+                  {
+                    title: current.title,
+                    coverURL: current.posterURL,
+                  } satisfies Opening
+                }
+                className="btn btn-quiet"
+              >
                 <span>
                   {verb} <bdi>{current.newest.label}</bdi>
                 </span>

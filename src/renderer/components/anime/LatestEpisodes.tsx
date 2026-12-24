@@ -87,6 +87,7 @@ export default function LatestEpisodes() {
           <EpisodeCard
             key={entry.path}
             to={watchPath('', safeDecode(entry.path))}
+            opening={{ title: entry.title, pictureURL: entry.coverURL }}
             title={entry.title}
             posterURL={entry.coverURL}
             episode={captionOf(entry)}

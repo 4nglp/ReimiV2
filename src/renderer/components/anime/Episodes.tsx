@@ -18,10 +18,15 @@ const SEARCHABLE = 24;
 /** `eps` come oldest first */
 export default function Episodes({
   eps,
+  title,
+  coverURL,
   names = {},
   saved,
 }: {
   eps: Ep[];
+  /** Of the season */
+  title: string;
+  coverURL: string;
   /** Known names, by episode number */
   names?: Record<string, string>;
   saved?: Watching;
@@ -163,6 +168,12 @@ export default function Episodes({
               <li key={ep.key}>
                 <EpisodeCard
                   to={watchPath('', ep.key)}
+                  opening={{
+                    title,
+                    coverURL,
+                    pictureURL: ep.coverURL,
+                    name: names[ep.number],
+                  }}
                   title={ep.label}
                   posterURL={ep.coverURL}
                   episode={names[ep.number]}

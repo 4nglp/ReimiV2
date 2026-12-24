@@ -60,6 +60,7 @@ export function saveWatching(
       ...all,
       [key]: {
         ...known,
+        coverURL: item.coverURL || before?.coverURL,
         watched: [...watched],
         updatedAt: Date.now(),
         // Nothing left to continue

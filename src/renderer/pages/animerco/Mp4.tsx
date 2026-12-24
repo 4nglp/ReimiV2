@@ -17,15 +17,17 @@ import { Copy, EpisodeControls } from '../../ext/animerco/types';
 import ChapterCard from '../../components/reader/ChapterCard';
 import EpisodeDrawer from '../../components/player/EpisodeDrawer';
 import NextUp from '../../components/player/NextUp';
-import SettingsPanel, { Corner } from '../../components/player/SettingsPanel';
+import SettingsPanel from '../../components/player/SettingsPanel';
 import Timeline from '../../components/player/Timeline';
 import {
-  BAR_BUTTON,
   BarButton,
   BarHeading,
+  Note,
+  SettingsButton,
   releaseFocus,
 } from '../../components/ui/Bar';
 import Cover from '../../components/ui/Cover';
+import { Corner, cornerOf } from '../../components/ui/Panel';
 import { Message } from '../../components/ui/States';
 import {
   Back5Icon,
@@ -36,7 +38,6 @@ import {
   MutedIcon,
   PauseIcon,
   PlayIcon,
-  SettingsIcon,
   SkipNextIcon,
   SkipPreviousIcon,
   VolumeIcon,
@@ -53,6 +54,7 @@ import {
   watchPath,
 } from '../../lib/watching';
 import { getSeasonOf } from '../../sources/anime';
+import { Opening } from '../../types';
 
 /** How often the position is saved while playing, in milliseconds */
 const SAVE_EVERY = 5000;
@@ -75,7 +77,9 @@ type About = {
 
 export default function Mp4() {
   const { t = '' } = useParams();
-  const movie = useLocation().pathname.startsWith('/es/movies/');
+  const { pathname, state } = useLocation();
+  const opening = state as Opening | null;
+  const movie = pathname.startsWith('/es/movies/');
   const kind = movie ? 'movies' : 'episodes';
   const navigate = useNavigate();
   const { volume, speed } = prefs.use();
@@ -125,6 +129,7 @@ export default function Mp4() {
   /** What is playing, for the Continue watching list */
   const playingNow = useRef<About | null>(null);
   const position = useRef({ time: 0, duration: 0, savedAt: 0 });
+  const coverNow = useRef('');
   const latest = useRef(t);
   latest.current = t;
 
@@ -147,7 +152,12 @@ export default function Mp4() {
   const next = safeDecode(ep?.nextEp ?? '');
   const previous = safeDecode(ep?.previousEp ?? '');
   const nextEp = season?.eps.find(({ path }) => safeDecode(path) === next);
-  const name = season?.names?.[number];
+  const name = season?.names?.[number] ?? opening?.name;
+  // What it was opened with comes first, so it doesn't change while loading.
+  const cover = opening?.coverURL || season?.posterURL || about?.coverURL || '';
+  const shownTitle = opening?.title || about?.title;
+  const picture = opening?.pictureURL || about?.posterURL;
+  coverNow.current = cover;
   const label = movie
     ? 'Movie'
     : [episodeOf(t), name].filter(Boolean).join(' - ');
@@ -164,10 +174,16 @@ export default function Mp4() {
 
   const save = () => {
     if (!t || !playingNow.current) return;
-    const { key, coverURL, ...rest } = playingNow.current;
+    const { key, ...rest } = playingNow.current;
     const { time: at, duration: length } = position.current;
     position.current.savedAt = Date.now();
-    saveWatching(key, { ...rest, path: t, time: at, duration: length });
+    saveWatching(key, {
+      ...rest,
+      coverURL: coverNow.current || undefined,
+      path: t,
+      time: at,
+      duration: length,
+    });
   };
 
   const flash = (text: string, detail = '', ms = 800) => {
@@ -181,7 +197,16 @@ export default function Mp4() {
   const open = (path: string) => {
     setListing(false);
     setSettings(null);
-    navigate(watchPath('', path), { replace: true });
+    const opened = season?.eps.find((entry) => safeDecode(entry.path) === path);
+    navigate(watchPath('', path), {
+      replace: true,
+      state: {
+        title: shownTitle ?? '',
+        coverURL: cover,
+        pictureURL: opened?.coverURL,
+        name: season?.names?.[numberOf(opened?.title)],
+      } satisfies Opening,
+    });
   };
 
   /* Fullscreen, the same way the reader does it */
@@ -498,17 +523,8 @@ export default function Mp4() {
   };
 
   const closeSettings = useCallback(() => setSettings(null), []);
-  const openSettings = () => {
-    const box = container.current
-      ?.querySelector('[data-settings]')
-      ?.getBoundingClientRect();
-    if (settings || !box) setSettings(null);
-    else
-      setSettings({
-        x: box.right - 372,
-        y: embedded ? box.bottom + 8 : box.top - 12,
-      });
-  };
+  const openSettings = () =>
+    setSettings(settings ? null : cornerOf(container, embedded));
 
   const paused = ready && !playing;
   const busy = !!settings || listing;
@@ -525,17 +541,7 @@ export default function Mp4() {
     />
   );
   const settingsButton = (
-    <button
-      type="button"
-      data-settings
-      aria-haspopup="dialog"
-      aria-expanded={!!settings}
-      onClick={openSettings}
-      className={BAR_BUTTON}
-    >
-      <SettingsIcon aria-hidden className="h-6 w-6" />
-      Settings
-    </button>
+    <SettingsButton open={!!settings} onClick={openSettings} />
   );
   const listButton = season && season.eps.length > 1 && (
     <BarButton
@@ -694,9 +700,9 @@ export default function Mp4() {
         <div
           className={`pointer-events-none absolute inset-0 overflow-hidden bg-black transition-opacity duration-500 ease-out ${ready ? 'opacity-0' : ''}`}
         >
-          {about && (
+          {picture && (
             <img
-              src={about.posterURL}
+              src={picture}
               alt=""
               referrerPolicy="no-referrer"
               className="fade-in h-full w-full scale-110 object-cover opacity-20 blur-xl"
@@ -710,15 +716,28 @@ export default function Mp4() {
           >
             <ChapterCard
               cover={
-                <Cover
-                  src={season?.posterURL || about?.coverURL || ''}
-                  title=""
-                  eager
-                  className="h-full w-full !rounded-lg"
-                />
+                <>
+                  {/* Until its cover is known, if it wasn't brought along */}
+                  {!opening?.coverURL && picture && (
+                    <Cover
+                      src={picture}
+                      title=""
+                      eager
+                      className="h-full w-full !rounded-lg opacity-50"
+                    />
+                  )}
+                  {(cover || !picture) && (
+                    <Cover
+                      src={cover}
+                      title=""
+                      eager
+                      className="!absolute inset-0 !rounded-lg !bg-transparent"
+                    />
+                  )}
+                </>
               }
-              above={<bdi>{movie ? 'Movie' : about?.title}</bdi>}
-              heading={<bdi>{movie ? about?.title : episodeOf(t)}</bdi>}
+              above={<bdi>{movie ? 'Movie' : shownTitle}</bdi>}
+              heading={<bdi>{movie ? shownTitle : episodeOf(t)}</bdi>}
               name={name}
             >
               <span
@@ -894,19 +913,7 @@ export default function Mp4() {
       onClick={releaseFocus}
     >
       {renderPlayer()}
-      {note && (
-        <div
-          role="status"
-          className="pointer-events-none absolute left-1/2 top-1/2 z-30 min-w-32 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-black/70 px-7 py-4 text-center"
-        >
-          <p className="text-3xl font-bold tabular-nums">{note.text}</p>
-          {note.detail && (
-            <p className="mt-0.5 text-[15px] tabular-nums text-ink/75">
-              {note.detail}
-            </p>
-          )}
-        </div>
-      )}
+      {note && <Note text={note.text} detail={note.detail} />}
       {season && (
         <EpisodeDrawer
           open={listing}

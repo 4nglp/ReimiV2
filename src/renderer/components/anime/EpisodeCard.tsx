@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
 import { CheckIcon, PlayIcon } from '../ui/icons';
+import { Opening } from '../../types';
 
 type EpisodeCardProps = {
   to: string;
+  opening?: Opening;
   title: string;
   posterURL: string;
   /** The episode number, or whatever else goes under the title */
@@ -21,6 +23,7 @@ type EpisodeCardProps = {
 
 export default function EpisodeCard({
   to,
+  opening,
   title,
   posterURL,
   episode = '',
@@ -31,7 +34,7 @@ export default function EpisodeCard({
   share = 0,
 }: EpisodeCardProps) {
   return (
-    <Link to={to} className="group block rounded-md">
+    <Link to={to} state={opening} className="group block rounded-md">
       <span className="relative block">
         <Cover
           src={posterURL}

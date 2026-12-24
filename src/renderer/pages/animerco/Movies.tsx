@@ -5,6 +5,7 @@ import { LoadError } from '../../components/ui/States';
 import { useLoad } from '../../lib/load';
 import { resumeTime, playTime } from '../../lib/watching';
 import { getMovie } from '../../sources/anime';
+import { Opening } from '../../types';
 
 export default function Movies() {
   const { a = '' } = useParams();
@@ -45,6 +46,13 @@ export default function Movies() {
       action={
         <Link
           to={`/es/movies/${encodeURIComponent(a)}`}
+          state={
+            {
+              title: data.title,
+              coverURL: data.posterURL,
+              pictureURL: data.bannerURL,
+            } satisfies Opening
+          }
           className="btn btn-primary"
         >
           <PlayIcon aria-hidden className="h-5 w-5" />

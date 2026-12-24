@@ -62,3 +62,16 @@ export type MangaInfo = {
 };
 export type MangaDetails = MangaInfo & { chapters: ChapterLink[] };
 export type ChapterPages = { title: string; pages: string[] };
+
+/**
+ * What a link to the player or the reader brings along (as router state), so
+ * the loading screen has the cover at once
+ */
+export type Opening = {
+  title: string;
+  coverURL?: string;
+  /** Stands in for a cover that isn't known yet */
+  pictureURL?: string;
+  /** The episode's own name */
+  name?: string;
+};

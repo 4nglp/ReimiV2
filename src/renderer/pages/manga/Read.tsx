@@ -6,21 +6,31 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import ChapterDrawer from '../../components/reader/ChapterDrawer';
 import ChapterEnd from '../../components/reader/ChapterEnd';
 import ChapterLoading from '../../components/reader/ChapterLoading';
-import PagedView, { ViewHandle } from '../../components/reader/PagedView';
+import PagedView, { ViewHandle, Zoom } from '../../components/reader/PagedView';
+import ReaderSettings from '../../components/reader/ReaderSettings';
 import Scrubber, { STRIP } from '../../components/reader/Scrubber';
 import StripView from '../../components/reader/StripView';
-import { BarButton, BarHeading, releaseFocus } from '../../components/ui/Bar';
-import Segmented from '../../components/ui/Segmented';
+import {
+  BAR_BUTTON,
+  BarButton,
+  BarHeading,
+  Note,
+  SettingsButton,
+  releaseFocus,
+} from '../../components/ui/Bar';
+import { Corner, cornerOf } from '../../components/ui/Panel';
 import {
   ChaptersIcon,
   ExitFullscreenIcon,
   FullscreenIcon,
   SkipNextIcon,
   SkipPreviousIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
 } from '../../components/ui/icons';
 import { LoadError, Message } from '../../components/ui/States';
 import {
@@ -32,7 +42,7 @@ import { load, useLoad } from '../../lib/load';
 import { prefs, progress } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
-import { ChapterLink, MangaDetails } from '../../types';
+import { ChapterLink, MangaDetails, Opening } from '../../types';
 
 const HIDE_CURSOR_AFTER = 2000;
 
@@ -96,6 +106,13 @@ function Reader({
   const [focused, setFocused] = useState<Edge>(null);
   const [resting, setResting] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [settingsAt, setSettingsAt] = useState<Corner | null>(null);
+  const closeSettings = useCallback(() => setSettingsAt(null), []);
+  const [zoom, setZoom] = useState<Zoom>({ value: 1, min: 1, max: 1 });
+  const [zoomed, setZoomed] = useState('');
+  const lastZoom = useRef({ mode: '', value: 1 });
+  const zoomTimer = useRef<ReturnType<typeof setTimeout>>();
+  const container = useRef<HTMLDivElement>(null);
   const view = useRef<ViewHandle>(null);
   const restTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -137,7 +154,13 @@ function Reader({
     });
   }, [details, page, path, progressKey, title, total]);
 
-  useEffect(() => () => clearTimeout(restTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(restTimer.current);
+      clearTimeout(zoomTimer.current);
+    },
+    [],
+  );
   const onMouseMove = (e: MouseEvent) => {
     setResting(false);
     clearTimeout(restTimer.current);
@@ -152,7 +175,18 @@ function Reader({
     onBlur: () => setFocused(null),
   });
   const top = pointed === 'top' || focused === 'top';
-  const bottom = pointed === 'bottom' || focused === 'bottom';
+  const bottom = pointed === 'bottom' || focused === 'bottom' || !!settingsAt;
+
+  const onZoom = (now: Zoom) => {
+    const { mode, value } = lastZoom.current;
+    lastZoom.current = { mode: settings.mode, value: now.value };
+    setZoom(now);
+    // Another view has its own; the bar shows it already while it is there.
+    if (mode !== settings.mode || value === now.value || bottom) return;
+    setZoomed(`${Math.round(now.value * 100)}%`);
+    clearTimeout(zoomTimer.current);
+    zoomTimer.current = setTimeout(() => setZoomed(''), 800);
+  };
 
   const openLink = (chapter?: ChapterLink) =>
     chapter && onOpen(safeDecode(chapter.path));
@@ -165,15 +199,13 @@ function Reader({
     setPage(Math.max(1, page + step));
   };
 
-  const setPref = (change: Partial<typeof settings>) =>
-    prefs.update((current) => ({ ...current, ...change }));
-
   // Physical keys, so WASD works with any layout.
   const onKey = useRef<(e: KeyboardEvent) => void>();
   onKey.current = (e) => {
     if (e.altKey || e.metaKey) return;
     if (e.code === 'Escape') {
-      if (drawer) setDrawer(false);
+      if (settingsAt) closeSettings();
+      else if (drawer) setDrawer(false);
       else onLeave();
       return;
     }
@@ -200,6 +232,8 @@ function Reader({
       NumpadAdd: () => view.current?.zoom(1),
       Minus: () => view.current?.zoom(-1),
       NumpadSubtract: () => view.current?.zoom(-1),
+      Digit0: () => view.current?.zoom(0),
+      Numpad0: () => view.current?.zoom(0),
       KeyF: onFullscreen,
       KeyC: () => setDrawer(true),
       KeyN: () => openLink(next),
@@ -209,7 +243,8 @@ function Reader({
       actions.Space = () => turn(e.shiftKey ? -1 : 1);
     }
     const action = actions[e.code];
-    if (!action || (e.ctrlKey && !/Equal|Minus|Numpad/.test(e.code))) return;
+    if (!action || (e.ctrlKey && !/Equal|Minus|Numpad|Digit0/.test(e.code)))
+      return;
     e.preventDefault();
     action();
   };
@@ -238,9 +273,14 @@ function Reader({
 
   return (
     <div
+      ref={container}
       className={`absolute inset-0 ${resting && !top && !bottom ? 'cursor-none' : ''}`}
       onMouseMove={onMouseMove}
       onMouseLeave={() => setPointed(null)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (!drawer) setSettingsAt({ x: e.clientX, y: e.clientY });
+      }}
       onClick={releaseFocus}
     >
       {/* Ends above the page bar, which never covers the page */}
@@ -254,6 +294,7 @@ function Reader({
             forward={settings.forward}
             end={end}
             onTurn={turn}
+            onZoom={onZoom}
           />
         )}
         {settings.mode === 'strip' && (
@@ -263,6 +304,7 @@ function Reader({
             page={page}
             end={end}
             onPage={setPage}
+            onZoom={onZoom}
           />
         )}
       </div>
@@ -305,23 +347,30 @@ function Reader({
             Next
           </BarButton>
           <span className="!pointer-events-none flex-1" />
-          <Segmented
-            label="View"
-            value={settings.mode === 'strip' ? 'strip' : settings.fit}
-            onChange={(value) => {
-              setPage(shown);
-              setPref(
-                value === 'strip'
-                  ? { mode: 'strip' }
-                  : { mode: 'paged', fit: value },
-              );
-            }}
-            options={[
-              { value: 'screen', label: 'Fit page' },
-              { value: 'width', label: 'Fit width' },
-              { value: 'strip', label: 'Strip' },
-            ]}
-          />
+          <div role="group" aria-label="Zoom" className="flex">
+            <BarButton
+              icon={ZoomOutIcon}
+              label="Zoom out"
+              keys="−"
+              disabled={zoom.value <= zoom.min}
+              onClick={() => view.current?.zoom(-1)}
+            />
+            <button
+              type="button"
+              title="Back to 100% (0)"
+              onClick={() => view.current?.zoom(0)}
+              className={`${BAR_BUTTON} w-16 tabular-nums`}
+            >
+              {Math.round(zoom.value * 100)}%
+            </button>
+            <BarButton
+              icon={ZoomInIcon}
+              label="Zoom in"
+              keys="+"
+              disabled={zoom.value >= zoom.max}
+              onClick={() => view.current?.zoom(1)}
+            />
+          </div>
           <BarButton
             icon={ChaptersIcon}
             label="Chapters"
@@ -331,6 +380,12 @@ function Reader({
           >
             Chapters
           </BarButton>
+          <SettingsButton
+            open={!!settingsAt}
+            onClick={() =>
+              setSettingsAt(settingsAt ? null : cornerOf(container))
+            }
+          />
           <BarButton
             icon={isFullscreen ? ExitFullscreenIcon : FullscreenIcon}
             label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
@@ -355,6 +410,9 @@ function Reader({
         </div>
       </div>
 
+      {zoomed && <Note text={zoomed} detail="Zoom" />}
+      {settingsAt && <ReaderSettings at={settingsAt} onClose={closeSettings} />}
+
       {details && (
         <ChapterDrawer
           open={drawer}
@@ -375,6 +433,8 @@ function Reader({
 export default function Read() {
   const { s = '', m = '', n = '' } = useParams();
   const navigate = useNavigate();
+  /** What the page before knew, for a series never opened */
+  const opening = useLocation().state as Opening | null;
   const container = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   /** Set when the reader itself exits fullscreen, so it isn't taken for Esc */
@@ -400,7 +460,7 @@ export default function Read() {
   const open = (path: string) =>
     navigate(
       `/${s}/read/${encodeURIComponent(m)}/${encodeURIComponent(path)}`,
-      { replace: true },
+      { replace: true, state: opening },
     );
 
   useEffect(() => {
@@ -510,8 +570,10 @@ export default function Read() {
           )}
           {source && !chapter.error && !empty && !images.missing && (
             <ChapterLoading
-              title={details.data?.title ?? known?.title}
-              posterURL={details.data?.posterURL ?? known?.posterURL}
+              title={details.data?.title ?? known?.title ?? opening?.title}
+              posterURL={
+                opening?.coverURL ?? details.data?.posterURL ?? known?.posterURL
+              }
               chapter={current || chapter.data ? title : ''}
               settled={images.settled}
               total={chapter.data?.pages.length}

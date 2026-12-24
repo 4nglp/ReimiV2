@@ -55,7 +55,13 @@ export default function Animes() {
       description={data.description}
       action={
         episode && (
-          <WatchButton episode={episode} going={going} season={season.label} />
+          <WatchButton
+            episode={episode}
+            going={going}
+            season={season.label}
+            title={`${data.title} ${season.label}`}
+            coverURL={season.posterURL}
+          />
         )
       }
     >

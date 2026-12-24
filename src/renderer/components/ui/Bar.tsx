@@ -1,5 +1,5 @@
 import { MouseEvent, ReactNode } from 'react';
-import { BackIcon, Icon } from './icons';
+import { BackIcon, Icon, SettingsIcon } from './icons';
 
 /* What floats over a video or a page, in the player and the reader */
 
@@ -60,6 +60,43 @@ export function BarHeading({
         <bdi className="block truncate text-sm text-ink/75">{label}</bdi>
       </div>
     </>
+  );
+}
+
+export function SettingsButton({
+  open,
+  onClick,
+}: {
+  open: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-settings
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={onClick}
+      className={BAR_BUTTON}
+    >
+      <SettingsIcon aria-hidden className="h-6 w-6" />
+      Settings
+    </button>
+  );
+}
+
+/** Says in the middle of the screen what a key just changed */
+export function Note({ text, detail = '' }: { text: string; detail?: string }) {
+  return (
+    <div
+      role="status"
+      className="pointer-events-none absolute left-1/2 top-1/2 z-30 min-w-32 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-black/70 px-7 py-4 text-center"
+    >
+      <p className="text-3xl font-bold tabular-nums">{text}</p>
+      {detail && (
+        <p className="mt-0.5 text-[15px] tabular-nums text-ink/75">{detail}</p>
+      )}
+    </div>
   );
 }
 

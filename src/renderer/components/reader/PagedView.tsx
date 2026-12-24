@@ -15,8 +15,12 @@ import { Prefs } from '../../lib/store';
 export type ViewHandle = {
   /** Scrolls within the page; false when already at that edge */
   scroll: (direction: 1 | -1) => boolean;
-  zoom: (direction: 1 | -1) => void;
+  /** 0 goes back to 100% */
+  zoom: (direction: 1 | -1 | 0) => void;
 };
+
+/** 1 is 100% */
+export type Zoom = { value: number; min: number; max: number };
 
 type PagedViewProps = {
   pages: LoadedPage[];
@@ -26,6 +30,7 @@ type PagedViewProps = {
   forward: Prefs['forward'];
   end: ReactNode;
   onTurn: (step: 1 | -1) => void;
+  onZoom: (zoom: Zoom) => void;
 };
 
 type Size = { w: number; h: number };
@@ -36,7 +41,7 @@ const MAX_ZOOM = 4;
 const COMFORT_WIDTH = 1100;
 
 const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
-  { pages, page, fit, forward, end, onTurn },
+  { pages, page, fit, forward, end, onTurn, onZoom },
   ref,
 ) {
   const stage = useRef<HTMLDivElement>(null);
@@ -69,6 +74,12 @@ const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
     anchor.current = undefined;
   }, [zoom]);
 
+  const report = useRef(onZoom);
+  report.current = onZoom;
+  useEffect(() => {
+    report.current({ value: zoom, min: 1, max: MAX_ZOOM });
+  }, [zoom]);
+
   const zoomBy = (direction: 1 | -1, point?: { x: number; y: number }) => {
     const el = stage.current!;
     const px = point?.x ?? el.clientWidth / 2;
@@ -94,7 +105,7 @@ const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
       el.scrollTop += direction * el.clientHeight * 0.15;
       return el.scrollTop !== before;
     },
-    zoom: zoomBy,
+    zoom: (direction) => (direction ? zoomBy(direction) : setZoom(1)),
   }));
 
   // React attaches wheel listeners as passive, so preventDefault needs this.

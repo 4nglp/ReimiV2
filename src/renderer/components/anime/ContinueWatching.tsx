@@ -52,6 +52,11 @@ export default function ContinueWatching() {
             >
               <EpisodeCard
                 to={watchPath(key, next.path)}
+                opening={{
+                  title: item.title,
+                  coverURL: item.coverURL,
+                  pictureURL: sharp(item.posterURL),
+                }}
                 title={item.title}
                 posterURL={sharp(item.posterURL)}
                 episode={isMovie(key) ? 'Movie' : episodeOf(next.path)}
