@@ -1,6 +1,7 @@
 import { useLocation, useParams } from 'react-router-dom';
 import { EntryGrid, EntryGridSkeleton } from '../../components/manga/EntryCard';
 import { LoadError, Message } from '../../components/ui/States';
+import findManga from '../../lib/findManga';
 import { useLoad } from '../../lib/load';
 import { countResults } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
@@ -8,12 +9,15 @@ import { mangaSources } from '../../sources/manga';
 export default function SearchPageManga() {
   const { s = '' } = useParams();
   const { search } = useLocation();
-  const query = new URLSearchParams(search).get('q')?.trim() ?? '';
+  const params = new URLSearchParams(search);
+  const query = params.get('q')?.trim() ?? '';
+  /** Its other names, when a title was looked up rather than typed */
+  const also = params.getAll('also');
   const source = mangaSources[s];
   const find = source?.search;
   const { data, error, retry } = useLoad(
-    find && query ? `search:${s}:${query}` : null,
-    () => find!(query),
+    find && query ? `search:${s}:${[query, ...also].join('|')}` : null,
+    () => (also.length ? findManga(find!, [query, ...also]) : find!(query)),
   );
 
   return (
@@ -37,8 +41,9 @@ export default function SearchPageManga() {
       {error && <LoadError source={source.name} retry={retry} />}
       {data?.length === 0 && (
         <Message title="No results">
-          Try a single word from the title, or its Japanese name in English
-          letters.
+          {also.length
+            ? `${source.name} doesn't have it under any of the names AniList knows.`
+            : 'Try a single word from the title, or its Japanese name in English letters.'}
         </Message>
       )}
       {find && !data && !error && <EntryGridSkeleton count={12} />}

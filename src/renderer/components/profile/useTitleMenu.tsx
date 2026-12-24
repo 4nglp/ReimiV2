@@ -16,6 +16,18 @@ const sourcesOf = ({ type }: Title) =>
       ]
     : ['despair', '3asq'].map((id) => [id, mangaSources[id].name]);
 
+/** The manga sites are searched by every name, as each has its own. */
+function searchPage(source: string, title: Title) {
+  if (title.type === 'ANIME') {
+    return `/${source}/search?q=${encodeURIComponent(searchTermOf(title.romaji))}`;
+  }
+  const query = new URLSearchParams({ q: title.name });
+  [title.romaji, ...title.synonyms].forEach((name) =>
+    query.append('also', name),
+  );
+  return `/${source}/search?${query}`;
+}
+
 /** Where it is in the library, when it has the same name there */
 const keptAt = ({ type, romaji, name }: Title) => {
   const names = [romaji, name].map(normalize);
@@ -62,10 +74,7 @@ export default function useTitleMenu() {
           : []),
         ...sourcesOf(open.title).map(([id, name]) => ({
           label: `Find on ${name}`,
-          onSelect: () =>
-            navigate(
-              `/${id}/search?q=${encodeURIComponent(searchTermOf(open.title.romaji))}`,
-            ),
+          onSelect: () => navigate(searchPage(id, open.title)),
         })),
         {
           label: 'Open on AniList',

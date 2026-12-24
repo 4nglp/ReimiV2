@@ -9,6 +9,8 @@ export type Title = {
   type: 'ANIME' | 'MANGA';
   romaji: string;
   name: string;
+  /** What else it is called */
+  synonyms: string[];
   coverURL: string;
   /** "TV, 2009" */
   note: string;
@@ -65,6 +67,7 @@ type Media = {
   type: 'ANIME' | 'MANGA';
   format: string | null;
   title: { romaji: string; english: string | null };
+  synonyms: string[];
   coverImage: { large: string; extraLarge: string };
   startDate: { year: number | null };
   episodes: number | null;
@@ -119,7 +122,7 @@ type Activities = {
   }[];
 };
 
-const MEDIA = `id type format title { romaji english } coverImage { large extraLarge }
+const MEDIA = `id type format title { romaji english } synonyms coverImage { large extraLarge }
   startDate { year } episodes chapters`;
 const HUMAN = 'id name { full } image { large } siteUrl';
 const MORE = 'pageInfo { hasNextPage }';
@@ -172,6 +175,7 @@ const toTitle = (media: Media): Title => ({
   type: media.type,
   romaji: media.title.romaji,
   name: media.title.english || media.title.romaji,
+  synonyms: media.synonyms,
   coverURL: media.coverImage.extraLarge || media.coverImage.large,
   note: [formats[media.format ?? ''] ?? media.format, media.startDate.year]
     .filter(Boolean)

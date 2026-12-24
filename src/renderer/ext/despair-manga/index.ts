@@ -225,18 +225,29 @@ export async function getChapter(
   return { title: toLink(chapter).title, pages: row?.pages ?? [] };
 }
 
+/** "One-Punch Man" also finds "One Punch Man", and "SPY x FAMILY" "SPY×FAMILY" */
+const plain = (text: string) =>
+  text
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[\p{M}'’‘]/gu, '')
+    .replace(/×/g, ' x ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
 export async function getSearchResults(query: string): Promise<MangaEntry[]> {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = plain(query).split(' ').filter(Boolean);
+  if (!words.length) return [];
   return (await getCatalogue())
     .filter((series) => {
-      const text = [
-        series.title_en,
-        series.title_ar,
-        series.path.replace(/-/g, ' '),
-        ...(series.search_tags ?? []),
-      ]
-        .join(' ')
-        .toLowerCase();
+      const text = plain(
+        [
+          series.title_en,
+          series.title_ar,
+          series.path.replace(/-/g, ' '),
+          ...(series.search_tags ?? []),
+        ].join(' '),
+      );
       return words.every((word) => text.includes(word));
     })
     .map(toEntry);
