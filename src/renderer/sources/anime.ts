@@ -472,6 +472,10 @@ export const getCopies = (episode: string, kind: Kind) =>
     ? shahiid.getCopies(episode)
     : animerco.getCopies(episode, kind);
 
+/** Whether new copies are uploaded once the old ones are found to be gone */
+export const renews = async (episode: string) =>
+  shahiid.isShahiid(episode) && shahiid.renews(episode);
+
 export async function getControls(episode: string) {
   if (!shahiid.isShahiid(episode)) return animerco.getEpisodeControls(episode);
   const { path, kind } = await shahiidHome(episode);

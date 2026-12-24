@@ -360,7 +360,8 @@ export function controlsFrom(
 
 /* The servers. Most are inside one called Megamax, which lists several hosts. */
 
-type Mirror = { driver: string; link: string };
+/** One that is still being uploaded may have no link yet */
+type Mirror = { driver: string; link: string | null };
 type Stream = { label: string; mirrors: Mirror[] };
 
 /** The hosts whose video the player can open, the preferred one first */
@@ -414,16 +415,32 @@ async function mirrorsOf(embedURL: string) {
   const streams: Stream[] = props?.streams?.data ?? [];
   const resolution = (text = '') => text.match(/(\d{3,4})p/)?.[1];
   return streams.flatMap(({ label, mirrors }) =>
-    mirrors.map(({ driver, link }) => ({
-      host: driver.toLowerCase(),
-      page: absolute(link),
-      // "source" is the quality its name says
-      quality: Number(
-        resolution(label) ?? resolution(app.props?.video?.name) ?? 0,
-      ),
-    })),
+    mirrors.flatMap(({ driver, link }) =>
+      link
+        ? {
+            host: driver.toLowerCase(),
+            page: absolute(link),
+            // "source" is the quality its name says
+            quality: Number(
+              resolution(label) ?? resolution(app.props?.video?.name) ?? 0,
+            ),
+          }
+        : [],
+    ),
   );
 }
+
+const isMegamax = (button: HTMLElement) =>
+  /^mega\s*max/i.test(button.textContent?.trim() ?? '');
+
+/**
+ * Megamax checks its copies when one opens the episode, and uploads the ones
+ * that were removed again: within a minute or so there are new ones.
+ */
+export const renews = async (episode: string) =>
+  [
+    ...(await episodePage(episode)).querySelectorAll<HTMLElement>('.buttosn'),
+  ].some(isMegamax);
 
 /** Best quality first */
 export async function getCopies(episode: string): Promise<Copy[]> {
@@ -432,7 +449,7 @@ export async function getCopies(episode: string): Promise<Copy[]> {
   const answers = await Promise.allSettled(
     buttons.map(async (button) => {
       const name = button.textContent?.trim() ?? '';
-      if (/^mega\s*max/i.test(name)) return mirrorsOf(await embedOf(button));
+      if (isMegamax(button)) return mirrorsOf(await embedOf(button));
       if (/^ok/i.test(name)) {
         const quality = /fhd/i.test(name) ? 1080 : 0;
         return [{ host: 'ok', page: await embedOf(button), quality }];

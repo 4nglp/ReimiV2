@@ -62,6 +62,7 @@ import {
   keyOf,
   pageOf,
   siteOf,
+  renews,
 } from '../../sources/anime';
 import { Opening } from '../../types';
 
@@ -71,6 +72,9 @@ const SAVE_EVERY = 5000;
 const IDLE_AFTER = 2500;
 /** After this long, other servers are offered on the loading screen */
 const SLOW_AFTER = 8000;
+/** How long to wait for new copies when all were removed, and between looks */
+const RENEWED_WITHIN = 120000;
+const LOOK_EVERY = 8000;
 /** Seconds left when the next episode is offered, if the credits are unknown */
 const NEARLY_OVER = 30;
 
@@ -115,6 +119,8 @@ export default function Mp4() {
   const [edge, setEdge] = useState<'top' | 'bottom' | null>(null);
   const [idle, setIdle] = useState(false);
   const [slow, setSlow] = useState(false);
+  /** Its copies were removed, and new ones are on their way */
+  const [renewing, setRenewing] = useState(false);
   const [settings, setSettings] = useState<Corner | null>(null);
   const [listing, setListing] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -132,6 +138,8 @@ export default function Mp4() {
 
   /** Copies already tried, so a broken one isn't picked again by itself */
   const tried = useRef(new Set<string>());
+  /** When to stop waiting for new copies; 0 before it was needed */
+  const renewUntil = useRef(0);
   /** Where to continue after changing to another copy */
   const resumeAt = useRef(0);
   /** Goes up with every request, so a late answer to an old one is ignored */
@@ -266,6 +274,30 @@ export default function Mp4() {
   const drop = (name: string) =>
     setCopies((list) => list.filter((entry) => entry.label !== name));
 
+  /** Looks again later for copies that replace the removed ones */
+  const waitForNew = async (id: number) => {
+    if (!renewUntil.current) {
+      const coming = await renews(t).catch(() => false);
+      if (id !== request.current) return;
+      renewUntil.current = Date.now() + (coming ? RENEWED_WITHIN : 0);
+    }
+    const more = Date.now() < renewUntil.current;
+    setRenewing(more);
+    setFailed(!more);
+    if (!more) return;
+    setUrl('');
+    setReady(false);
+    setTimeout(async () => {
+      if (id !== request.current) return;
+      tried.current.clear();
+      const list = await getCopies(t, kind).catch((): Copy[] => []);
+      if (id !== request.current) return;
+      setCopies(list);
+      // eslint-disable-next-line no-use-before-define
+      await playFirst(list);
+    }, LOOK_EVERY);
+  };
+
   /** Plays the best copy that still works */
   const playFirst = async (list: Copy[]) => {
     request.current += 1;
@@ -276,7 +308,9 @@ export default function Mp4() {
       setServer(copy.label);
       try {
         const address = await getVideo(copy);
-        if (id === request.current) setUrl(address);
+        if (id !== request.current) return;
+        setRenewing(false);
+        setUrl(address);
         return;
       } catch (error) {
         console.error(error);
@@ -284,7 +318,7 @@ export default function Mp4() {
         drop(copy.label);
       }
     }
-    setFailed(true);
+    await waitForNew(id);
   };
 
   const load = async () => {
@@ -299,7 +333,7 @@ export default function Mp4() {
       await playFirst(list);
     } catch (error) {
       console.error(error);
-      if (id === request.current) setFailed(true);
+      if (id === request.current) await waitForNew(id);
     }
   };
 
@@ -364,6 +398,8 @@ export default function Mp4() {
     setServer('');
     setCopies([]);
     setFailed(false);
+    setRenewing(false);
+    renewUntil.current = 0;
     setReady(false);
     setEp(null);
     setTime(0);
@@ -772,9 +808,17 @@ export default function Mp4() {
                 <span className="sweep block h-full w-1/3 rounded-full bg-ink" />
               </span>
               <p className="mt-3 text-[15px] text-ink/75">
-                {server ? `Opening ${server}` : 'Finding a server'}
+                {renewing && 'Getting a new copy'}
+                {!renewing &&
+                  (server ? `Opening ${server}` : 'Finding a server')}
               </p>
-              {slow && (
+              {renewing && (
+                <p className="fade-in mt-6">
+                  The old ones were removed. {site.name} is uploading another,
+                  which takes a minute or two.
+                </p>
+              )}
+              {slow && !renewing && (
                 <div className="fade-in mt-6">
                   <p>This server is slow right now. It may still start.</p>
                   <div className="mt-4 flex flex-wrap gap-3">
