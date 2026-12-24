@@ -279,7 +279,8 @@ export async function findMovieOf(
 
 /** Movies carry no number, so they are matched by either of their names. */
 export async function findMovie(names: string[]): Promise<Answer> {
-  const key = `movie:${names[0]}`;
+  // Those kept under "movie:" were matched before films came first.
+  const key = `movies:${names[0]}`;
   const known = saved(key);
   if (known !== undefined) return { found: [known], complete: true };
   // "Movie 1" sits in another place on AniList, or isn't there at all.
@@ -306,8 +307,9 @@ export async function findMovie(names: string[]): Promise<Answer> {
       .flatMap(({ media }) => media)
       .forEach((media) => {
         const { romaji, english, native } = media.title;
-        // Some are listed as a season, but a film of the same name comes first.
-        const doubt = media.format === 'TV' ? 0.05 : 0;
+        // Some are listed as something else, but a film of the same name comes
+        // first: "Kimi no Na wa." is also a commercial.
+        const doubt = media.format === 'MOVIE' ? 0 : 0.05;
         const likeness = Math.max(
           ...[romaji, english, native, ...media.synonyms].flatMap((name) =>
             name ? wanted.map((term) => similarity(term, normalize(name))) : 0,

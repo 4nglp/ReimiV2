@@ -59,6 +59,8 @@ For anime, `lib/anilistAnime.ts` finds seasons by the MyAnimeList number linked 
 
 AniList allows 30 lookups a minute and every title in a batched query counts, so only the banners and the details pages use it, not list rows. Matches are kept in `localStorage` for a week. If AniList refuses, the screen still loads and the result is not cached (`markIncomplete`), so the next visit tries again.
 
+**The account**: `lib/account.ts` logs in (Settings): AniList's page gives a token to paste, kept in `'anilist account'` and sent to AniList only. `lib/tracking.ts` (`useTracking`, mounted once in `App`) sees what is added to `read` and `watched`, whoever adds it, and puts the title in a queue (`'anilist waiting'`), so new ways to finish something need nothing here. After 9 seconds, long enough to undo a mark, it looks up how far one is (`reached`: up to the first gap) and sends it, one title every 5 seconds. Nothing goes down there and what is completed isn't touched (`changeFor`). Manga are found by `anilistId`, anime by MyAnimeList number; `divide` handles seasons numbered on from the one before and those AniList has in parts. `src/__tests__/tracking.test.ts` covers the rules. Test it with a stand-in for `fetch`, never with a real account.
+
 ### Library and Continue
 
 `lib/continue.ts` turns `progress` and `watching` into one shape (`Going`) for the Continue lists, and tells the library how far each title is (`usePlaces`). A finished chapter or episode counts as the one after it (`readNext`, `upNext`), which is why the reader and the player save `next`.
@@ -80,8 +82,9 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, the chapter after it, and the chapters read.
 - `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>` for Animerco, `shahiid/seasons/<season>` or `shahiid/movies/<movie>` for Shahiid; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
 - `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
+- `'anilist account'` (`account`), `'anilist waiting'` (`waiting`) and `'anilist sent'` (`sent`): who is logged in, what is still to be sent, and the last updates.
 - `'scenes'` (`scenes`): what the Continue banner shows for each series.
-- `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, the order of the lists, and the player's volume, speed and fullscreen.
+- `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, the order of the lists, the player's volume, speed and fullscreen, and whether Discord and AniList are told.
 
 `lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant.
 

@@ -1,27 +1,9 @@
-import { ReactNode, useState } from 'react';
+import { useState } from 'react';
+import AniList from '../components/settings/AniList';
+import Setting from '../components/settings/Setting';
 import Dialog from '../components/ui/Dialog';
 import Segmented from '../components/ui/Segmented';
 import { prefs, progress } from '../lib/store';
-
-function Setting({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-line py-5">
-      <div>
-        <h3 className="font-medium">{title}</h3>
-        <p className="mt-1 text-sm leading-6 text-muted">{hint}</p>
-      </div>
-      {children}
-    </div>
-  );
-}
 
 export default function Settings() {
   const settings = prefs.use();
@@ -89,6 +71,8 @@ export default function Settings() {
           Clear history
         </button>
       </Setting>
+
+      <AniList />
 
       <h2 className="mt-10 font-heading text-2xl font-semibold">Discord</h2>
       <Setting

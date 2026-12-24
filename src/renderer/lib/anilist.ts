@@ -6,6 +6,8 @@ import { anilistMatches } from './store';
  * have resolves to null rather than to the nearest guess.
  */
 export type AniListMedia = {
+  /** Not in what was saved before tracking */
+  id?: number;
   romaji: string;
   english?: string;
   banner?: string;
@@ -27,6 +29,7 @@ export type AniListMedia = {
 };
 
 type Media = {
+  id: number;
   title: { romaji: string; english?: string; native?: string };
   synonyms: string[];
   bannerImage?: string;
@@ -59,7 +62,7 @@ const BATCH = 10;
 const SIMILAR_ENOUGH = 0.78;
 
 const FIELDS = `
-  title { romaji english native } synonyms bannerImage
+  id title { romaji english native } synonyms bannerImage
   description(asHtml: false) genres status startDate { year } endDate { year }
   averageScore chapters format countryOfOrigin
   staff(perPage: 6, sort: RELEVANCE) { edges { role node { name { full } } } }
@@ -200,6 +203,7 @@ function toMedia(media: Media): AniListMedia {
     ),
   ];
   return {
+    id: media.id,
     romaji: media.title.romaji,
     english: media.title.english || undefined,
     banner: media.bannerImage || undefined,
@@ -221,17 +225,35 @@ function toMedia(media: Media): AniListMedia {
   };
 }
 
+export class AniListError extends Error {
+  constructor(
+    readonly status: number,
+    reason: string,
+  ) {
+    super(`AniList answered ${status} ${reason}`.trim());
+  }
+}
+
+/** With a token it is asked as the one who is logged in */
 export async function askAniList<T>(
   query: string,
   variables: Record<string, unknown>,
+  token?: string,
 ): Promise<T> {
   const response = await fetch(API, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
     body: JSON.stringify({ query, variables }),
     signal: AbortSignal.timeout(TIMEOUT),
   });
-  if (!response.ok) throw new Error(`AniList answered ${response.status}`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new AniListError(response.status, body?.errors?.[0]?.message ?? '');
+  }
   return (await response.json()).data;
 }
 
@@ -286,7 +308,9 @@ export async function findOnAniList(
   const unknown = [...new Set(titles)].filter((title) => {
     const hit = saved[title];
     // Saved before these details were asked for.
-    if (hit?.media && hit.media.animeId === undefined) return true;
+    if (hit?.media && (hit.media.animeId === undefined || !hit.media.id)) {
+      return true;
+    }
     // Or missed before its first words were tried.
     if (hit && !hit.media && !hit.words) return true;
     return !hit || now - hit.at > (hit.media ? KEEP_MATCH : KEEP_MISS);

@@ -40,6 +40,7 @@ function createStore<T>(key: string, parse: (value: unknown) => T) {
     set,
     update: (change: (current: T) => T) => set(change(get())),
     use: () => useSyncExternalStore(subscribe, get),
+    subscribe,
   };
 }
 
@@ -189,6 +190,8 @@ export type Prefs = {
   speed: number;
   /** Whether the Discord profile shows what is watched and read */
   discord: boolean;
+  /** Whether AniList is told what is finished */
+  track: boolean;
 };
 
 const defaultPrefs: Prefs = {
@@ -204,6 +207,7 @@ const defaultPrefs: Prefs = {
   volume: 1,
   speed: 1,
   discord: true,
+  track: true,
 };
 
 export const prefs = createStore<Prefs>('reader settings', (value) => ({
@@ -231,6 +235,46 @@ export const hideWatching = (key: string) =>
     ...all,
     [key]: { ...all[key], hidden: true },
   }));
+
+/** Who is logged in to AniList. The token opens the account: never show it. */
+export const account = createStore<{
+  token: string;
+  id: number;
+  name: string;
+  /** AniList doesn't accept the token any more; they last a year */
+  expired?: boolean;
+} | null>('anilist account', (value) =>
+  value && typeof value === 'object' && 'token' in value
+    ? (value as { token: string; id: number; name: string })
+    : null,
+);
+
+export type Waiting = {
+  /** Not before this time */
+  at: number;
+  /** For anime: an episode of each season that changed */
+  paths: string[];
+  /** It was opened, which puts it on the list */
+  start?: boolean;
+  /** From before logging in */
+  old?: boolean;
+  tries?: number;
+};
+
+/** What AniList still has to be told, keyed as in `progress` and `watching` */
+export const waiting = createStore<Record<string, Waiting>>(
+  'anilist waiting',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, Waiting>)
+      : {},
+);
+
+/** The last updates, newest first */
+export const sent = createStore<{ at: number; title: string; text: string }[]>(
+  'anilist sent',
+  (value) => (Array.isArray(value) ? value : []),
+);
 
 type Match = {
   at: number;

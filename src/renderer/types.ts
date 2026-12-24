@@ -67,6 +67,8 @@ export type MangaInfo = {
   score?: string;
   /** How many the original has, to compare with what the source lists */
   totalChapters?: string;
+  /** Its number on AniList */
+  anilistId?: number;
   /** Around 1000 pixels wide, where the site has it */
   largeCoverURL?: string;
   /** The anime made from it, by its number on MyAnimeList */
