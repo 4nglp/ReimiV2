@@ -90,13 +90,12 @@
         top: 10.54px;
         width: 17.88px;
         height: 20.82px;
-        --from: scale(0);
-        overflow: visible;
+        /* Not from a scale of 0: it would be drawn that small, and stretched. */
+        --from: translateX(-101%);
       }
 
       #splash .play svg {
         fill: #000;
-        transform-origin: 33.3% 50%;
         animation-delay: 360ms;
       }
 
