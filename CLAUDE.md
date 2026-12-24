@@ -38,6 +38,12 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 
 - Despair (`despair-world.com`) has no HTML to scrape: `ext/despair-manga` reads the site's own JSON. One request returns the whole catalogue (cached for 10 minutes and shared by every screen), a second one a chapter's pages. A few chapters are marked `is_free: false` there, but the site opens them for everyone, so ignore it.
 
+### Starting up
+
+- `index.ejs` holds the opening animation (the logo draws itself, then its triangle opens onto the app), so it is on screen before the bundle has loaded. `lib/splash.ts` ends it once `App` is mounted. Only transforms and opacity move in it (the opening is three black sheets sliding apart), which keeps it smooth while the app loads; animating a `clip-path` stuttered.
+- `lib/warm.ts` waits for the animation to end, then loads every source's page in the background, under the same `load` keys as the pages use; change them together. `lib/load.ts` keeps those pages in `'homes'`, so after a restart they show what they had last while the new one loads (`recall`), and say so if it can't be (`outdated`, `Outdated`).
+- `main/dns.ts` finds sites through Cloudflare's or Google's encrypted DNS: providers' own took 5 to 25 seconds for the smaller sites. Electron's "automatic" mode doesn't help, only "secure", which has no fallback, so `check` turns it off where they are blocked.
+
 ### Manga and anime
 
 - **Manga** (`pages/manga`, `components/manga`, `components/reader`) is generic over the `:s` route param. `sources/manga.ts` is the registry: each entry in `sites` adapts one `ext` module to the shared types in `types.ts` (`MangaEntry`, `MangaDetails`, `ChapterPages`). Adding a source means one entry there; the pages, search and sidebar read from it. The param for `ext/despair-manga` is `despair`.
@@ -86,9 +92,10 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
 - `'anilist account'` (`account`), `'anilist waiting'` (`waiting`) and `'anilist sent'` (`sent`): who is logged in, what is still to be sent, and the last updates.
 - `'scenes'` (`scenes`): what the Continue banner shows for each series.
+- `'homes'` (`homes`): the last banner and first page of each source, by `load` key. Read it through `lib/load.ts`.
 - `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, the order of the lists, the player's volume, speed and fullscreen, and whether Discord and AniList are told.
 
-`lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant.
+`lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant. Only the sources' own pages outlive it.
 
 Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App.tsx` restores scroll position per history entry; the scrolling element is `main`, not the window. `lib/history.ts` keeps track of the pages for the back and forward arrows, Alt with the arrow keys, and the side buttons of a mouse. `useGoToSeries` there is B in the reader and the player: to the series' page, without having it in history twice. Navigate with `state: { keepScroll: true }` to stay in place, as the page numbers under Latest updates and Latest episodes do (`lib/pages.ts`, `usePages`).
 

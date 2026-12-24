@@ -18,6 +18,28 @@ export function Message({
   );
 }
 
+/** Over a list from the last time, when the new one couldn't be loaded */
+export function Outdated({
+  source,
+  retry,
+}: {
+  source: string;
+  retry: () => void;
+}) {
+  return (
+    <p className="mb-5 flex items-center gap-4 text-sm text-muted">
+      Can&apos;t reach {source}. This is from the last time it loaded.
+      <button
+        type="button"
+        className="font-medium text-ink underline-offset-4 hover:underline"
+        onClick={retry}
+      >
+        Try again
+      </button>
+    </p>
+  );
+}
+
 export function LoadError({
   source,
   retry,

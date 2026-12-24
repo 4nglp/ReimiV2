@@ -1,0 +1,33 @@
+import { load } from './load';
+import { getFeatured, getLatest, getShahiidFeatured } from '../sources/anime';
+import { mangaSources } from '../sources/manga';
+
+/** What the sources' pages open with, under the names they load it by */
+const lists: [string, () => Promise<unknown>][] = [
+  ['latest:despair/1', () => mangaSources.despair.latest(1)],
+  ['latest:3asq/1', () => mangaSources['3asq'].latest(1)],
+  ['latest:shahiid/1', () => getLatest('shahiid', 1)],
+  ['latest:animerco/1', () => getLatest('animerco', 1)],
+];
+/** These take many requests each, and AniList's */
+const banners: [string, () => Promise<unknown>][] = [
+  ['pinned:despair', mangaSources.despair.pinned],
+  ['pinned:3asq', mangaSources['3asq'].pinned],
+  ['featured:shahiid', getShahiidFeatured],
+  ['featured:animerco', getFeatured],
+];
+
+/**
+ * Loads every source's page in the background, once the app is open. One that
+ * fails says so on its own page, where it is tried again.
+ */
+export default async function warmSources() {
+  const quietly = ([key, fetcher]: [string, () => Promise<unknown>]) =>
+    load(key, fetcher).catch(() => undefined);
+  await Promise.all(lists.map(quietly));
+  // One after another, to leave room for the page that is open.
+  await banners.reduce<Promise<unknown>>(
+    (before, banner) => before.then(() => quietly(banner)),
+    Promise.resolve(),
+  );
+}

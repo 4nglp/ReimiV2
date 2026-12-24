@@ -7,8 +7,211 @@
       content="script-src 'self' 'unsafe-inline'"
     />
     <title>Reimi</title>
+    <!-- Here, so that it is on screen before the app itself has loaded.
+         `lib/splash.ts` ends it. Only transforms and opacity move, on elements
+         of their own: those are left to the graphics card, and stay smooth
+         while the app loads. A `clip-path`, or parts of one SVG, would not. -->
+    <style>
+      html {
+        background: #000;
+      }
+
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        overflow: hidden;
+        contain: strict;
+        background: #000;
+      }
+
+      /* Its middle is the triangle's, and so is the window's. */
+      #splash .logo {
+        position: absolute;
+        left: calc(50% - 34.88px);
+        top: calc(50% - 20.95px);
+        width: 54.88px;
+        height: 68.60px;
+        transform-origin: 34.88px 20.95px;
+        will-change: transform, opacity;
+        /* Only when it takes longer than usual */
+        animation: splash-wait 1.6s ease-in-out 1.6s infinite alternate;
+      }
+
+      /* Each part slides out from behind the edge of its own box. */
+      #splash .part {
+        position: absolute;
+        overflow: hidden;
+      }
+
+      #splash .part svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        fill: #fff;
+        will-change: transform;
+        animation: splash-slide 560ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+      }
+
+      #splash .stem {
+        left: 0px;
+        top: 0px;
+        width: 16.17px;
+        height: 68.60px;
+        --from: translateY(101%);
+      }
+
+      #splash .bowl {
+        left: 19.60px;
+        top: 0px;
+        width: 36.75px;
+        height: 41.89px;
+        --from: translateX(-101%);
+      }
+
+      #splash .bowl svg {
+        animation-delay: 120ms;
+      }
+
+      #splash .leg {
+        left: 19.60px;
+        top: 45.32px;
+        width: 36.75px;
+        height: 23.27px;
+        --from: translateY(-101%);
+      }
+
+      #splash .leg svg {
+        animation-delay: 240ms;
+      }
+
+      #splash .play {
+        left: 28.91px;
+        top: 10.54px;
+        width: 17.88px;
+        height: 20.82px;
+        --from: scale(0);
+        overflow: visible;
+      }
+
+      #splash .play svg {
+        fill: #000;
+        transform-origin: 33.3% 50%;
+        animation-delay: 360ms;
+      }
+
+      /* Three black sheets that meet around the triangle. They move apart, so
+         that it opens until the app fills the window. */
+      #splash .sheet {
+        position: absolute;
+        left: calc(50% - 125vmax);
+        top: calc(50% - 125vmax);
+        width: 250vmax;
+        height: 125vmax;
+        background: #000;
+        transform-origin: 50% 100%;
+        transform: rotate(var(--turn)) translateY(-5.9px);
+        visibility: hidden;
+        will-change: transform;
+      }
+
+      #splash[data-leaving='now'] {
+        pointer-events: none;
+        background: none;
+      }
+
+      #splash[data-leaving='now'] .sheet {
+        visibility: visible;
+        animation: splash-open 850ms cubic-bezier(0.7, 0, 0.4, 1) forwards;
+      }
+
+      /* From here on the triangle is a hole, to see the app through. */
+      #splash[data-leaving='now'] .play {
+        visibility: hidden;
+      }
+
+      #splash[data-leaving='now'] .bowl path {
+        d: path(
+          'M456 232h120a171 171 0 0 1 0 342H456zM532 318v170l146-85z'
+        );
+      }
+
+      /* It grows as the triangle does, which stays in the middle of it. */
+      #splash[data-leaving='now'] .logo {
+        animation:
+          splash-zoom 850ms cubic-bezier(0.7, 0, 0.4, 1) forwards,
+          splash-fade 240ms ease-in 40ms forwards;
+      }
+
+      @keyframes splash-slide {
+        from {
+          transform: var(--from);
+        }
+      }
+
+      @keyframes splash-wait {
+        to {
+          opacity: 0.45;
+        }
+      }
+
+      @keyframes splash-open {
+        to {
+          transform: rotate(var(--turn)) translateY(-75vmax);
+        }
+      }
+
+      @keyframes splash-zoom {
+        to {
+          transform: scale(var(--zoom, 180));
+        }
+      }
+
+      @keyframes splash-fade {
+        to {
+          opacity: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #splash .logo,
+        #splash .part svg,
+        #splash[data-leaving='now'] .logo {
+          animation: none;
+        }
+
+        #splash[data-leaving='now'] {
+          background: #000;
+          animation: splash-fade 250ms ease forwards;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <div class="sheet" style="--turn: -90deg"></div>
+      <div class="sheet" style="--turn: 30.2deg"></div>
+      <div class="sheet" style="--turn: 149.8deg"></div>
+      <!-- assets/logo/mark-white.svg, in parts -->
+      <div class="logo">
+        <div class="part stem">
+          <svg viewBox="296 232 132 560"><path d="M296 232h132v560H296z" /></svg>
+        </div>
+        <div class="part bowl">
+          <svg viewBox="456 232 300 342">
+            <path fill-rule="evenodd" d="M456 232h120a171 171 0 0 1 0 342H456z" />
+          </svg>
+        </div>
+        <div class="part leg">
+          <svg viewBox="456 602 300 190">
+            <path d="M456 602h142l146 190H602z" />
+          </svg>
+        </div>
+        <div class="part play">
+          <svg viewBox="532 318 146 170"><path d="M532 318v170l146-85z" /></svg>
+        </div>
+      </div>
+    </div>
     <div id="root"></div>
   </body>
 </html>

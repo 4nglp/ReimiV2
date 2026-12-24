@@ -1,7 +1,7 @@
 import EpisodeCard from './EpisodeCard';
 import EpisodeCardSkeleton from './EpisodeCardSkeleton';
 import Pagination from '../ui/Pagination';
-import { LoadError, Message } from '../ui/States';
+import { LoadError, Message, Outdated } from '../ui/States';
 import usePages from '../../lib/pages';
 import { safeDecode } from '../../lib/text';
 import { watchPath } from '../../lib/watching';
@@ -16,14 +16,24 @@ const grid = 'grid grid-cols-3 gap-x-6 gap-y-8 xl:grid-cols-4';
 
 /** Mount with a `key` per source */
 export default function LatestEpisodes({ source }: { source: AnimeSource }) {
-  const { section, page, last, shown, waiting, error, retry, turnTo } =
-    usePages(`latest:${source}`, (n) => getLatest(source, n));
+  const {
+    section,
+    page,
+    last,
+    shown,
+    waiting,
+    error,
+    outdated,
+    retry,
+    turnTo,
+  } = usePages(`latest:${source}`, (n) => getLatest(source, n));
 
   return (
     <section ref={section} className="scroll-mt-16 pt-2">
       <h2 className="mb-4 font-heading text-2xl font-semibold">
         Latest episodes
       </h2>
+      {outdated && <Outdated source={animeSources[source]} retry={retry} />}
       {error && <LoadError source={animeSources[source]} retry={retry} />}
       {!error && !shown && (
         <div className={grid}>

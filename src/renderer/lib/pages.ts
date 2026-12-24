@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { peek, useLoad } from './load';
+import { recall, useLoad } from './load';
 
 /** Sources don't say how many pages they have; found by reaching the end */
 const lastPages = new Map<string, number>();
@@ -20,7 +20,9 @@ export default function usePages<T>(
   const page = Number(new URLSearchParams(search).get('page')) || 1;
 
   const keyOf = (n: number) => `${name}/${n}`;
-  const { data, error, retry } = useLoad(keyOf(page), () => fetchPage(page));
+  const { data, error, outdated, retry } = useLoad(keyOf(page), () =>
+    fetchPage(page),
+  );
   // Fetched ahead, so turning the page is usually instant.
   const ahead = useLoad(data?.length ? keyOf(page + 1) : null, () =>
     fetchPage(page + 1),
@@ -36,7 +38,7 @@ export default function usePages<T>(
     entries: T[];
     animate: boolean;
   } | null>(() => {
-    const entries = peek<T[]>(keyOf(page));
+    const entries = recall<T[]>(keyOf(page));
     return entries ? { page, entries, animate: !goingBack } : null;
   });
   useEffect(() => {
@@ -44,7 +46,12 @@ export default function usePages<T>(
     setShown((current) =>
       current?.page === page && current.entries === data
         ? current
-        : { page, entries: data, animate: !goingBack || !current },
+        : {
+            page,
+            entries: data,
+            // Not when what was kept is brought up to date
+            animate: !current || (current.page !== page && !goingBack),
+          },
     );
   }, [data, page, goingBack]);
 
@@ -61,6 +68,8 @@ export default function usePages<T>(
     shown,
     waiting: shown?.page !== page,
     error,
+    /** It couldn't be brought up to date */
+    outdated,
     retry,
     turnTo,
   };

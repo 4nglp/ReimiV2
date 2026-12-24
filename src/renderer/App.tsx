@@ -21,6 +21,8 @@ import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
 import { useTracking } from './lib/tracking';
 import { useTrail } from './lib/history';
+import leaveSplash from './lib/splash';
+import warmSources from './lib/warm';
 import { Message } from './components/ui/States';
 import TopBar from './components/TopBar';
 import SearchPage from './pages/animerco/AnimeRcoSearchResults';
@@ -163,6 +165,11 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(() => {
+    // Afterwards, as reading all those pages would make it stutter.
+    leaveSplash().then(warmSources).catch(console.error);
+  }, []);
+
   return (
     <Router>
       <AppRoutes />

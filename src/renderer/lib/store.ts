@@ -318,6 +318,16 @@ export type Scene = {
   genres: string[];
 };
 
+/**
+ * What the sources' pages showed last, by the names they load it by, so that
+ * they have something to show the moment the app opens
+ */
+export const homes = createStore<Record<string, unknown>>('homes', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {},
+);
+
 export const scenes = createStore<Record<string, Scene>>('scenes', (value) =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, Scene>)

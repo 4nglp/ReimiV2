@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { homes } from './store';
 
 const TTL = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; value: unknown }>();
@@ -19,9 +20,26 @@ export function peek<T>(key: string): T | undefined {
   return hit && Date.now() - hit.at < TTL ? (hit.value as T) : undefined;
 }
 
+/** The sources' own pages: their banner and the first page of their list */
+const IS_HOME = /^(pinned|featured):|^latest:[^/]+\/1$/;
+const kept = new Map(Object.entries(homes.get()));
+
 export function remember(key: string, value: unknown) {
   cache.set(key, { at: Date.now(), value });
+  // An empty one more likely means that the site couldn't be read.
+  if (!IS_HOME.test(key) || (Array.isArray(value) && !value.length)) return;
+  kept.set(key, value);
+  try {
+    homes.set(Object.fromEntries(kept));
+  } catch (error) {
+    // No room left; it is only needed the next time the app opens.
+    console.error(error);
+  }
 }
+
+/** What is known, however old: only to show until the new one is here */
+export const recall = <T>(key: string) =>
+  peek<T>(key) ?? (kept.get(key) as T | undefined);
 
 export function load<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   const hit = peek<T>(key);
@@ -42,7 +60,9 @@ export function load<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
 
 /**
  * Loads through the cache. Cached data is available on the first render, so
- * going back to a screen shows it immediately at its old scroll position.
+ * going back to a screen shows it immediately at its old scroll position. The
+ * sources' pages show what they had last time while the new one loads, and
+ * keep it if that fails (`outdated`).
  * Pass a null key to wait.
  */
 export function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
@@ -76,9 +96,12 @@ export function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
   }, []);
 
   const current = state.key === key ? state : undefined;
+  const data = current?.data ?? (key === null ? undefined : recall<T>(key));
+  const failed = current?.error ?? false;
   return {
-    data: current?.data ?? (key === null ? undefined : peek<T>(key)),
-    error: current?.error ?? false,
+    data,
+    error: failed && data === undefined,
+    outdated: failed && data !== undefined,
     retry,
   };
 }

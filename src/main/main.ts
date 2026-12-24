@@ -14,6 +14,7 @@ import { app, BrowserWindow, shell, ipcMain, session } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import log from 'electron-log';
 import connectDiscord from './discord';
+import startFastDNS from './dns';
 import MenuBuilder from './menu';
 import { resolveHtmlPath } from './util';
 
@@ -171,7 +172,8 @@ const isDebug =
   process.env.NODE_ENV === 'development' || process.env.DEBUG_PROD === 'true';
 
 if (isDebug) {
-  require('electron-debug')();
+  // The console opens with F12 only, not by itself.
+  require('electron-debug')({ showDevTools: false });
 }
 
 const installExtensions = async () => {
@@ -204,7 +206,7 @@ const createWindow = async () => {
     show: false,
     width: 1024,
     height: 728,
-    backgroundColor: '#141517',
+    backgroundColor: '#000000',
     icon: getAssetPath('icon.png'),
     webPreferences: {
       webSecurity: false,
@@ -214,20 +216,18 @@ const createWindow = async () => {
     },
   });
 
-  mainWindow.loadURL(resolveHtmlPath('index.html'));
   mainWindow.setMenuBarVisibility(false);
 
-  mainWindow.on('ready-to-show', () => {
-    if (!mainWindow) {
-      throw new Error('"mainWindow" is not defined');
-    }
-    if (process.env.START_MINIMIZED) {
-      mainWindow.minimize();
-    } else {
-      mainWindow.maximize();
-      mainWindow.show();
-    }
-  });
+  // Before the page is drawn: maximized afterwards, the opening animation would
+  // begin in the corner of the window and then jump to its middle.
+  if (process.env.START_MINIMIZED) {
+    mainWindow.minimize();
+  } else {
+    mainWindow.maximize();
+    mainWindow.show();
+  }
+
+  mainWindow.loadURL(resolveHtmlPath('index.html'));
 
   // Reloading the page leaves it no time to say so itself.
   mainWindow.webContents.on('did-start-navigation', (details) => {
@@ -268,6 +268,7 @@ app.on('window-all-closed', () => {
 app
   .whenReady()
   .then(() => {
+    startFastDNS();
     session.defaultSession.webRequest.onBeforeSendHeaders(
       {
         urls: ['*://*.mp4upload.com/*'],
