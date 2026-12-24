@@ -35,6 +35,7 @@ import {
   loadChapterImages,
   useChapterImages,
 } from '../../lib/chapterImages';
+import useDiscord from '../../lib/discord';
 import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
 import { prefs, progress } from '../../lib/store';
@@ -273,6 +274,12 @@ function Reader({
   const { name } = splitChapterTitle(title);
   const shown = Math.min(page, total);
   const about = name ? `${chapterLabel(title)} - ${name}` : chapterLabel(title);
+  useDiscord({
+    kind: 'reading',
+    title: details?.title ?? saved?.title ?? '',
+    label: `${chapterLabel(title)} (${shown} / ${total})`,
+    coverURL: details?.posterURL ?? saved?.posterURL,
+  });
   // The pages behind can be clicked everywhere but on the controls.
   const bar = (visible: boolean) =>
     `pointer-events-none absolute inset-x-0 flex items-center transition-opacity duration-200 ${visible ? '[&>*]:pointer-events-auto' : 'opacity-0'}`;

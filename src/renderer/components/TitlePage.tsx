@@ -4,8 +4,10 @@ import About from './About';
 import { pickCategories } from './categories/dialogs';
 import Cover from './ui/Cover';
 import { say, sayUndo } from './ui/Toast';
+import useDiscord from '../lib/discord';
 import { fallbackOf } from '../lib/pictures';
 import { SeriesItem, library } from '../lib/store';
+import { mangaSources } from '../sources/manga';
 
 function LibraryButtons({
   item,
@@ -126,6 +128,17 @@ export default function TitlePage({
   action,
   children,
 }: TitlePageProps) {
+  const [, source, kind] = item.path.split('/');
+  const type = kind === 'movies' ? 'Movie' : 'Anime';
+  useDiscord({
+    kind: 'browsing',
+    title: item.title,
+    label:
+      kind === 'manga'
+        ? `Manga on ${mangaSources[source]?.name ?? source}`
+        : `${type} on Animerco`,
+    coverURL: item.posterURL,
+  });
   // Going back should feel like the page never left.
   const enter = useNavigationType() === 'POP' ? '' : 'rise-in';
 

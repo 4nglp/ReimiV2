@@ -153,6 +153,8 @@ export type Prefs = {
   /** 0 to 1 */
   volume: number;
   speed: number;
+  /** Whether the Discord profile shows what is watched and read */
+  discord: boolean;
 };
 
 const defaultPrefs: Prefs = {
@@ -167,6 +169,7 @@ const defaultPrefs: Prefs = {
   playerFullscreen: true,
   volume: 1,
   speed: 1,
+  discord: true,
 };
 
 export const prefs = createStore<Prefs>('reader settings', (value) => ({

@@ -13,6 +13,7 @@ import path from 'path';
 import { app, BrowserWindow, shell, ipcMain, session } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import log from 'electron-log';
+import connectDiscord from './discord';
 import MenuBuilder from './menu';
 import { resolveHtmlPath } from './util';
 
@@ -150,6 +151,11 @@ class AppUpdater {
 
 let mainWindow: BrowserWindow | null = null;
 
+/** The app's "Application ID" on discord.com/developers. It isn't a secret. */
+const DISCORD_ID = '1361093911057273052';
+const showOnDiscord = connectDiscord(DISCORD_ID);
+ipcMain.on('discord', (_, activity) => showOnDiscord(activity));
+
 ipcMain.on('ipc-example', async (event, arg) => {
   const msgTemplate = (pingPong: string) => `IPC test: ${pingPong}`;
   console.log(msgTemplate(arg));
@@ -223,7 +229,13 @@ const createWindow = async () => {
     }
   });
 
+  // Reloading the page leaves it no time to say so itself.
+  mainWindow.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) showOnDiscord(null);
+  });
+
   mainWindow.on('closed', () => {
+    showOnDiscord(null);
     mainWindow = null;
   });
 

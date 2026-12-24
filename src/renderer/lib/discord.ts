@@ -1,0 +1,168 @@
+import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
+import { isIn } from './categories';
+import createSignal from './signal';
+import { SeriesItem, library, prefs } from './store';
+import { countSeries, safeDecode } from './text';
+import { mangaSources } from '../sources/manga';
+
+/** What the Discord profile says, screen by screen */
+export type Presence = {
+  kind: 'watching' | 'reading' | 'browsing';
+  title: string;
+  /** Under it, e.g. "Episode 7" */
+  label?: string;
+  /** Without one it is the logo */
+  coverURL?: string;
+  /** While a video plays, in seconds */
+  clock?: { time: number; duration: number; speed: number };
+};
+
+/** Seeking and buffering move the clock; playing on doesn't. */
+const DRIFT = 2000;
+const MAX_TEXT = 128;
+const MAX_URL = 256;
+/** `main/discord.ts` puts the application's own icon here. */
+const LOGO = 'logo';
+const OPENED = Date.now();
+
+/** Discord refuses texts of one letter and long ones. */
+const fit = (text: string) =>
+  text.length > MAX_TEXT
+    ? `${text.slice(0, MAX_TEXT - 1)}…`
+    : text.padEnd(2, '\u200b');
+
+/** From the screen that is open, where the address alone doesn't say enough */
+const reported = createSignal<Presence | null>(null);
+
+/** Shows this for as long as the screen is open */
+export default function useDiscord(presence: Presence | null) {
+  const { clock, ...rest } = presence ?? {};
+  // The clock runs on by itself; `useDiscordStatus` is told when it jumps.
+  const started = useRef(0);
+  if (clock) {
+    const start = Date.now() - (clock.time / clock.speed) * 1000;
+    if (Math.abs(start - started.current) > DRIFT) {
+      started.current = Math.round(start);
+    }
+  }
+  const key = JSON.stringify([
+    rest,
+    clock && [started.current, clock.duration, clock.speed],
+  ]);
+  useEffect(() => {
+    reported.set(presence);
+    // The key says when it is something else.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => () => reported.set(null), []);
+}
+
+const browsing = (title: string, label?: string): Presence => ({
+  kind: 'browsing',
+  title,
+  label,
+});
+
+/** For the screens that don't report anything themselves */
+export function screenAt(
+  pathname: string,
+  search: string,
+  series: SeriesItem[],
+): Presence | null {
+  const [, first = '', second = '', ...rest] = safeDecode(pathname).split('/');
+  const query = new URLSearchParams(search).get('q')?.trim();
+  const wanted = query ? `“${query}”` : undefined;
+
+  // They report themselves; what was shown stays while they load.
+  if (first === 'es' || second === 'read') return null;
+  if (!first) {
+    return query
+      ? browsing('Searching the library', wanted)
+      : browsing('In the library', countSeries(series.length));
+  }
+  if (first === 'category') {
+    const name = [second, ...rest].join('/');
+    const count = series.filter((item) => isIn(item, name)).length;
+    return query
+      ? browsing(`Searching ${name}`, wanted)
+      : browsing(name, `Category, ${countSeries(count)}`);
+  }
+  if (first === 'downloads') return browsing('In the downloads');
+  if (first === 'settings') return browsing('In the settings');
+  const anime = first === 'animerco';
+  const source = anime ? 'Animerco' : mangaSources[first]?.name;
+  if (!source) return browsing('Browsing');
+  return second === 'search'
+    ? browsing(`Searching ${source}`, wanted)
+    : browsing(`Browsing ${source}`, anime ? 'Anime' : 'Manga');
+}
+
+function toActivity(
+  { kind, title, label, coverURL = '', clock }: Presence,
+  since: number,
+) {
+  // What follows a `#` is for this app only.
+  const image = coverURL.split('#')[0];
+  const hasCover = image.startsWith('https://') && image.length <= MAX_URL;
+  let timestamps: { start: number; end?: number } | undefined;
+  if (kind !== 'watching') timestamps = { start: since };
+  else if (clock) {
+    const start = Math.round(Date.now() - (clock.time / clock.speed) * 1000);
+    timestamps = {
+      start,
+      end: start + Math.round((clock.duration / clock.speed) * 1000),
+    };
+  }
+  return {
+    // "Watching"; there is none for reading, so the others are "Playing"
+    type: kind === 'watching' ? 3 : 0,
+    // The list of members shows the title of a series, or else the app's name.
+    status_display_type: kind === 'browsing' ? 0 : 2,
+    details: fit(title),
+    state: label && fit(label),
+    timestamps,
+    assets: hasCover
+      ? {
+          large_image: image,
+          large_text: fit(title),
+          small_image: LOGO,
+          small_text: 'Reimi',
+        }
+      : { large_image: LOGO, large_text: 'Reimi' },
+  };
+}
+
+/** Mounted once: tells the main process, which passes it on to Discord */
+export function useDiscordStatus() {
+  const { discord } = prefs.use();
+  const { pathname, search } = useLocation();
+  const series = library.use();
+  const own = reported.use();
+  const presence = own ?? screenAt(pathname, search, series);
+  const reading = useRef({ title: '', since: 0 });
+  const key = JSON.stringify(own ? null : presence);
+
+  useEffect(() => {
+    const send = (activity: object | null) =>
+      window.electron.ipcRenderer.sendMessage('discord', activity);
+    if (!discord) {
+      send(null);
+      return;
+    }
+    if (!presence?.title) return;
+    let since = OPENED;
+    if (presence.kind === 'reading') {
+      // One chapter after another is one sitting.
+      if (reading.current.title !== presence.title) {
+        reading.current = { title: presence.title, since: Date.now() };
+      }
+      since = reading.current.since;
+    } else if (!/\/read\//.test(pathname)) {
+      reading.current.title = '';
+    }
+    send(toActivity(presence, since));
+    // `own` is a new object each time it changes, the other one every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discord, own, key]);
+}

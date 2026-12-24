@@ -17,6 +17,7 @@ import AnimeRco from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
+import { useDiscordStatus } from './lib/discord';
 import { useTrail } from './lib/history';
 import { Message } from './components/ui/States';
 import TopBar from './components/TopBar';
@@ -65,6 +66,7 @@ function AppRoutes() {
   // The reader and the player take the whole window.
   const reading = /^\/([^/]+\/read|es)\//.test(pathname);
   const trail = useTrail(reading);
+  useDiscordStatus();
 
   useEffect(() => {
     // They decide for themselves what Escape does.

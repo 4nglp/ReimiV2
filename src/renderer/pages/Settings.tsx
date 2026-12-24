@@ -90,6 +90,22 @@ export default function Settings() {
         </button>
       </Setting>
 
+      <h2 className="mt-10 font-heading text-2xl font-semibold">Discord</h2>
+      <Setting
+        title="Show on your profile"
+        hint="Friends see what you watch, read and browse, while Discord is open."
+      >
+        <Segmented
+          label="Show on your profile"
+          value={settings.discord ? 'on' : 'off'}
+          onChange={(value) => change({ discord: value === 'on' })}
+          options={[
+            { value: 'on', label: 'On' },
+            { value: 'off', label: 'Off' },
+          ]}
+        />
+      </Setting>
+
       <Dialog
         open={clearing}
         onClose={() => setClearing(false)}

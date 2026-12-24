@@ -39,6 +39,7 @@ import {
   PlayIcon,
   VolumeIcon,
 } from '../../components/ui/icons';
+import useDiscord from '../../lib/discord';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
 import { getSkips } from '../../lib/skipTimes';
@@ -437,6 +438,20 @@ export default function Mp4() {
   };
 
   const embedded = copies.some((copy) => copy.embed && copy.label === server);
+
+  const pausedNow = ready && !playing && !ended && !embedded;
+  useDiscord(
+    shownTitle && !failed
+      ? {
+          kind: 'watching',
+          title: shownTitle,
+          label: pausedNow ? `${label} (paused)` : label,
+          coverURL: cover,
+          clock:
+            playing && duration > 0 ? { time, duration, speed } : undefined,
+        }
+      : null,
+  );
 
   // Its player doesn't say how far it is, only that it was opened.
   useEffect(() => {

@@ -89,6 +89,10 @@ Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App
 
 `preload.ts` exposes `window.electron` (boilerplate) and `window.electronAPI.downloadChapter`, which calls the `download-chapter` handler in `main.ts` to save a chapter's pages to `Downloads/Reimi downloads/<manga>/<chapter>`. It is a prototype: no UI calls it, `electronAPI` is not declared in `preload.d.ts`, and the Downloads and Settings pages are placeholders.
 
+### Discord
+
+`main/discord.ts` talks to the Discord app over its local socket, without a package: it waits for Discord to be opened, reconnects, and sends at most one update every 4 seconds. `DISCORD_ID` in `main.ts` is the application's ID; while it is empty nothing is sent. In `lib/discord.ts`, `useDiscordStatus` (mounted once in `App`) sends what every screen shows: `screenAt` reads it from the address, so a new page needs an entry there, and `useDiscord` is for screens that know more (the player, the reader and `TitlePage`). The logo is the application's icon on Discord's developer page, looked up by `main/discord.ts`; covers have it in their corner. `prefs.discord` is the switch in Settings.
+
 ### Reader
 
 `ChapterLoading` and `ChapterEnd` share `ChapterCard`, so the cover and text stay put between chapters. `lib/chapterImages.ts` downloads every page of a chapter to blob URLs, and `pages/manga/Read.tsx` shows `ChapterLoading` until all have settled, so no page is ever waited for. This is deliberate; don't go back to loading pages as they are reached. Once reading starts, the next chapter is downloaded the same way in the background. At most three chapters are kept in memory.
