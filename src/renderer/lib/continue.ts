@@ -4,6 +4,7 @@ import {
   SeriesItem,
   Watching,
   hideProgress,
+  isRead,
   hideWatching,
   inProgress,
   progress,
@@ -48,24 +49,25 @@ export type Going = {
 };
 
 /** What to read for someone coming back: the same chapter, or the one after */
-export const readNext = ({
-  chapterPath,
-  chapterTitle,
-  page,
-  total,
-  next,
-}: Progress) =>
-  // Without a total it was unmarked, not finished.
-  next && total > 0 && page >= total
-    ? { chapterPath: next.path, chapterTitle: next.title, page: 0, total: 0 }
-    : { chapterPath, chapterTitle, page, total };
+export function readNext(item: Progress) {
+  const { chapterPath, chapterTitle, page, total, next } = item;
+  const finished = isRead(item);
+  return finished && next
+    ? {
+        chapterPath: next.path,
+        chapterTitle: next.title,
+        page: 0,
+        total: 0,
+        caughtUp: false,
+      }
+    : { chapterPath, chapterTitle, page, total, caughtUp: finished };
+}
 
 function readingOn([key, item]: [string, Progress]): Going {
   const slash = key.indexOf('/');
   const source = key.slice(0, slash);
   const manga = encodeURIComponent(key.slice(slash + 1));
-  const { chapterPath, chapterTitle, page, total } = readNext(item);
-  const caughtUp = total > 0 && page >= total;
+  const { chapterPath, chapterTitle, page, total, caughtUp } = readNext(item);
   return {
     key,
     kind: 'manga',

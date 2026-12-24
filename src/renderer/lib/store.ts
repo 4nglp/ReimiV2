@@ -73,10 +73,13 @@ export const banners = createStore<Record<string, Banner>>(
 
 /** The wide pictures of titles in the library, by their path */
 export const art = createStore<
-  Record<string, { at: number; pictures: string[] }>
+  Record<string, { at: number; version?: number; pictures: string[] }>
 >('art', (value) =>
   value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, { at: number; pictures: string[] }>)
+    ? (value as Record<
+        string,
+        { at: number; version?: number; pictures: string[] }
+      >)
     : {},
 );
 
@@ -118,6 +121,13 @@ export type Progress = {
   /** Taken off the Continue reading lists, until it is read again */
   hidden?: boolean;
 };
+
+/**
+ * Whether the last chapter opened is finished. Its last page alone doesn't
+ * say so: it is read once one goes on from there.
+ */
+export const isRead = ({ page, total, read, chapterPath }: Progress) =>
+  total > 0 && page >= total && read.includes(chapterPath);
 
 /** Keyed by `<source>/<manga>` */
 export const progress = createStore<Record<string, Progress>>(

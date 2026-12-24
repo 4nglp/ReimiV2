@@ -7,7 +7,7 @@ import {
 } from '../renderer/lib/marks';
 import { readNext } from '../renderer/lib/continue';
 import { Progress, Watching, progress, watching } from '../renderer/lib/store';
-import { saveWatching, upNext } from '../renderer/lib/watching';
+import { resumeTime, saveWatching, upNext } from '../renderer/lib/watching';
 import { MangaDetails } from '../renderer/types';
 
 const KEY = '3asq/kingdom';
@@ -151,11 +151,25 @@ describe('finishing a chapter', () => {
     expect(readUpTo(manga(200), [], 'ch-100')).toHaveLength(100);
   });
 
-  test('keeps gaps when going through them in order', () => {
+  test('fills gaps before it too', () => {
     const read = range(1, 100).filter((path) => path !== 'ch-50');
     const after = readUpTo(manga(200), read, 'ch-101');
-    expect(after).toHaveLength(100);
-    expect(after).not.toContain('ch-50');
+    expect(after).toHaveLength(101);
+    expect(after).toContain('ch-50');
+  });
+
+  test('its last page alone does not finish it', () => {
+    readingAt(5);
+    progress.update((all) => ({
+      [KEY]: { ...all[KEY], page: 20, next: { path: 'ch-6', title: '6' } },
+    }));
+    expect(readNext(at()!)).toMatchObject({
+      chapterPath: 'ch-5',
+      page: 20,
+      caughtUp: false,
+    });
+    progress.update((all) => ({ [KEY]: { ...all[KEY], read: ['ch-5'] } }));
+    expect(place()).toBe('ch-6');
   });
 
   test('the first one is only itself', () => {
@@ -206,9 +220,19 @@ describe('episodes', () => {
     const all = ['a', 'b', 'c', 'd'];
     saveWatching(SERIES, { ...item, time: 5, duration: 100, season: all });
     expect(seen()!.watched).toEqual([]);
-    saveWatching(SERIES, { ...item, time: 95, duration: 100, season: all });
+    saveWatching(SERIES, { ...item, time: 79, duration: 100, season: all });
+    expect(seen()!.watched).toEqual([]);
+    saveWatching(SERIES, { ...item, time: 80, duration: 100, season: all });
     expect(seen()!.watched).toEqual(['a', 'b', 'c']);
     expect(seen()).not.toHaveProperty('season');
+  });
+
+  test('opened again before 90%, it goes on where it was left', () => {
+    const item = { title: 'Bleach', posterURL: '', path: 'c' };
+    saveWatching(SERIES, { ...item, time: 85, duration: 100 });
+    expect(resumeTime('c')).toBe(85);
+    saveWatching(SERIES, { ...item, time: 90, duration: 100 });
+    expect(resumeTime('c')).toBe(0);
   });
 
   test('without its season only itself', () => {

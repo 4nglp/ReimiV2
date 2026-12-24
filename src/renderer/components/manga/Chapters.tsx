@@ -159,7 +159,7 @@ export default function Chapters({
   const read = useMemo(() => new Set(saved?.read), [saved?.read]);
   const readCount = rows.filter((row) => read.has(row.key)).length;
   const going = saved && readNext(saved);
-  const caughtUp = !!going?.total && going.page >= going.total;
+  const caughtUp = !!going?.caughtUp;
   const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
   const { rowProps, isPicked, picking, openAll, allOpen, overlays } = useMarks({
     rows: oldestFirst,

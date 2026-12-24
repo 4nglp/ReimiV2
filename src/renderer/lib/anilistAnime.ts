@@ -32,6 +32,8 @@ export type AniListAnime = {
   names: Record<string, string>;
   /** Its number on MyAnimeList; not in what was saved before December 2026 */
   malId?: number | null;
+  /** How many entries AniList has under that number */
+  parts?: number;
 };
 
 type Media = {
@@ -124,7 +126,38 @@ function toAnime(media: Media): AniListAnime {
     length: lengthOf(media.duration),
     names: namesOf(media),
     malId: media.idMal,
+    parts: 1,
     next: next && { episode: next.episode, at: next.airingAt * 1000 },
+  };
+}
+
+/**
+ * AniList splits some seasons that MyAnimeList and the sites have as one, such
+ * as Steel Ball Run in its stages. Oldest first.
+ */
+function together(parts: Media[]): AniListAnime | null {
+  if (parts.length === 0) return null;
+  const first = toAnime(parts[0]);
+  if (parts.length === 1) return first;
+  const last = parts[parts.length - 1];
+  const total = (some: Media[]) =>
+    some.reduce((sum, { episodes }) => sum + (episodes ?? NaN), 0);
+  const airing = parts.findIndex((part) => part.nextAiringEpisode);
+  const next = parts[airing]?.nextAiringEpisode;
+  const before = total(parts.slice(0, Math.max(airing, 0)));
+  const plain = (name: string) =>
+    name.replace(/[\s:–-]+(?:1st stage|part 1)$/i, '');
+  return {
+    ...first,
+    romaji: plain(first.romaji),
+    english: first.english && plain(first.english),
+    status: statuses[last.status] ?? '',
+    episodes: total(parts) ? String(total(parts)) : '',
+    parts: parts.length,
+    next:
+      next && !Number.isNaN(before)
+        ? { episode: before + next.episode, at: next.airingAt * 1000 }
+        : undefined,
   };
 }
 
@@ -136,8 +169,8 @@ function saved(key: string) {
   const now = Date.now();
   if (now - at > (media ? KEEP_MATCH : KEEP_MISS)) return undefined;
   if (media?.next && media.next.at < now) return undefined;
-  // Saved before episode names were asked for
-  if (media && !media.names) return undefined;
+  // Saved before the parts of a season were put together
+  if (media && !media.parts) return undefined;
   return media;
 }
 
@@ -169,12 +202,12 @@ export async function findSeasons(ids: (number | null)[]): Promise<Answer> {
   if (unknown.length > 0) {
     try {
       const data = await askAniList<{ Page: { media: Media[] } }>(
-        `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { ${FIELDS} } } }`,
+        `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME, sort: ID) { ${FIELDS} } } }`,
         { ids: unknown },
       );
       unknown.forEach((id) => {
-        const media = data.Page.media.find(({ idMal }) => idMal === id);
-        found.set(keyOf(id), media ? toAnime(media) : null);
+        const parts = data.Page.media.filter(({ idMal }) => idMal === id);
+        found.set(keyOf(id), together(parts));
       });
       keep(found);
     } catch (err) {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Artwork, findArtwork } from './artwork';
+import { Artwork, findArtwork, widePictures } from './artwork';
 import { Going } from './continue';
 import { isIncomplete, load } from './load';
 import { syncChapters, syncEpisodes } from './marks';
@@ -13,7 +13,7 @@ const KEEP = 7 * DAY;
 /** When AniList didn't answer */
 const KEEP_INCOMPLETE = 10 * 60 * 1000;
 const MAX_KEPT = 40;
-const VERSION = 3;
+const VERSION = 6;
 
 const filled = (values: (string | undefined | false)[]) =>
   values.filter((value): value is string => !!value);
@@ -64,8 +64,9 @@ async function describe(item: Going): Promise<Scene | null> {
   if (!anime) return null;
   if (!movie) syncEpisodes(item.key, anime as AnimeSeason);
   const art = anime.malId ? await findArtwork(anime.malId) : {};
-  return dated(anime, {
-    pictures: filled([art.fanart, anime.bannerURL]),
+  const pictures = await widePictures(art, anime.bannerURL);
+  return dated(isIncomplete(pictures) ? pictures : anime, {
+    pictures,
     logo: art.logo,
     description: anime.description,
     facts: filled([

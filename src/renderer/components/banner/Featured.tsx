@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Banner, { Slide } from './Banner';
-import { Artwork, findArtwork } from '../../lib/artwork';
+import { Artwork, findArtwork, widePictures } from '../../lib/artwork';
 import { usePlaces } from '../../lib/continue';
 import { Opening } from '../../types';
 
@@ -21,9 +21,14 @@ export type Feature = Slide & {
 const isFilled = (value?: string): value is string => !!value;
 
 /** For the open one and the next, whose picture is fetched ahead too */
-function useArtwork(ids: (number | null | undefined)[]) {
-  const [found, setFound] = useState<Record<number, Artwork>>({});
-  const wanted = ids.filter(Boolean).join();
+function useArtwork(items: Feature[], kind: 'manga' | 'anime') {
+  const [found, setFound] = useState<
+    Record<number, { logo?: string; pictures: string[] }>
+  >({});
+  const wanted = items
+    .map(({ animeId }) => animeId)
+    .filter(Boolean)
+    .join();
   useEffect(() => {
     let active = true;
     const numbers = wanted ? wanted.split(',').map(Number) : [];
@@ -32,14 +37,24 @@ function useArtwork(ids: (number | null | undefined)[]) {
         console.error(error);
         return {};
       });
+      const banner = items.find(({ animeId }) => animeId === id)?.bannerURL;
+      // A manga shows its own art, and its anime's only without it.
+      const pictures =
+        kind === 'manga'
+          ? [banner, art.fanart].filter(isFilled)
+          : await widePictures(art, banner);
       if (!active) return;
-      if (art.fanart) new Image().src = art.fanart;
-      setFound((all) => (all[id] ? all : { ...all, [id]: art }));
+      if (pictures[0]) new Image().src = pictures[0];
+      setFound((all) =>
+        all[id] ? all : { ...all, [id]: { logo: art.logo, pictures } },
+      );
     });
     return () => {
       active = false;
     };
-  }, [wanted]);
+    // The numbers identify them; the items may be new objects.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, kind]);
   return found;
 }
 
@@ -68,18 +83,14 @@ export default function Featured({
   );
   const item = items[index];
   const next = items[(index + 1) % items.length];
-  const found = useArtwork([item.animeId, next.animeId]);
-  const art = item.animeId ? found[item.animeId] : {};
+  const found = useArtwork([item, next], kind);
+  const own = { logo: undefined, pictures: [item.bannerURL].filter(isFilled) };
+  const art = item.animeId ? found[item.animeId] : own;
 
   useEffect(() => {
     if (next.bannerURL) new Image().src = next.bannerURL;
   }, [next.bannerURL]);
 
-  // A manga shows its own art, and its anime's only without it.
-  const pictures =
-    kind === 'manga'
-      ? [item.bannerURL, art?.fanart]
-      : [art?.fanart, item.bannerURL];
   const settled = !!art;
   const going = placeOf({
     title: item.title,
@@ -97,8 +108,8 @@ export default function Featured({
       index={index}
       onOpen={setOpen}
       art={{
-        // The other one would show first, and then change.
-        pictures: settled || kind === 'manga' ? pictures.filter(isFilled) : [],
+        // Of an anime another one would show first, and then change.
+        pictures: art?.pictures ?? (kind === 'manga' ? own.pictures : []),
         coverURL: item.largeCoverURL,
         logo: art?.logo,
         description: item.description,

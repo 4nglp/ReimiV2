@@ -2,8 +2,10 @@ import { Watching, watching } from './store';
 import { episodeLabel, safeDecode } from './text';
 import { labelOf } from '../ext/shahiid';
 
-/** The credits count as watched */
-const FINISHED = 0.9;
+/** From here on it counts as watched */
+const FINISHED = 0.8;
+/** Opened again before this, it goes on where it was left */
+const NEARLY_OVER = 0.9;
 /** Less than this isn't worth coming back to */
 const STARTED = 10;
 
@@ -39,21 +41,17 @@ export const upNext = ({ path, next, time, duration }: Watching) =>
 /** Where an episode or movie was left, in seconds */
 export function resumeTime(path: string) {
   const item = Object.values(watching.get()).find((it) => it.path === path);
-  if (!item || item.time < STARTED || isFinished(item.time, item.duration)) {
-    return 0;
-  }
+  if (!item || item.time < STARTED) return 0;
+  if (item.duration && item.time / item.duration >= NEARLY_OVER) return 0;
   return item.time;
 }
 
-/**
- * `done` once the one at `index` is finished. Someone going through them in
- * order keeps their gaps; someone starting further on gets the earlier ones.
- */
+/** `done` once the one at `index` is finished, and with it all before it */
 export function finish(paths: string[], done: string[], index: number) {
   const has = new Set(done);
-  const inOrderSoFar = index > 0 && has.has(paths[index - 1]);
-  const added = inOrderSoFar ? [paths[index]] : paths.slice(0, index + 1);
-  const missing = added.filter((path) => path && !has.has(path));
+  const missing = paths
+    .slice(0, index + 1)
+    .filter((path) => path && !has.has(path));
   return missing.length ? [...done, ...missing] : done;
 }
 

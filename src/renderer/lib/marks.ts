@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { load } from './load';
-import { Progress, Watching, progress, watching } from './store';
+import { Progress, Watching, isRead, progress, watching } from './store';
 import {
   episodeLabel,
   episodeNumber,
@@ -16,8 +16,7 @@ import { MangaDetails } from '../types';
 /**
  * What is read or watched. Any chapters or episodes can be marked, one, a
  * range or all, and gaps stay as they are left. Finishing one is different:
- * unless the one before it is finished too, everything before it is taken
- * along. The place to continue from follows either way.
+ * everything before it is taken along. The place to continue from follows either way.
  */
 
 type Item = { path: string; title: string };
@@ -122,9 +121,7 @@ export function markChapters(
 
   const at = before ? indexOf(items, before.chapterPath) : -1;
   const place =
-    before && at >= 0
-      ? { index: at, finished: before.total > 0 && before.page >= before.total }
-      : null;
+    before && at >= 0 ? { index: at, finished: isRead(before) } : null;
   const move = follow(paths, read, wanted, on, place);
 
   if (move && !move.finished && move.index === 0 && read.length === 0) {

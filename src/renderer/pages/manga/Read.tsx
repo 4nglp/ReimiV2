@@ -39,7 +39,7 @@ import useDiscord from '../../lib/discord';
 import { useGoToSeries } from '../../lib/history';
 import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
-import { prefs, progress } from '../../lib/store';
+import { isRead, prefs, progress } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { ChapterLink, MangaDetails, Opening } from '../../types';
@@ -102,7 +102,8 @@ function Reader({
   // Resume where this chapter was left; a finished one starts over.
   const [page, setPage] = useState(() => {
     const last = progress.get()[progressKey];
-    return last?.chapterPath === path && last.page < total ? last.page : 1;
+    if (last?.chapterPath !== path || isRead(last)) return 1;
+    return Math.max(1, Math.min(last.page, total));
   });
   const [pointed, setPointed] = useState<Edge>(null);
   const [focused, setFocused] = useState<Edge>(null);
@@ -137,6 +138,8 @@ function Reader({
     // Without the details there is no title or cover to list it by.
     if (!details) return;
     const shown = Math.min(page, total);
+    // Going on from the last page finishes it; seeing that page doesn't yet.
+    const finished = page > total;
     progress.update((all) => {
       const read = all[progressKey]?.read ?? [];
       return {
@@ -151,10 +154,7 @@ function Reader({
           next: next && { path: safeDecode(next.path), title: next.title },
           newest: all[progressKey]?.newest,
           updatedAt: Date.now(),
-          read:
-            shown === total && !read.includes(path)
-              ? readUpTo(details, read, path)
-              : read,
+          read: finished ? readUpTo(details, read, path) : read,
         },
       };
     });
@@ -201,9 +201,23 @@ function Reader({
   const openLink = (chapter?: ChapterLink) =>
     chapter && onOpen(safeDecode(chapter.path));
 
+  const openNext = () => {
+    // From the last page straight on, without the screen after it
+    if (next && details && page >= total) {
+      progress.update((all) => ({
+        ...all,
+        [progressKey]: {
+          ...all[progressKey],
+          read: readUpTo(details, all[progressKey].read, path),
+        },
+      }));
+    }
+    openLink(next);
+  };
+
   const turn = (step: 1 | -1) => {
     if (step === 1 && page > total) {
-      openLink(next);
+      openNext();
       return;
     }
     setPage(Math.max(1, page + step));
@@ -247,7 +261,7 @@ function Reader({
       KeyF: onFullscreen,
       KeyB: onDetails,
       KeyC: () => setDrawer(true),
-      KeyN: () => openLink(next),
+      KeyN: () => openNext(),
       KeyV: () => openLink(previous),
     };
     if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
@@ -271,7 +285,7 @@ function Reader({
       series={details?.title}
       posterURL={details?.posterURL}
       next={next}
-      onNext={() => openLink(next)}
+      onNext={() => openNext()}
       onLeave={onDetails}
     />
   );
@@ -357,7 +371,7 @@ function Reader({
             hint={next && chapterLabel(next.title)}
             keys="N"
             disabled={!next}
-            onClick={() => openLink(next)}
+            onClick={() => openNext()}
           >
             Next
           </BarButton>

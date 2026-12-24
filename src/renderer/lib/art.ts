@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { findArtwork } from './artwork';
+import { findArtwork, widePictures } from './artwork';
 import { isAnime } from './continue';
 import { isIncomplete, load } from './load';
 import { SeriesItem, art } from './store';
@@ -10,6 +10,8 @@ import { mangaSources } from '../sources/manga';
 
 const KEEP = 7 * 24 * 60 * 60 * 1000;
 const MAX_KEPT = 300;
+/** Raise it when other pictures are chosen */
+const VERSION = 4;
 
 type Known = { bannerURL?: string; malId?: number | null };
 
@@ -52,14 +54,15 @@ async function about(item: SeriesItem): Promise<Known> {
 /** The wide pictures of a title, best first. Kept for a week. */
 async function findPictures(item: SeriesItem): Promise<string[]> {
   const { bannerURL, malId } = await about(item);
-  const { fanart } = malId ? await findArtwork(malId) : { fanart: undefined };
-  const pictures = (
-    isAnime(item) ? [fanart, bannerURL] : [bannerURL, fanart]
-  ).filter((url): url is string => !!url);
+  const artwork = malId ? await findArtwork(malId) : {};
+  const pictures = isAnime(item)
+    ? await widePictures(artwork, bannerURL)
+    : [bannerURL, artwork.fanart].filter((url): url is string => !!url);
+  if (isIncomplete(pictures)) return pictures;
   art.update((all) =>
     Object.fromEntries(
       [
-        [item.path, { at: Date.now(), pictures }] as const,
+        [item.path, { at: Date.now(), version: VERSION, pictures }] as const,
         ...Object.entries(all).filter(([path]) => path !== item.path),
       ].slice(0, MAX_KEPT),
     ),
@@ -89,7 +92,7 @@ export function useArt(
         const hit = art.get()[item.path];
         try {
           const pictures =
-            hit && Date.now() - hit.at < KEEP
+            hit?.version === VERSION && Date.now() - hit.at < KEEP
               ? hit.pictures
               : // One after another, on purpose
                 // eslint-disable-next-line no-await-in-loop

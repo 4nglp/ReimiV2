@@ -77,9 +77,7 @@ function Loaded({
           >
             {going ? (
               <span>
-                {going.total > 0 && going.page >= going.total
-                  ? 'Read again'
-                  : 'Continue'}{' '}
+                {going.caughtUp ? 'Read again' : 'Continue'}{' '}
                 <bdi>{chapterLabel(going.chapterTitle)}</bdi>
               </span>
             ) : (

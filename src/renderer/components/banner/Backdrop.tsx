@@ -8,6 +8,10 @@ type Picture = {
 
 /** Wider than this it can't fill the banner; AniList's are 1900 by 400. */
 const STRIP = 3;
+/** Unless it is tall enough to be sharp there */
+const TALL = 600;
+const TALL_STRIP = 3.6;
+
 const HIDDEN = 'opacity-0';
 const FADE = 'transition-opacity duration-[900ms] ease-out';
 const SETTLE =
@@ -24,7 +28,10 @@ function Wide({ src, onError }: { src: string; onError: () => void }) {
         draggable={false}
         onLoad={({ currentTarget: img }) =>
           setShape(
-            img.naturalWidth / img.naturalHeight > STRIP ? 'strip' : 'full',
+            img.naturalWidth / img.naturalHeight >
+              (img.naturalHeight >= TALL ? TALL_STRIP : STRIP)
+              ? 'strip'
+              : 'full',
           )
         }
         onError={onError}
