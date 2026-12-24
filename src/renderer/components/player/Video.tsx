@@ -1,7 +1,11 @@
 import Hls from 'hls.js';
 import { VideoHTMLAttributes, forwardRef, useEffect, useRef } from 'react';
+import piecesAhead from '../../lib/piecesAhead';
+import { IN_PARALLEL } from '../../lib/videoHosts';
 
-const isStream = (src: string) => /\.m3u8(\?|$)/.test(src);
+const isStream = (src: string) => /\.m3u8([?#]|$)/.test(src);
+/** Enough for the preview, and here in no time */
+const PREVIEW_HEIGHT = 240;
 
 type VideoProps = VideoHTMLAttributes<HTMLVideoElement> & {
   src: string;
@@ -22,11 +26,34 @@ const Video = forwardRef<HTMLVideoElement, VideoProps>(
     useEffect(() => {
       const el = own.current;
       if (!stream || !el) return undefined;
-      const hls = new Hls(
-        preview
+      const slow = src.endsWith(IN_PARALLEL);
+      let hls: Hls;
+      const ahead =
+        slow && !preview
+          ? piecesAhead(({ level, sn }) =>
+              (hls.levels[level]?.details?.fragments ?? []).filter(
+                (piece) => Number(piece.sn) > Number(sn),
+              ),
+            )
+          : undefined;
+      hls = new Hls({
+        ...(preview
           ? { maxBufferLength: 1, maxMaxBufferLength: 1, backBufferLength: 0 }
-          : { backBufferLength: 60 },
-      );
+          : { backBufferLength: 60 }),
+        ...(ahead && { fLoader: ahead.Loader }),
+      });
+      if (slow) {
+        // One connection says nothing about the speed, so it isn't left to
+        // hls.js to pick the quality.
+        hls.on(Hls.Events.MANIFEST_PARSED, (_, { levels }) => {
+          const heights = levels.map(({ height }) => height);
+          const best = Math.max(...heights);
+          const small = Math.min(...heights.filter((h) => h >= PREVIEW_HEIGHT));
+          hls.currentLevel = heights.indexOf(
+            preview && Number.isFinite(small) ? small : best,
+          );
+        });
+      }
       let recovered = false;
       hls.on(Hls.Events.ERROR, (_, { fatal, type }) => {
         if (!fatal) return;
@@ -37,9 +64,12 @@ const Video = forwardRef<HTMLVideoElement, VideoProps>(
         }
         el.dispatchEvent(new Event('error'));
       });
-      hls.loadSource(src);
+      hls.loadSource(src.replace(IN_PARALLEL, ''));
       hls.attachMedia(el);
-      return () => hls.destroy();
+      return () => {
+        hls.destroy();
+        ahead?.stop();
+      };
     }, [src, stream, preview]);
 
     return (

@@ -17,6 +17,14 @@ export async function mp4uploadVideo(embedURL: string): Promise<string> {
   return src;
 }
 
+/** Ends the address of a stream whose host is slow, but only by the connection */
+export const IN_PARALLEL = '#in-parallel';
+
+/**
+ * ok.ru has each video as a file and as a stream. The file comes at no more
+ * than about 2 Mbit/s, too slow for 1080p, and so does one piece of the
+ * stream; several of them at once are fast enough.
+ */
 export async function okVideo(embedURL: string): Promise<string> {
   const doc = await page(embedURL);
   const options = doc.querySelector('[data-options*="flashvars"]');
@@ -27,6 +35,7 @@ export async function okVideo(embedURL: string): Promise<string> {
     typeof flashvars.metadata === 'string'
       ? JSON.parse(flashvars.metadata)
       : flashvars.metadata;
+  if (metadata?.ondemandHls) return metadata.ondemandHls + IN_PARALLEL;
   // From the smallest to the largest
   const src = metadata?.videos?.at(-1)?.url;
   if (!src) throw new Error('No video on the ok.ru page');
