@@ -1,16 +1,18 @@
+import { useEffect } from 'react';
 import { load } from './load';
 import { Progress, Watching, progress, watching } from './store';
 import { episodeLabel, safeDecode, splitChapterTitle } from './text';
+import { finish, isFinished } from './watching';
 import { Ep } from '../ext/animerco/types';
 import { AnimeSeason, getSeasonOf } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 import { MangaDetails } from '../types';
 
 /**
- * What is read or watched. It works like a bookmark: everything before the
- * furthest finished one counts as finished too. So marking one takes the ones
- * before it along, and unmarking one the ones after it. The place to continue
- * from follows.
+ * What is read or watched. Any chapters or episodes can be marked, one, a
+ * range or all, and gaps stay as they are left. Finishing one is different:
+ * unless the one before it is finished too, everything before it is taken
+ * along. The place to continue from follows either way.
  */
 
 type Item = { path: string; title: string };
@@ -30,23 +32,46 @@ const inOrder = ({ chapters }: Pick<MangaDetails, 'chapters'>) =>
 const indexOf = (items: Item[], path: string) =>
   items.findIndex((item) => item.path === path);
 
-/** `done` with everything before the furthest of them; itself if complete */
-export function filled(items: Item[], done: string[]) {
-  const has = new Set(done);
-  let last = items.length - 1;
-  while (last >= 0 && !has.has(items[last].path)) last -= 1;
-  const missing = items
-    .slice(0, last + 1)
-    .filter(({ path }) => !has.has(path))
-    .map(({ path }) => path);
-  return missing.length ? [...done, ...missing] : done;
-}
+const change = (done: string[], picked: Set<string>, on: boolean) =>
+  on
+    ? [...new Set([...done, ...picked])]
+    : done.filter((path) => !picked.has(path));
 
-/** `done` after marking or unmarking the one at `index` */
-function changed(items: Item[], done: string[], index: number, on: boolean) {
-  if (on) return filled(items, [...new Set([...done, items[index].path])]);
-  const after = new Set(items.slice(index).map(({ path }) => path));
-  return done.filter((path) => !after.has(path));
+/**
+ * Where to continue from after `picked` were marked, as the last finished one
+ * or the one to start; null when it stays. It moves on when the one to
+ * continue with was marked, and back when the last one opened was unmarked.
+ */
+function follow(
+  paths: string[],
+  done: string[],
+  picked: Set<string>,
+  on: boolean,
+  place: { index: number; finished: boolean } | null,
+): { index: number; finished: boolean } | null {
+  if (!on) {
+    if (!place || !picked.has(paths[place.index])) return null;
+    return {
+      index: paths.findIndex((path) => picked.has(path)),
+      finished: false,
+    };
+  }
+  let index = -1;
+  if (place) {
+    const upcoming =
+      place.finished && place.index < paths.length - 1
+        ? place.index + 1
+        : place.index;
+    if (!picked.has(paths[upcoming])) return null;
+    index = upcoming;
+  } else {
+    paths.forEach((path, i) => {
+      if (picked.has(path)) index = i;
+    });
+  }
+  const has = new Set(done);
+  while (index + 1 < paths.length && has.has(paths[index + 1])) index += 1;
+  return { index, finished: true };
 }
 
 /** The number of the newest, for "12 / 40" */
@@ -76,23 +101,29 @@ const chapterAfter = (items: Item[], index: number) => {
   return next && { path: next.path, title: next.title };
 };
 
-export function markChapter(
+export function markChapters(
   key: string,
   details: MangaDetails,
-  path: string,
+  picked: string[],
   on: boolean,
 ): Marked {
   const items = inOrder(details);
-  const index = indexOf(items, path);
+  const paths = items.map(({ path }) => path);
   const before = progress.get()[key] as Progress | undefined;
-  if (index < 0) return { count: 0, undo: () => {} };
+  const wanted = new Set(picked);
+  const read = change(before?.read ?? [], wanted, on);
+  const count = Math.abs(read.length - (before?.read.length ?? 0));
+  if (count === 0 && !before) return { count, undo: () => {} };
 
-  const read = changed(items, before?.read ?? [], index, on);
-  const place = before ? indexOf(items, before.chapterPath) : -1;
-  // Marking moves the place on, unmarking moves it back; never the other way.
-  const moves = !before || (on ? place <= index : place >= index);
+  const at = before ? indexOf(items, before.chapterPath) : -1;
+  const place =
+    before && at >= 0
+      ? { index: at, finished: before.total > 0 && before.page >= before.total }
+      : null;
+  const move = follow(paths, read, wanted, on, place);
 
-  if (!on && moves && read.length === 0 && index === 0) {
+  if (move && !move.finished && move.index === 0 && read.length === 0) {
+    // Nothing is left of it.
     restore(progress, key, undefined);
   } else {
     progress.update((all) => ({
@@ -101,12 +132,12 @@ export function markChapter(
         title: details.title,
         posterURL: details.posterURL,
         ...before,
-        ...(moves && {
-          chapterPath: path,
-          chapterTitle: items[index].title,
-          page: on ? 1 : 0,
-          total: on ? 1 : 0,
-          next: chapterAfter(items, index),
+        ...(move && {
+          chapterPath: paths[move.index],
+          chapterTitle: items[move.index].title,
+          page: move.finished ? 1 : 0,
+          total: move.finished ? 1 : 0,
+          next: chapterAfter(items, move.index),
         }),
         newest: chapterNumber(last(items)),
         updatedAt: Date.now(),
@@ -115,10 +146,7 @@ export function markChapter(
       } as Progress,
     }));
   }
-  return {
-    count: Math.abs(read.length - (before?.read.length ?? 0)),
-    undo: () => restore(progress, key, before),
-  };
+  return { count, undo: () => restore(progress, key, before) };
 }
 
 /** What the reader saves when a chapter is finished */
@@ -127,29 +155,24 @@ export const readUpTo = (
   read: string[],
   path: string,
 ) => {
-  const items = inOrder(details);
-  return changed(items, read, indexOf(items, path), true);
+  const paths = inOrder(details).map((item) => item.path);
+  return finish(paths, read, paths.indexOf(path));
 };
 
-/** Brings what is saved up to date with the site: new chapters, old gaps */
+/** Brings what is saved up to date with the chapters that came out since */
 export function syncChapters(key: string, details: MangaDetails) {
   const saved = progress.get()[key] as Progress | undefined;
   if (!saved || details.chapters.length === 0) return;
   const items = inOrder(details);
-  const read = filled(items, saved.read);
   const index = indexOf(items, saved.chapterPath);
   const next = index < 0 ? saved.next : chapterAfter(items, index);
   const newest = chapterNumber(last(items));
-  if (
-    read === saved.read &&
-    next?.path === saved.next?.path &&
-    newest === saved.newest
-  ) {
+  if (next?.path === saved.next?.path && newest === saved.newest) {
     return;
   }
   progress.update((all) => ({
     ...all,
-    [key]: { ...all[key], read, next, newest },
+    [key]: { ...all[key], next, newest },
   }));
 }
 
@@ -158,63 +181,68 @@ export function syncChapters(key: string, details: MangaDetails) {
 const seasonNumber = (path: string) =>
   Number(path.match(/-season-(\d+)/)?.[1] ?? 1);
 
-export function markEpisode(
+export function markEpisodes(
   key: string,
   season: Season,
-  path: string,
+  picked: string[],
   on: boolean,
 ): Marked {
   const items = decoded<Ep>(season.eps);
-  const index = indexOf(items, path);
+  const paths = items.map(({ path }) => path);
   const before = watching.get()[key] as Watching | undefined;
-  if (index < 0) return { count: 0, undo: () => {} };
+  const wanted = new Set(picked);
+  const watched = change(before?.watched ?? [], wanted, on);
+  const count = Math.abs(watched.length - (before?.watched.length ?? 0));
+  if (count === 0 && !before) return { count, undo: () => {} };
 
-  const watched = changed(items, before?.watched ?? [], index, on);
-  const place = before ? indexOf(items, before.path) : -1;
-  const elsewhere = !!before && place < 0;
-  let moves = !before || (on ? place <= index : place >= index);
-  if (elsewhere) {
-    // In another season: only marking a later one moves on to it.
-    moves = on && seasonNumber(path) >= seasonNumber(before.path);
+  const at = before ? indexOf(items, before.path) : -1;
+  const elsewhere = !!before && at < 0;
+  let move = follow(
+    paths,
+    watched,
+    wanted,
+    on,
+    before && !elsewhere
+      ? { index: at, finished: isFinished(before.time, before.duration) }
+      : null,
+  );
+  // In another season: only marking a later one moves on to it.
+  if (elsewhere && seasonNumber(paths[0]) < seasonNumber(before.path)) {
+    move = null;
   }
 
-  if (!on && moves && watched.length === 0 && index === 0) {
+  if (move && !move.finished && move.index === 0 && watched.length === 0) {
     restore(watching, key, undefined);
   } else {
-    const next = items[index + 1]?.path;
+    const next = move ? paths[move.index + 1] : undefined;
     watching.update((all) => ({
       ...all,
       [key]: {
-        title: season.title,
-        posterURL: items[index].coverURL,
         ...before,
-        ...(moves && {
+        ...(move && {
           title: season.title,
-          posterURL: items[index].coverURL,
+          posterURL: items[move.index].coverURL,
           coverURL: season.posterURL,
-          path,
-          time: on ? 1 : 0,
-          duration: on ? 1 : 0,
+          path: paths[move.index],
+          time: move.finished ? 1 : 0,
+          duration: move.finished ? 1 : 0,
           next,
           newest: episodeNumber(last(items)),
-          hidden: on && !next,
+          hidden: move.finished && !next,
         }),
         updatedAt: Date.now(),
         watched,
       } as Watching,
     }));
   }
-  return {
-    count: Math.abs(watched.length - (before?.watched.length ?? 0)),
-    undo: () => restore(watching, key, before),
-  };
+  return { count, undo: () => restore(watching, key, before) };
 }
 
 /** What the player adds about the season when it saves */
-export const watchedIn = (eps: Ep[], path: string) => {
+export const watchedIn = (eps: Ep[]) => {
   const items = decoded(eps);
   return {
-    earlier: items.slice(0, indexOf(items, path) + 1).map((ep) => ep.path),
+    season: items.map((ep) => ep.path),
     newest: episodeNumber(last(items)),
   };
 };
@@ -223,23 +251,17 @@ export function syncEpisodes(key: string, { eps }: Pick<Season, 'eps'>) {
   const saved = watching.get()[key] as Watching | undefined;
   if (!saved || eps.length === 0) return;
   const items = decoded(eps);
-  const watched = filled(items, saved.watched);
   const index = indexOf(items, saved.path);
   const here = index >= 0;
   const next = here ? items[index + 1]?.path : saved.next;
   const newest = here ? episodeNumber(last(items)) : saved.newest;
-  if (
-    watched === saved.watched &&
-    next === saved.next &&
-    newest === saved.newest
-  ) {
+  if (next === saved.next && newest === saved.newest) {
     return;
   }
   watching.update((all) => ({
     ...all,
     [key]: {
       ...all[key],
-      watched,
       next,
       newest,
       // It left the list when there was nothing more to watch.
@@ -270,17 +292,30 @@ async function refresh(key: string) {
   }
 }
 
-/** One after another, so the sites aren't asked for everything at once */
-export async function refreshAll(keys: string[], active: () => boolean) {
-  for (const key of keys) {
-    if (!active()) return;
-    if (!checked.has(key)) {
-      checked.add(key);
-      // eslint-disable-next-line no-await-in-loop
-      await refresh(key).catch((error) => {
-        checked.delete(key);
-        console.error(error);
-      });
-    }
-  }
+/**
+ * Looks for new chapters and episodes of these: one series after another, so
+ * the sites aren't asked for everything at once.
+ */
+export function useRefreshed(items: { key: string }[]) {
+  const keys = items.map(({ key }) => key).join('|');
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      for (const key of keys ? keys.split('|') : []) {
+        if (!active) return;
+        if (!checked.has(key)) {
+          checked.add(key);
+          // eslint-disable-next-line no-await-in-loop
+          await refresh(key).catch((error) => {
+            checked.delete(key);
+            console.error(error);
+          });
+        }
+      }
+    };
+    run();
+    return () => {
+      active = false;
+    };
+  }, [keys]);
 }

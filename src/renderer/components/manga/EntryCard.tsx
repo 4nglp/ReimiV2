@@ -143,7 +143,7 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
       <h3 className="mt-1 font-semibold leading-6">
         <Link
           to={about}
-          className="line-clamp-2 rounded-sm underline-offset-4 hover:underline"
+          className="line-clamp-2 rounded-sm text-ink/80 transition-colors duration-200 group-hover:text-ink focus-visible:text-ink"
         >
           <bdi>{entry.title}</bdi>
         </Link>

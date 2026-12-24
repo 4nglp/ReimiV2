@@ -10,7 +10,7 @@ import {
   watching,
 } from './store';
 import { chapterLabel, safeDecode, splitChapterTitle } from './text';
-import { episodeOf, playTime, upNext, watchPath } from './watching';
+import { episodeOf, isFinished, playTime, upNext, watchPath } from './watching';
 import { Opening } from '../types';
 
 /** A series left in the middle, manga or anime */
@@ -89,6 +89,7 @@ function readingOn([key, item]: [string, Progress]): Going {
 
 function watchingOn([key, item]: [string, Watching]): Going {
   const { path, time, duration } = upNext(item);
+  const caughtUp = isFinished(time, duration);
   const picture = sharp(item.posterURL);
   return {
     key,
@@ -106,9 +107,9 @@ function watchingOn([key, item]: [string, Watching]): Going {
     wide: !item.coverURL,
     label: key.startsWith('movies/') ? 'Movie' : episodeOf(path),
     newest: item.newest,
-    position: duration ? `${playTime(time)} / ${playTime(duration)}` : '',
-    // Then it isn't on the lists at all.
-    caughtUp: false,
+    position:
+      duration && !caughtUp ? `${playTime(time)} / ${playTime(duration)}` : '',
+    caughtUp,
     share: duration ? time / duration : 0,
     pages: 0,
     updatedAt: item.updatedAt,
@@ -121,9 +122,11 @@ export const useReading = () => inProgress(progress.use()).map(readingOn);
 
 export const useWatching = () => inProgress(watching.use()).map(watchingOn);
 
-/** "Chapter 12 / 40" */
+/** "Ch. 12 / 40"; with both numbers the whole word doesn't fit under a cover */
 export const withNewest = ({ label, newest }: Going) =>
-  newest && /\d$/.test(label) ? `${label} / ${newest}` : label;
+  newest && /\d$/.test(label)
+    ? `${label.replace('Chapter', 'Ch.').replace('Episode', 'Ep.')} / ${newest}`
+    : label;
 
 export function useGoing() {
   const reading = useReading();
@@ -133,34 +136,25 @@ export function useGoing() {
 
 export const isAnime = ({ path }: SeriesItem) => path.startsWith('/animerco/');
 
-/** How far each title in the library is, and when it was last opened */
+/** How far each title in the library is, also those taken off the lists */
 export function usePlaces() {
   const read = progress.use();
   const seen = watching.use();
-  return (item: SeriesItem) => {
+  return (item: SeriesItem): Going | undefined => {
     const [, source, kind, ...rest] = safeDecode(item.path).split('/');
     const slug = rest.join('/');
     if (!isAnime(item)) {
-      const place = read[`${source}/${slug}`];
-      return (
-        place && {
-          label: chapterLabel(readNext(place).chapterTitle),
-          at: place.updatedAt,
-        }
-      );
+      const key = `${source}/${slug}`;
+      return read[key] && readingOn([key, read[key]]);
     }
-    const place =
-      kind === 'seasons'
-        ? // Kept under the series; the episode says which season it was.
-          Object.values(seen).find(({ path }) =>
-            path.startsWith(`${slug}-الحلقة`),
-          )
-        : seen[`${kind}/${slug}`];
-    return (
-      place && {
-        label: kind === 'movies' ? 'Opened' : episodeOf(upNext(place).path),
-        at: place.updatedAt,
-      }
+    if (kind !== 'seasons') {
+      const key = `${kind}/${slug}`;
+      return seen[key] && watchingOn([key, seen[key]]);
+    }
+    // Kept under the series; the episode says which season it was.
+    const entry = Object.entries(seen).find(([, { path }]) =>
+      path.startsWith(`${slug}-الحلقة`),
     );
+    return entry && watchingOn(entry);
   };
 }

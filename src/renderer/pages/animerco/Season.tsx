@@ -7,7 +7,7 @@ import { LoadError } from '../../components/ui/States';
 import { Ep } from '../../ext/animerco/types';
 import { nextEpisode } from '../../lib/anilistAnime';
 import { useLoad } from '../../lib/load';
-import { markEpisode, syncEpisodes } from '../../lib/marks';
+import { markEpisodes, syncEpisodes } from '../../lib/marks';
 import { Watching, watching } from '../../lib/store';
 import { episodeLabel, safeDecode } from '../../lib/text';
 import { upNext, watchPath } from '../../lib/watching';
@@ -134,7 +134,7 @@ export function SeasonPage({ path }: { path: string }) {
         coverURL={data.posterURL}
         names={data.names}
         saved={saved}
-        onMark={(ep, on) => markEpisode(key, data, ep, on)}
+        onMark={(picked, on) => markEpisodes(key, data, picked, on)}
       />
     </TitlePage>
   );

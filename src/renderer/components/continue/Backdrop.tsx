@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { STRIP } from '../../lib/scenes';
 
 type Picture = {
   src: string;
@@ -7,6 +6,8 @@ type Picture = {
   cover?: string;
 };
 
+/** Wider than this it can't fill the banner; AniList's are 1900 by 400. */
+const STRIP = 3;
 const HIDDEN = 'opacity-0';
 const FADE = 'transition-opacity duration-[900ms] ease-out';
 const SETTLE =

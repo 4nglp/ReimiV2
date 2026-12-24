@@ -1,8 +1,14 @@
-import { KeyboardEvent, MouseEvent, useMemo, useRef, useState } from 'react';
+import {
+  HTMLAttributes,
+  KeyboardEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import useMarkMenu, { OnMark } from '../ui/MarkMenu';
+import useMarks, { OnMark } from '../ui/useMarks';
 import Segmented from '../ui/Segmented';
-import { CheckIcon, CloseIcon, SearchIcon } from '../ui/icons';
+import { CheckIcon, CloseIcon, MoreIcon, SearchIcon } from '../ui/icons';
 import { readNext } from '../../lib/continue';
 import useReorder from '../../lib/reorder';
 import { Progress, prefs } from '../../lib/store';
@@ -48,8 +54,8 @@ function ChapterRow({
   stopped,
   term,
   target,
-  menuOpen,
-  onMenu,
+  picked,
+  handlers,
 }: {
   row: Row;
   to: string;
@@ -59,8 +65,9 @@ function ChapterRow({
   term: string;
   /** Enter in the search field opens this one */
   target: boolean;
-  menuOpen: boolean;
-  onMenu: (e: MouseEvent, key: string) => void;
+  /** In the range being chosen, or its menu is open */
+  picked: boolean;
+  handlers: HTMLAttributes<HTMLLIElement>;
 }) {
   let state = null;
   if (target) {
@@ -90,12 +97,13 @@ function ChapterRow({
   return (
     <li
       data-key={row.key}
-      onContextMenu={(e) => onMenu(e, row.key)}
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...handlers}
       className="border-b border-line [contain-intrinsic-size:auto_57px] [content-visibility:auto]"
     >
       <Link
         to={to}
-        className={`grid h-14 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-6 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface ${target || menuOpen ? 'bg-surface' : ''} ${quiet ? 'text-muted' : ''}`}
+        className={`grid h-14 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-6 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface ${target || picked ? 'bg-surface' : ''} ${quiet ? 'text-muted' : ''}`}
       >
         <span className="flex items-center gap-3">
           <span className="font-semibold tabular-nums">
@@ -155,7 +163,7 @@ export default function Chapters({
   const going = saved && readNext(saved);
   const caughtUp = !!going?.total && going.page >= going.total;
   const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
-  const { openMenu, openKey, menu } = useMarkMenu({
+  const { rowProps, isPicked, picking, openAll, overlays } = useMarks({
     rows: oldestFirst,
     done: read,
     words: { one: 'chapter', many: 'chapters', state: 'read' },
@@ -207,7 +215,8 @@ export default function Chapters({
     <section
       ref={section}
       aria-label="Chapters"
-      className="min-w-0 scroll-mt-16"
+      // Room to scroll the last rows clear of the bar
+      className={`min-w-0 scroll-mt-16 ${picking ? 'pb-24' : ''}`}
     >
       <div className="flex min-h-11 items-center justify-between gap-4">
         <h2 className="text-2xl font-bold">
@@ -219,15 +228,28 @@ export default function Chapters({
           )}
         </h2>
         {rows.length > 1 && (
-          <Segmented
-            label="Order"
-            value={chapterOrder}
-            onChange={sort}
-            options={[
-              { value: 'newest', label: 'Newest' },
-              { value: 'oldest', label: 'Oldest' },
-            ]}
-          />
+          <div className="flex items-center gap-2">
+            <Segmented
+              label="Order"
+              value={chapterOrder}
+              onChange={sort}
+              options={[
+                { value: 'newest', label: 'Newest' },
+                { value: 'oldest', label: 'Oldest' },
+              ]}
+            />
+            <button
+              type="button"
+              data-menu
+              aria-label="Mark chapters"
+              title="Mark chapters"
+              aria-haspopup="menu"
+              onClick={openAll}
+              className="btn btn-quiet btn-icon"
+            >
+              <MoreIcon aria-hidden className="h-5 w-5" />
+            </button>
+          </div>
         )}
       </div>
 
@@ -323,8 +345,8 @@ export default function Chapters({
               stopped={
                 going?.chapterPath === row.key && !caughtUp ? going : undefined
               }
-              menuOpen={openKey === row.key}
-              onMenu={openMenu}
+              picked={isPicked(row.key)}
+              handlers={rowProps(row.key)}
               term={term}
               target={!!term && i === 0}
             />
@@ -343,7 +365,7 @@ export default function Chapters({
           Show {nextGroup[0].number} – {nextGroup[nextGroup.length - 1].number}
         </button>
       )}
-      {menu}
+      {overlays}
     </section>
   );
 }

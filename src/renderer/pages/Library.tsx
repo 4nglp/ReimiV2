@@ -2,14 +2,15 @@ import { MouseEvent, useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import CategoryDialog from '../components/CategoryDialog';
 import Continue from '../components/continue/Continue';
-import Cover from '../components/ui/Cover';
+import { ProgressCard } from '../components/continue/GoingCard';
 import Dialog from '../components/ui/Dialog';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
-import { MoreIcon, RemoveIcon } from '../components/ui/icons';
+import { RemoveIcon } from '../components/ui/icons';
 import { normalize } from '../lib/anilist';
 import { isAnime, usePlaces } from '../lib/continue';
+import { useRefreshed } from '../lib/marks';
 import { sharp } from '../lib/pictures';
 import {
   SeriesItem,
@@ -27,6 +28,8 @@ const kinds = [
   { value: 'anime', label: 'Anime' },
 ] as const;
 type Kind = (typeof kinds)[number]['value'];
+
+const MAX_REFRESHED = 12;
 
 /** Every word has to be in the title, in any order */
 function matches(title: string, query: string) {
@@ -145,9 +148,17 @@ export default function Library() {
       if (libraryOrder === 'title') {
         return a.item.title.localeCompare(b.item.title);
       }
-      const opened = (b.place?.at ?? 0) - (a.place?.at ?? 0);
+      const opened = (b.place?.updatedAt ?? 0) - (a.place?.updatedAt ?? 0);
       return (libraryOrder === 'opened' && opened) || b.added - a.added;
     });
+
+  // The last opened ones; asking for the whole library would take too long.
+  useRefreshed(
+    shown
+      .flatMap(({ place }) => place ?? [])
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, MAX_REFRESHED),
+  );
 
   const show = (value: Kind) => {
     if (value === 'all') params.delete('kind');
@@ -260,48 +271,32 @@ export default function Library() {
         </Message>
       )}
 
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-6 gap-y-9">
+      <ul className="covers">
         {shown.map(({ item, place }) => (
-          <li
-            key={item.path}
-            className="group"
-            onContextMenu={(e) => openMenu(e, item)}
-          >
-            <Link
+          <li key={item.path}>
+            <ProgressCard
+              title={item.title}
+              coverURL={
+                // Saved before sharper covers were used
+                isAnime(item) ? sharp(item.posterURL) : item.posterURL
+              }
               to={item.path}
-              tabIndex={-1}
-              aria-hidden
-              className="block rounded-lg"
+              toLabel={item.title}
+              about={item.path}
+              going={place}
+              menuOpen={menu?.item.path === item.path}
+              onMenu={(e) => openMenu(e, item)}
             >
-              <Cover
-                src={
-                  // Saved before sharper covers were used
-                  isAnime(item) ? sharp(item.posterURL) : item.posterURL
-                }
-                title={item.title}
-                className="aspect-[2/3] w-full !rounded-lg [&>img]:group-hover:scale-105"
-              />
-            </Link>
-            <div className="mt-2.5 flex items-start gap-1">
-              <Link to={item.path} className="min-w-0 flex-1 rounded-sm">
-                <bdi className="line-clamp-2 font-medium leading-6 underline-offset-4 group-hover:underline">
-                  {item.title}
-                </bdi>
-                <bdi className="mt-0.5 block truncate text-sm text-muted">
-                  {place?.label ?? 'Not started'}
-                </bdi>
-              </Link>
-              <button
-                type="button"
-                data-menu
-                aria-label={`Options for ${item.title}`}
-                aria-haspopup="menu"
-                onClick={(e) => openMenu(e, item)}
-                className="-me-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted opacity-0 transition-[opacity,color,background-color] hover:bg-surface hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
-              >
-                <MoreIcon aria-hidden className="h-[22px] w-[22px]" />
-              </button>
-            </div>
+              {place && !place.caughtUp && (
+                <Link
+                  to={place.to}
+                  state={place.opening}
+                  className="btn btn-primary h-10 w-full"
+                >
+                  Continue
+                </Link>
+              )}
+            </ProgressCard>
           </li>
         ))}
       </ul>

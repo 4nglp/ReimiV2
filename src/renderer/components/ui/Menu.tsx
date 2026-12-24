@@ -1,9 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export type MenuItem = {
   label: string;
-  /** Said quietly under it */
+  /** Said quietly across from it */
   note?: string;
+  /** A title above it */
+  heading?: string;
+  /** A line above it */
+  separated?: boolean;
   onSelect: () => void;
 };
 
@@ -70,20 +74,25 @@ export default function Menu({ at, items, onClose }: MenuProps) {
       }}
       className="pop fixed z-50 min-w-48 rounded border border-line bg-surface p-1.5 shadow-[0_16px_40px_rgb(0_0_0/0.6)]"
     >
-      {items.map(({ label, note, onSelect }) => (
-        <button
-          key={label}
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            onClose();
-            onSelect();
-          }}
-          className="flex min-h-10 w-full flex-col justify-center rounded px-3 py-2 text-start text-sm outline-none hover:bg-line focus-visible:bg-line"
-        >
-          {label}
-          {note && <span className="mt-0.5 text-muted">{note}</span>}
-        </button>
+      {items.map(({ label, note, heading, separated, onSelect }) => (
+        <Fragment key={label}>
+          {separated && <hr className="-mx-1.5 my-1.5 border-t border-line" />}
+          {heading && (
+            <p className="px-3 pb-1.5 pt-1 text-[13px] text-muted">{heading}</p>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              onSelect();
+            }}
+            className="flex h-10 w-full items-center justify-between gap-8 rounded px-3 text-sm outline-none hover:bg-line focus-visible:bg-line"
+          >
+            {label}
+            {note && <span className="tabular-nums text-muted">{note}</span>}
+          </button>
+        </Fragment>
       ))}
     </div>
   );

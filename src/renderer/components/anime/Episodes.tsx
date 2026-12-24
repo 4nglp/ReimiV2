@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import EpisodeCard from './EpisodeCard';
-import useMarkMenu, { OnMark } from '../ui/MarkMenu';
+import useMarks, { OnMark } from '../ui/useMarks';
 import Segmented from '../ui/Segmented';
-import { SearchIcon } from '../ui/icons';
+import { MoreIcon, SearchIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { Watching, prefs } from '../../lib/store';
 import { countEpisodes, episodeLabel, safeDecode } from '../../lib/text';
@@ -56,7 +56,7 @@ export default function Episodes({
     [rows, episodeOrder],
   );
   const watched = new Set(saved?.watched);
-  const { openMenu, menu } = useMarkMenu({
+  const { rowProps, isPicked, picking, openAll, overlays } = useMarks({
     rows,
     done: watched,
     words: { one: 'episode', many: 'episodes', state: 'watched' },
@@ -90,7 +90,11 @@ export default function Episodes({
   };
 
   return (
-    <section aria-label="Episodes" className="min-w-0">
+    <section
+      aria-label="Episodes"
+      // Room to scroll the last ones clear of the bar
+      className={`min-w-0 ${picking ? 'pb-24' : ''}`}
+    >
       <div className="mb-5 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-3">
         <h2 className="me-auto text-2xl font-bold">
           {countEpisodes(eps.length)}
@@ -137,6 +141,19 @@ export default function Episodes({
             ]}
           />
         )}
+        {rows.length > 1 && (
+          <button
+            type="button"
+            data-menu
+            aria-label="Mark episodes"
+            title="Mark episodes"
+            aria-haspopup="menu"
+            onClick={openAll}
+            className="btn btn-quiet btn-icon -ms-2"
+          >
+            <MoreIcon aria-hidden className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
       {groups.length > 1 && !wanted && (
@@ -174,7 +191,12 @@ export default function Episodes({
           {visible.map((ep) => {
             const current = next?.path === ep.key ? next : undefined;
             return (
-              <li key={ep.key} onContextMenu={(e) => openMenu(e, ep.key)}>
+              <li
+                key={ep.key}
+                className={`rounded-md transition-shadow duration-150 ${isPicked(ep.key) ? 'shadow-[0_0_0_6px_rgb(var(--line)),0_0_0_8px_rgb(var(--ink))]' : ''}`}
+                // eslint-disable-next-line react/jsx-props-no-spreading
+                {...rowProps(ep.key)}
+              >
                 <EpisodeCard
                   to={watchPath('', ep.key)}
                   opening={{
@@ -198,7 +220,7 @@ export default function Episodes({
           })}
         </ol>
       )}
-      {menu}
+      {overlays}
     </section>
   );
 }

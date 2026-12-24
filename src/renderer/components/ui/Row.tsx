@@ -7,12 +7,9 @@ import { NextIcon, PreviousIcon } from './icons';
  */
 export default function Row({
   title,
-  wide = false,
   children,
 }: {
   title: string;
-  /** For pictures from episodes, which need more room */
-  wide?: boolean;
   children: ReactNode;
 }) {
   const list = useRef<HTMLUListElement>(null);
@@ -71,10 +68,7 @@ export default function Row({
           </>
         )}
       </div>
-      <ul
-        ref={list}
-        className={`covers covers-row ${wide ? 'covers-wide' : ''}`}
-      >
+      <ul ref={list} className="covers covers-row">
         {children}
       </ul>
     </section>

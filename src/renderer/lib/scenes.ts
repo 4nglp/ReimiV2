@@ -13,22 +13,10 @@ const KEEP = 7 * DAY;
 /** When AniList didn't answer */
 const KEEP_INCOMPLETE = 10 * 60 * 1000;
 const MAX_KEPT = 40;
-const VERSION = 2;
-/** AniList's banners are 1900 by 400. */
-export const STRIP = 3;
+const VERSION = 3;
 
 const filled = (values: (string | undefined | false)[]) =>
   values.filter((value): value is string => !!value);
-
-/** Too thin to fill the banner; so is one that can't be opened */
-const isStrip = (url: string) =>
-  new Promise<boolean>((resolve) => {
-    const img = new Image();
-    img.referrerPolicy = 'no-referrer';
-    img.onload = () => resolve(img.naturalWidth / img.naturalHeight > STRIP);
-    img.onerror = () => resolve(true);
-    img.src = url;
-  });
 
 const dated = (
   source: object,
@@ -48,16 +36,10 @@ async function describe(item: Going): Promise<Scene | null> {
       mangaSources[group].details(path),
     );
     syncChapters(item.key, manga);
-    const [art, strip] = await Promise.all([
-      manga.animeId ? findArtwork(manga.animeId) : ({} as Artwork),
-      // Nothing to choose from otherwise
-      manga.animeId && manga.bannerURL ? isStrip(manga.bannerURL) : false,
-    ]);
+    const art: Artwork = manga.animeId ? await findArtwork(manga.animeId) : {};
     return dated(manga, {
-      // Its own art comes first, unless it is only a strip.
-      pictures: strip
-        ? filled([art.fanart, manga.bannerURL])
-        : filled([manga.bannerURL, art.fanart]),
+      // Its own art, even as a strip; the anime's only without it
+      pictures: filled([manga.bannerURL, art.fanart]),
       coverURL: manga.largeCoverURL,
       logo: art.logo,
       description: manga.description,

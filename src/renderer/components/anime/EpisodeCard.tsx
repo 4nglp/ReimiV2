@@ -67,11 +67,9 @@ export default function EpisodeCard({
         )}
       </span>
       <h3
-        className={`mt-2.5 flex items-start gap-2 font-medium leading-6 ${watched ? 'text-muted' : ''}`}
+        className={`mt-2.5 flex items-start gap-2 font-medium leading-6 transition-colors duration-200 group-hover:text-ink ${watched ? 'text-muted' : 'text-ink/80'}`}
       >
-        <bdi className="line-clamp-2 underline-offset-4 group-hover:underline">
-          {title}
-        </bdi>
+        <bdi className="line-clamp-2">{title}</bdi>
         {watched && (
           <CheckIcon
             role="img"

@@ -1,6 +1,6 @@
 import {
-  markChapter,
-  markEpisode,
+  markChapters,
+  markEpisodes,
   readUpTo,
   syncChapters,
   syncEpisodes,
@@ -21,9 +21,27 @@ const manga = (count: number) =>
       path: `ch-${count - i}`,
     })),
   }) as MangaDetails;
+const range = (from: number, to: number, name = 'ch-') =>
+  Array.from({ length: to - from + 1 }, (_, i) => `${name}${from + i}`);
 const at = () => progress.get()[KEY] as Progress | undefined;
 const place = () => readNext(at()!).chapterPath;
 const readCount = () => at()?.read.length ?? 0;
+const mark = (from: number, to: number, on = true) =>
+  markChapters(KEY, manga(200), range(from, to), on);
+/** In the middle of a chapter */
+const readingAt = (chapter: number, read: string[] = []) =>
+  progress.set({
+    [KEY]: {
+      title: 'Kingdom',
+      posterURL: 'cover',
+      chapterPath: `ch-${chapter}`,
+      chapterTitle: String(chapter),
+      page: 4,
+      total: 20,
+      updatedAt: 1,
+      read,
+    },
+  });
 
 const SERIES = 'animes/bleach';
 const season = (n: number, count: number) => ({
@@ -35,83 +53,136 @@ const season = (n: number, count: number) => ({
     path: `bleach-season-${n}-ep-${i + 1}`,
   })),
 });
+const eps = (n: number, from: number, to: number) =>
+  range(from, to, `bleach-season-${n}-ep-`);
 const seen = () => watching.get()[SERIES] as Watching | undefined;
 
 beforeEach(() => localStorage.clear());
 
-describe('chapters', () => {
-  test('marking one marks the ones before it and moves on to the next', () => {
-    expect(markChapter(KEY, manga(200), 'ch-100', true).count).toBe(100);
-    expect(readCount()).toBe(100);
-    expect(at()!.read).toContain('ch-1');
-    expect(at()!.read).not.toContain('ch-101');
+describe('marking chapters', () => {
+  test('up to one: continues with the next', () => {
+    expect(mark(1, 100).count).toBe(100);
     expect(place()).toBe('ch-101');
     expect(at()!.newest).toBe('200');
   });
 
-  test('unmarking one unmarks the ones after it and goes back to it', () => {
-    markChapter(KEY, manga(200), 'ch-100', true);
-    expect(markChapter(KEY, manga(200), 'ch-91', false).count).toBe(10);
-    expect(readCount()).toBe(90);
-    expect(place()).toBe('ch-91');
+  test('all: caught up', () => {
+    mark(1, 200);
+    expect(readCount()).toBe(200);
+    expect(readNext(at()!)).toMatchObject({ page: 1, total: 1 });
   });
 
-  test('unmarking the first forgets the series', () => {
-    markChapter(KEY, manga(10), 'ch-5', true);
-    markChapter(KEY, manga(10), 'ch-1', false);
-    expect(at()).toBeUndefined();
-  });
-
-  test('undo puts everything back', () => {
-    const { undo } = markChapter(KEY, manga(10), 'ch-5', true);
-    undo();
-    expect(at()).toBeUndefined();
-    markChapter(KEY, manga(10), 'ch-5', true);
-    const before = at();
-    markChapter(KEY, manga(10), 'ch-2', false).undo();
-    expect(at()).toEqual(before);
-  });
-
-  test('marking an earlier one keeps a place further on', () => {
-    markChapter(KEY, manga(200), 'ch-1', true);
-    progress.update((all) => ({
-      ...all,
-      [KEY]: { ...all[KEY], chapterPath: 'ch-150', page: 4, total: 20 },
-    }));
-    markChapter(KEY, manga(200), 'ch-100', true);
-    expect(place()).toBe('ch-150');
+  test('only one ahead leaves the place alone', () => {
+    readingAt(14);
+    mark(150, 150);
+    expect(at()!.read).toEqual(['ch-150']);
+    expect(place()).toBe('ch-14');
     expect(at()!.page).toBe(4);
   });
 
-  test('finishing one takes the ones before it along', () => {
-    expect(readUpTo(manga(200), [], 'ch-100')).toHaveLength(100);
+  test('only the one being read moves on, over what is read already', () => {
+    readingAt(14, ['ch-15', 'ch-16']);
+    mark(14, 14);
+    expect(place()).toBe('ch-17');
   });
 
-  test('a new chapter comes up next, and old gaps are filled', () => {
-    markChapter(KEY, manga(10), 'ch-10', true);
-    expect(place()).toBe('ch-10');
-    progress.update((all) => ({
-      ...all,
-      [KEY]: { ...all[KEY], read: ['ch-10'] },
-    }));
-    syncChapters(KEY, manga(11));
-    expect(place()).toBe('ch-11');
-    expect(readCount()).toBe(10);
-    expect(at()!.newest).toBe('11');
+  test('the one up next moves on too', () => {
+    mark(1, 100);
+    mark(101, 101);
+    expect(place()).toBe('ch-102');
+  });
+
+  test('a range around the place moves past it', () => {
+    readingAt(14);
+    mark(10, 20);
+    expect(readCount()).toBe(11);
+    expect(place()).toBe('ch-21');
+  });
+
+  test('a range behind the place does not move it', () => {
+    readingAt(150);
+    mark(1, 100);
+    expect(place()).toBe('ch-150');
   });
 });
 
+describe('unmarking chapters', () => {
+  test('from one on: goes back to it', () => {
+    mark(1, 100);
+    expect(mark(91, 200, false).count).toBe(10);
+    expect(place()).toBe('ch-91');
+  });
+
+  test('one in the middle leaves a gap and the place', () => {
+    mark(1, 100);
+    mark(50, 50, false);
+    expect(readCount()).toBe(99);
+    expect(place()).toBe('ch-101');
+  });
+
+  test('all: forgets the series', () => {
+    mark(1, 100);
+    mark(1, 200, false);
+    expect(at()).toBeUndefined();
+  });
+
+  test('earlier ones keep a chapter that is being read', () => {
+    readingAt(14, range(1, 13));
+    mark(1, 13, false);
+    expect(readCount()).toBe(0);
+    expect(place()).toBe('ch-14');
+    expect(at()!.page).toBe(4);
+  });
+});
+
+test('undo puts everything back', () => {
+  mark(1, 5).undo();
+  expect(at()).toBeUndefined();
+  mark(1, 5);
+  const before = at();
+  mark(2, 200, false).undo();
+  expect(at()).toEqual(before);
+  mark(1, 200, false).undo();
+  expect(at()).toEqual(before);
+});
+
+describe('finishing a chapter', () => {
+  test('takes the earlier ones along when starting there', () => {
+    expect(readUpTo(manga(200), [], 'ch-100')).toHaveLength(100);
+  });
+
+  test('keeps gaps when going through them in order', () => {
+    const read = range(1, 100).filter((path) => path !== 'ch-50');
+    const after = readUpTo(manga(200), read, 'ch-101');
+    expect(after).toHaveLength(100);
+    expect(after).not.toContain('ch-50');
+  });
+
+  test('the first one is only itself', () => {
+    expect(readUpTo(manga(200), [], 'ch-1')).toEqual(['ch-1']);
+  });
+});
+
+test('a new chapter comes up next, and gaps stay', () => {
+  markChapters(KEY, manga(10), range(1, 10), true);
+  markChapters(KEY, manga(10), ['ch-4'], false);
+  syncChapters(KEY, manga(11));
+  expect(place()).toBe('ch-11');
+  expect(readCount()).toBe(9);
+  expect(at()!.newest).toBe('11');
+});
+
 describe('episodes', () => {
-  test('marking one marks the ones before it and moves on to the next', () => {
-    expect(
-      markEpisode(SERIES, season(1, 24), 'bleach-season-1-ep-12', true).count,
-    ).toBe(12);
+  test('up to one: continues with the next', () => {
+    expect(markEpisodes(SERIES, season(1, 24), eps(1, 1, 12), true).count).toBe(
+      12,
+    );
     expect(upNext(seen()!).path).toBe('bleach-season-1-ep-13');
     expect(seen()!.newest).toBe('24');
   });
 
   test('a finished season leaves the list until an episode comes out', () => {
-    markEpisode(SERIES, season(1, 12), 'bleach-season-1-ep-12', true);
+    markEpisodes(SERIES, season(1, 12), eps(1, 1, 12), true);
     expect(seen()!.hidden).toBe(true);
     syncEpisodes(SERIES, season(1, 13));
     expect(seen()!.hidden).toBe(false);
@@ -119,27 +190,35 @@ describe('episodes', () => {
   });
 
   test('an earlier season does not move the place, a later one does', () => {
-    markEpisode(SERIES, season(2, 12), 'bleach-season-2-ep-3', true);
-    markEpisode(SERIES, season(1, 12), 'bleach-season-1-ep-12', true);
+    markEpisodes(SERIES, season(2, 12), eps(2, 1, 3), true);
+    markEpisodes(SERIES, season(1, 12), eps(1, 1, 12), true);
     expect(upNext(seen()!).path).toBe('bleach-season-2-ep-4');
     expect(seen()!.watched).toHaveLength(15);
-    markEpisode(SERIES, season(3, 12), 'bleach-season-3-ep-1', true);
+    markEpisodes(SERIES, season(3, 12), eps(3, 1, 1), true);
     expect(upNext(seen()!).path).toBe('bleach-season-3-ep-2');
-    markEpisode(SERIES, season(3, 12), 'bleach-season-3-ep-1', false);
+    markEpisodes(SERIES, season(3, 12), eps(3, 1, 12), false);
     expect(upNext(seen()!).path).toBe('bleach-season-3-ep-1');
     expect(seen()!.watched).toHaveLength(15);
   });
 
-  test('watching one to the end takes the ones before it along', () => {
+  test('watching one to the end takes the earlier ones along', () => {
     const item = { title: 'Bleach', posterURL: '', path: 'c', next: 'd' };
-    saveWatching(SERIES, { ...item, time: 5, duration: 100, earlier: ['a'] });
-    expect(seen()!.watched).toHaveLength(0);
-    saveWatching(SERIES, {
-      ...item,
+    const all = ['a', 'b', 'c', 'd'];
+    saveWatching(SERIES, { ...item, time: 5, duration: 100, season: all });
+    expect(seen()!.watched).toEqual([]);
+    saveWatching(SERIES, { ...item, time: 95, duration: 100, season: all });
+    expect(seen()!.watched).toEqual(['a', 'b', 'c']);
+    expect(seen()).not.toHaveProperty('season');
+  });
+
+  test('without its season only itself', () => {
+    saveWatching('movies/x', {
+      title: 'X',
+      posterURL: '',
+      path: 'x',
       time: 95,
       duration: 100,
-      earlier: ['a', 'b'],
     });
-    expect(seen()!.watched.sort()).toEqual(['a', 'b', 'c']);
+    expect(watching.get()['movies/x'].watched).toEqual(['x']);
   });
 });

@@ -42,14 +42,26 @@ export function resumeTime(path: string) {
   return item.time;
 }
 
+/**
+ * `done` once the one at `index` is finished. Someone going through them in
+ * order keeps their gaps; someone starting further on gets the earlier ones.
+ */
+export function finish(paths: string[], done: string[], index: number) {
+  const has = new Set(done);
+  const inOrderSoFar = index > 0 && has.has(paths[index - 1]);
+  const added = inOrderSoFar ? [paths[index]] : paths.slice(0, index + 1);
+  const missing = added.filter((path) => path && !has.has(path));
+  return missing.length ? [...done, ...missing] : done;
+}
+
 export function saveWatching(
   key: string,
   {
-    earlier = [],
+    season = [],
     ...item
   }: Omit<Watching, 'watched' | 'hidden' | 'updatedAt'> & {
-    /** Paths of the ones before it, which count as watched with it */
-    earlier?: string[];
+    /** Paths of all its episodes, in order */
+    season?: string[];
   },
 ) {
   watching.update((all) => {
@@ -60,15 +72,16 @@ export function saveWatching(
         ? item
         : { ...item, time: before.time, duration: before.duration };
     const finished = isFinished(known.time, known.duration);
-    const watched = new Set(before?.watched);
-    if (finished) [...earlier, item.path].forEach((path) => watched.add(path));
+    const watched = before?.watched ?? [];
+    const at = season.indexOf(item.path);
+    const paths = at < 0 ? [item.path] : season;
     return {
       ...all,
       [key]: {
         ...known,
         coverURL: item.coverURL || before?.coverURL,
         newest: item.newest || before?.newest,
-        watched: [...watched],
+        watched: finished ? finish(paths, watched, Math.max(0, at)) : watched,
         updatedAt: Date.now(),
         // Nothing left to continue
         hidden: finished && !item.next,

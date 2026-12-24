@@ -6,7 +6,7 @@ import { MangaActiveIcon } from '../../components/ui/icons';
 import { LoadError, Message } from '../../components/ui/States';
 import { readNext } from '../../lib/continue';
 import { useLoad } from '../../lib/load';
-import { markChapter, syncChapters } from '../../lib/marks';
+import { markChapters, syncChapters } from '../../lib/marks';
 import { library, progress } from '../../lib/store';
 import { chapterLabel } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
@@ -95,7 +95,7 @@ function Loaded({
         chapters={details.chapters}
         base={base}
         saved={saved}
-        onMark={(chapter, on) => markChapter(key, details, chapter, on)}
+        onMark={(chapters, on) => markChapters(key, details, chapters, on)}
       />
     </TitlePage>
   );
