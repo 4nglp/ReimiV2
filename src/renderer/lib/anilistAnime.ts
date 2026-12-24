@@ -11,6 +11,7 @@ import { animeMatches } from './store';
 export type AniListAnime = {
   romaji: string;
   english?: string;
+  cover?: string;
   banner?: string;
   description: string;
   genres: string[];
@@ -37,6 +38,7 @@ type Media = {
   idMal: number | null;
   title: { romaji: string; english?: string; native?: string };
   synonyms: string[];
+  coverImage: { extraLarge?: string };
   bannerImage?: string;
   description?: string | null;
   genres: string[];
@@ -59,7 +61,7 @@ const KEEP_MISS = DAY;
 const SIMILAR_ENOUGH = 0.78;
 
 const FIELDS = `
-  idMal title { romaji english native } synonyms bannerImage
+  idMal title { romaji english native } synonyms coverImage { extraLarge } bannerImage
   description(asHtml: false) genres status format episodes duration
   averageScore season seasonYear startDate { year }
   studios(isMain: true) { nodes { name } }
@@ -104,6 +106,7 @@ function toAnime(media: Media): AniListAnime {
   return {
     romaji: media.title.romaji,
     english: media.title.english || undefined,
+    cover: media.coverImage.extraLarge || undefined,
     banner: media.bannerImage || undefined,
     description: plainText(media.description),
     genres: media.genres,
@@ -183,6 +186,62 @@ export async function findSeasons(ids: (number | null)[]): Promise<Answer> {
     found: ids.map((id) => found.get(keyOf(id)) ?? saved(keyOf(id)) ?? null),
     complete,
   };
+}
+
+/** "One Piece Movie 13 : Gold" -> "One Piece: Gold" */
+const withoutNumber = (name: string) =>
+  name
+    .replace(/\s+(?:movie\s*)?\d+(?=\s*:|\s*$)/i, '')
+    .replace(/\s+movie(?=\s*:|\s*$)/i, '');
+
+/**
+ * Movies whose number isn't known, by their names and the year they came out.
+ * AniList is searched for the series and for what follows the colon, each only
+ * around that year, so few are left to choose from.
+ */
+export async function findMovieOf(
+  names: string[],
+  year: number,
+): Promise<Answer> {
+  const key = `film:${names[0]}:${year}`;
+  const known = saved(key);
+  if (known !== undefined) return { found: [known], complete: true };
+  const [series, part] = withoutNumber(names[0]).split(/\s*:\s*/);
+  const searches = [
+    ...new Set([series.replace(/\s+film$/i, ''), part, names[1]]),
+  ].filter(Boolean);
+  try {
+    const params = searches.map((_, i) => `$s${i}: String`).join(', ');
+    const fields = searches.map(
+      (_, i) =>
+        `r${i}: Page(perPage: 15) { media(search: $s${i}, type: ANIME, format_not_in: [MUSIC, TV], startDate_greater: ${(year - 1) * 10000}, startDate_lesser: ${(year + 2) * 10000}) { ${FIELDS} } }`,
+    );
+    const data = await askAniList<Record<string, { media: Media[] }>>(
+      `query (${params}) { ${fields.join('\n')} }`,
+      Object.fromEntries(searches.map((term, i) => [`s${i}`, term])),
+    );
+    const wanted = [...names, withoutNumber(names[0])].map(normalize);
+    const scoreOf = ({ title, synonyms, format, startDate }: Media) =>
+      Math.max(
+        ...[title.romaji, title.english, title.native, ...synonyms].flatMap(
+          (name) =>
+            name ? wanted.map((term) => similarity(term, normalize(name))) : 0,
+        ),
+      ) +
+      (format === 'MOVIE' ? 0.05 : 0) +
+      (startDate.year === year ? 0.05 : 0);
+    const [best] = Object.values(data)
+      .flatMap(({ media }) => media)
+      .map((media) => ({ media, score: scoreOf(media) }))
+      .sort((a, b) => b.score - a.score);
+    const match =
+      best && best.score > SIMILAR_ENOUGH ? toAnime(best.media) : null;
+    keep(new Map([[key, match]]));
+    return { found: [match], complete: true };
+  } catch (err) {
+    console.error(err);
+    return { found: [null], complete: false };
+  }
 }
 
 /** Movies carry no number, so they are matched by either of their names. */

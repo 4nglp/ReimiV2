@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import { load } from './load';
 import { Progress, Watching, progress, watching } from './store';
-import { episodeLabel, safeDecode, splitChapterTitle } from './text';
+import {
+  episodeLabel,
+  episodeNumber,
+  safeDecode,
+  splitChapterTitle,
+} from './text';
 import { finish, isFinished } from './watching';
 import { Ep } from '../ext/animerco/types';
 import { AnimeSeason, getSeasonOf } from '../sources/anime';
@@ -77,8 +82,8 @@ function follow(
 /** The number of the newest, for "12 / 40" */
 const chapterNumber = (item?: Item) =>
   splitChapterTitle(item?.title ?? '').number.match(/^\d[\d.]*/)?.[0];
-const episodeNumber = (item?: Item) =>
-  episodeLabel(item?.title ?? '').match(/\d+/)?.[0];
+const numberOf = (item?: Item) =>
+  episodeNumber(episodeLabel(item?.title ?? '')) || undefined;
 
 const last = <T>(items: T[]): T | undefined => items[items.length - 1];
 
@@ -227,7 +232,7 @@ export function markEpisodes(
           time: move.finished ? 1 : 0,
           duration: move.finished ? 1 : 0,
           next,
-          newest: episodeNumber(last(items)),
+          newest: numberOf(last(items)),
           hidden: move.finished && !next,
         }),
         updatedAt: Date.now(),
@@ -243,7 +248,7 @@ export const watchedIn = (eps: Ep[]) => {
   const items = decoded(eps);
   return {
     season: items.map((ep) => ep.path),
-    newest: episodeNumber(last(items)),
+    newest: numberOf(last(items)),
   };
 };
 
@@ -254,7 +259,7 @@ export function syncEpisodes(key: string, { eps }: Pick<Season, 'eps'>) {
   const index = indexOf(items, saved.path);
   const here = index >= 0;
   const next = here ? items[index + 1]?.path : saved.next;
-  const newest = here ? episodeNumber(last(items)) : saved.newest;
+  const newest = here ? numberOf(last(items)) : saved.newest;
   if (next === saved.next && newest === saved.newest) {
     return;
   }

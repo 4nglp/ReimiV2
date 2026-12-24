@@ -1,9 +1,14 @@
 import * as animerco from '../ext/animerco';
 import { Copy, Ep, Episode, Season } from '../ext/animerco/types';
 import * as shahiid from '../ext/shahiid';
-import { AniListAnime, findMovie, findSeasons } from '../lib/anilistAnime';
+import {
+  AniListAnime,
+  findMovie,
+  findMovieOf,
+  findSeasons,
+} from '../lib/anilistAnime';
 import { normalize } from '../lib/anilist';
-import { Artwork, findArtwork } from '../lib/artwork';
+import { Artwork, findArtwork, namesFrom } from '../lib/artwork';
 import { englishGenre, englishStatus, latin } from '../lib/english';
 import { load, markIncomplete } from '../lib/load';
 import { englishSeason, episodeLabel, safeDecode } from '../lib/text';
@@ -95,15 +100,27 @@ function withAniList(anime: Scraped, media: AniListAnime | null): AnimeInfo {
 const whole = <T extends object>(value: T, complete: boolean) =>
   complete ? value : markIncomplete(value);
 
+/** `null` if ani.zip didn't answer; the page can do without */
+const artOf = async (malId?: number | null): Promise<Artwork | null> =>
+  malId ? findArtwork(malId).catch(() => null) : {};
+
 const scrapeSeason = (path: string) =>
   load(`scraped:animerco/seasons/${path}`, () => animerco.getSeason(path));
 
 export async function getSeason(path: string): Promise<AnimeSeason> {
   const season = await scrapeSeason(path);
-  const { found, complete } = await findSeasons([season.malId]);
+  const [{ found, complete }, art] = await Promise.all([
+    findSeasons([season.malId]),
+    artOf(season.malId),
+  ]);
   return whole(
     {
-      ...withAniList(season, found[0]),
+      ...withAniList(
+        { ...season, bannerURL: art?.fanart || season.bannerURL },
+        found[0],
+      ),
+      // AniList has few; ani.zip nearly all.
+      names: namesFrom(art ?? {}, found[0]?.names),
       path,
       key: `animes/${season.series}`,
       eps: season.eps,
@@ -131,15 +148,19 @@ function fromShahiid(
   media: AniListAnime | null,
   art: Artwork = {},
 ): AnimeSeason {
-  const names = Object.entries(art.episodes ?? {}).flatMap(
-    // "Episode 12" stands for a name that isn't known yet.
-    ([number, { name }]) =>
-      name && !/^Episode \d+$/.test(name) ? [[number, name]] : [],
-  );
   return {
-    ...withAniList({ ...anime, bannerURL: '' }, media),
-    ...(kind === 'movies' && { type: 'Movie' }),
-    names: { ...Object.fromEntries(names), ...media?.names },
+    ...withAniList({ ...anime, bannerURL: art.fanart ?? '' }, media),
+    ...(kind === 'movies' && {
+      type: 'Movie',
+      aired: media?.aired || String(anime.year ?? ''),
+      length: (media?.type !== 'TV' && media?.length) || anime.length,
+      // The older ones only have a thumbnail. Not ani.zip's: that is the series'.
+      ...(!anime.malId &&
+        media?.cover && {
+          posterURL: `${media.cover}#${anime.posterURL.split('#').pop()}`,
+        }),
+    }),
+    names: namesFrom(art, media?.names),
     path,
     key: `shahiid/${kind}/${path}`,
     eps: withEpisodes(anime.eps, art),
@@ -147,20 +168,42 @@ function fromShahiid(
   };
 }
 
-/** Each season is a title of its own there, and so is a movie */
-export async function getShahiid(
+async function describe(
   path: string,
   kind: shahiid.Kind,
-): Promise<AnimeSeason> {
-  const anime = await scrapeShahiid(path, kind);
+  anime: shahiid.ShahiidAnime,
+) {
+  if (kind === 'movies' && !anime.malId && anime.year) {
+    const { found, complete } = await findMovieOf(
+      [anime.title, anime.english ?? ''].filter(Boolean),
+      anime.year,
+    );
+    const art = await artOf(found[0]?.malId);
+    return whole(
+      fromShahiid(path, kind, anime, found[0], art ?? {}),
+      complete && !!art,
+    );
+  }
   const [{ found, complete }, art] = await Promise.all([
     findSeasons([anime.malId]),
-    anime.malId ? findArtwork(anime.malId).catch(() => null) : {},
+    artOf(anime.malId),
   ]);
   return whole(
     fromShahiid(path, kind, anime, found[0], art ?? {}),
     complete && !!art,
   );
+}
+
+/** All but its episodes, to show while a long list of them loads */
+export const getShahiidAbout = async (path: string, kind: shahiid.Kind) =>
+  describe(path, kind, await shahiid.getAnime(path, kind, false));
+
+/** Each season is a title of its own there, and so is a movie */
+export async function getShahiid(path: string, kind: shahiid.Kind) {
+  // First, as a long list slows down everything asked for with it. What it
+  // finds is kept, so it isn't asked for twice.
+  await load(`about:shahiid/${path}`, () => getShahiidAbout(path, kind));
+  return describe(path, kind, await scrapeShahiid(path, kind));
 }
 
 const shahiidHome = (episode: string) =>
@@ -261,28 +304,10 @@ export async function getMovie(path: string): Promise<AnimeInfo> {
   const { found, complete } = await findMovie(
     [movie.title, movie.altTitle].filter(Boolean),
   );
-  return whole(withAniList(movie, found[0]), complete);
-}
-
-/** What Shahiid puts forward */
-export async function getShahiidFeatured(): Promise<AnimeSeason[]> {
-  const entries = (await shahiid.getFeatured())
-    .filter(({ kind }) => kind === 'seasons')
-    .slice(0, MAX_FEATURED);
-  const pages = await Promise.allSettled(
-    entries.map(({ path, kind }) => scrapeShahiid(path, kind)),
-  );
-  const list = pages.flatMap((page, i) =>
-    page.status === 'fulfilled' ? { ...entries[i], anime: page.value } : [],
-  );
-  const { found, complete } = await findSeasons(
-    list.map(({ anime }) => anime.malId),
-  );
+  const fanart = found[0]?.banner ? '' : (await artOf(found[0]?.malId))?.fanart;
   return whole(
-    list.map(({ path, kind, anime }, i) =>
-      fromShahiid(path, kind, anime, found[i]),
-    ),
-    complete && list.length === entries.length,
+    withAniList({ ...movie, bannerURL: fanart || movie.bannerURL }, found[0]),
+    complete,
   );
 }
 
@@ -329,6 +354,48 @@ export async function getLatest(
     .flatMap((episode) =>
       episode ? { ...episode, caption: episode.label } : [],
     );
+}
+
+/** What Shahiid puts forward */
+export async function getShahiidFeatured(): Promise<AnimeSeason[]> {
+  const entries = (await shahiid.getFeatured())
+    .filter(({ kind }) => kind === 'seasons')
+    .slice(0, MAX_FEATURED);
+  const [newest, ...pages] = await Promise.allSettled([
+    getLatest('shahiid', 1),
+    ...entries.map(({ path, kind }) => shahiid.getAnime(path, kind, false)),
+  ]);
+  // Only the newest episode is shown. One Piece has 61 pages of them, so its
+  // newest is looked for among the latest.
+  const newestOf = (title: string) =>
+    newest.status === 'fulfilled'
+      ? newest.value.filter((ep) => ep.title === title).slice(0, 1)
+      : [];
+  const list = pages.flatMap((page, i) =>
+    page.status === 'fulfilled'
+      ? {
+          ...entries[i],
+          anime: {
+            ...page.value,
+            eps: page.value.eps.length
+              ? page.value.eps
+              : newestOf(page.value.title).map((ep) => ({
+                  ...ep,
+                  title: ep.caption,
+                })),
+          },
+        }
+      : [],
+  );
+  const { found, complete } = await findSeasons(
+    list.map(({ anime }) => anime.malId),
+  );
+  return whole(
+    list.map(({ path, kind, anime }, i) =>
+      fromShahiid(path, kind, anime, found[i]),
+    ),
+    complete && list.length === entries.length,
+  );
 }
 
 export type AnimeResult = {

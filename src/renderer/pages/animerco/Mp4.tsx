@@ -35,12 +35,18 @@ import {
   VolumeIcon,
 } from '../../components/ui/icons';
 import useDiscord from '../../lib/discord';
+import { useGoToSeries } from '../../lib/history';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
 import { getSkips } from '../../lib/skipTimes';
 import { useStill } from '../../lib/stills';
 import { prefs, watching } from '../../lib/store';
-import { episodeLabel, safeDecode, seasonTitle } from '../../lib/text';
+import {
+  episodeLabel,
+  episodeNumber,
+  safeDecode,
+  seasonTitle,
+} from '../../lib/text';
 import {
   episodeOf,
   playTime,
@@ -85,6 +91,7 @@ export default function Mp4() {
   const movie = pathname.startsWith('/es/movies/');
   const kind = movie ? 'movies' : 'episodes';
   const navigate = useNavigate();
+  const goToSeries = useGoToSeries();
   const { volume, speed } = prefs.use();
   const progress = watching.use();
 
@@ -143,7 +150,7 @@ export default function Mp4() {
   );
   const index =
     season?.eps.findIndex(({ path }) => safeDecode(path) === t) ?? -1;
-  const numberOf = (title = '') => title.match(/\d+/)?.[0] ?? '';
+  const numberOf = (title = '') => episodeNumber(title);
   const number = numberOf(season?.eps[index]?.title);
   const { data: skips = [] } = useLoad(
     season?.malId && number && duration
@@ -474,8 +481,7 @@ export default function Mp4() {
     KeyN: () => next && open(next),
     KeyV: () => previous && open(previous),
     KeyB: () =>
-      ep?.backToDetails &&
-      navigate(pageOf(keyOf(t, ep.backToDetails)), { replace: true }),
+      ep?.backToDetails && goToSeries(pageOf(keyOf(t, ep.backToDetails))),
     KeyE: () => season && setListing(!listing),
     KeyF: toggleFullscreen,
     ...(vid.current && {

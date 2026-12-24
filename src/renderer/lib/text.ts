@@ -59,7 +59,16 @@ export const episodeLabel = (title: string) =>
   title
     .replace(/^الحلقة\s*(?=\d)/, 'Episode ')
     .replace(/والاخيرة|والأخيرة/, '(final)')
-    .replace(/[-–\s]*فلر/, ' (filler)');
+    .replace(/[-–\s]*فلر/, ' (filler)')
+    // Some come with their name in Arabic: "Episode 1: ريومين سوكونا"
+    .replace(/^(Episode \d+(?:\.\d+)?)\s*[:–-]\s*[^A-Za-z(]*(?=\(|$)/, '$1 ')
+    .trim();
+
+/** "Episode 1088.5" -> "1088.5"; specials are numbered on their own */
+export const episodeNumber = (title: string) =>
+  /^(?:Special|OVA)/.test(title)
+    ? ''
+    : (title.match(/\d+(?:\.\d+)?/)?.[0] ?? '');
 
 /** "Bleach الموسم 2" -> "Bleach Season 2"; the first goes without saying */
 export const seasonTitle = (title: string) =>

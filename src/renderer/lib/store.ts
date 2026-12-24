@@ -80,6 +80,18 @@ export const art = createStore<
     : {},
 );
 
+/**
+ * The pages of long episode lists on Shahiid that are full, by season. Each
+ * episode is its number and its slug.
+ */
+export const longLists = createStore<
+  Record<string, { at: number; pages: [string, string][][] }>
+>('long lists', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, { at: number; pages: [string, string][][] }>)
+    : {},
+);
+
 /** Pictures of episodes whose site has none, by path; empty when there is none */
 export const stills = createStore<Record<string, { at: number; url: string }>>(
   'stills',

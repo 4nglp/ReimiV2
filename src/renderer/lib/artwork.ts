@@ -42,3 +42,20 @@ export const findArtwork = (malId: number): Promise<Artwork> =>
       ),
     };
   });
+
+/** What stands for a name that isn't known */
+const NO_NAME = /^(?:Episode \d+|TB[AD]|Untitled)$/i;
+
+/** Names of episodes by number: AniList's, and ani.zip's where it has none */
+export const namesFrom = (
+  { episodes = {} }: Artwork,
+  aniList: Record<string, string> = {},
+) =>
+  Object.fromEntries(
+    [
+      ...Object.entries(episodes).map(([number, { name }]) => [number, name]),
+      ...Object.entries(aniList),
+    ].flatMap(([number, name]) =>
+      name && !NO_NAME.test(name) ? [[number, name.replace(/`/g, "'")]] : [],
+    ),
+  );

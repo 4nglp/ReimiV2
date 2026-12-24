@@ -2,7 +2,7 @@ import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import Still from '../anime/Still';
 import { CloseIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
-import { episodeLabel, safeDecode } from '../../lib/text';
+import { episodeLabel, episodeNumber, safeDecode } from '../../lib/text';
 
 /** Shorter lists are quicker to look at than to search */
 const SEARCHABLE = 24;
@@ -41,7 +41,7 @@ export default function EpisodeDrawer({
   const rows = eps
     .map((ep) => {
       const label = episodeLabel(ep.title);
-      const number = label.match(/\d+/)?.[0] ?? '';
+      const number = episodeNumber(label);
       return { ...ep, label, number, key: safeDecode(ep.path) };
     })
     .filter(({ number }) => number.startsWith(wanted))

@@ -28,6 +28,7 @@ const shortcuts: Shortcut[][] = [
   [
     { what: 'Previous or next chapter', keys: [['V', 'N']] },
     { what: 'Chapter list', keys: [['C']] },
+    { what: 'Back to the manga', keys: [['B']] },
     { what: 'Leave the chapter', keys: [['Esc']] },
   ],
 ];

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import EpisodeCardSkeleton from '../../components/anime/EpisodeCardSkeleton';
 import Episodes from '../../components/anime/Episodes';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
@@ -9,12 +10,13 @@ import { useLoad } from '../../lib/load';
 import { markEpisodes, syncEpisodes } from '../../lib/marks';
 import { Watching, watching } from '../../lib/store';
 import { episodeLabel, safeDecode } from '../../lib/text';
-import { upNext, watchPath } from '../../lib/watching';
+import { playTime, resumeTime, upNext, watchPath } from '../../lib/watching';
 import {
   AnimeSeason,
   animeSources,
   getSeason,
   getShahiid,
+  getShahiidAbout,
 } from '../../sources/anime';
 import { Opening } from '../../types';
 
@@ -30,6 +32,14 @@ const factsOf = (season: AnimeSeason): Fact[] => [
     value: season.episodes === String(season.eps.length) ? '' : season.episodes,
   },
   { label: 'Next episode', value: nextEpisode(season.next) },
+];
+
+const movieFacts = (movie: AnimeSeason): Fact[] => [
+  { label: 'AniList score', value: movie.score },
+  { label: 'Type', value: 'Movie' },
+  { label: 'Studio', value: movie.studio },
+  { label: 'Released', value: movie.aired },
+  { label: 'Length', value: movie.length },
 ];
 
 /** The episode to go on with, and whether that is really going on */
@@ -51,6 +61,7 @@ export function WatchButton({
   episode,
   going,
   season = '',
+  movie = false,
   title,
   coverURL,
 }: {
@@ -58,9 +69,12 @@ export function WatchButton({
   going: boolean;
   /** Said too where there are several */
   season?: string;
+  movie?: boolean;
   title: string;
   coverURL: string;
 }) {
+  const time = movie ? resumeTime(safeDecode(episode.path)) : 0;
+  const start = movie ? 'Watch movie' : 'Start watching';
   return (
     <Link
       to={watchPath('', safeDecode(episode.path))}
@@ -69,15 +83,31 @@ export function WatchButton({
       }
       className="btn btn-primary"
     >
-      {going ? (
+      {movie && time > 0 && `Continue from ${playTime(time)}`}
+      {going && !movie ? (
         <span>
           Continue {season && `${season}, `}
           <bdi>{episodeLabel(episode.title)}</bdi>
         </span>
       ) : (
-        'Start watching'
+        !time && start
       )}
     </Link>
+  );
+}
+
+function EpisodesSkeleton() {
+  return (
+    <section aria-label="Loading episodes" className="min-w-0">
+      <h2 className="mb-5 flex min-h-11 items-center text-2xl font-bold">
+        Loading episodes
+      </h2>
+      <div className="grid grid-cols-2 gap-x-5 gap-y-7 lg:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <EpisodeCardSkeleton key={i} wide />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -98,6 +128,12 @@ export function SeasonPage({
     () => (shahiid ? getShahiid(path, shahiid) : getSeason(path)),
   );
 
+  // Hundreds of episodes take a while; the rest needn't wait for them.
+  const about = useLoad(
+    shahiid === 'seasons' && !data ? `about:shahiid/${path}` : null,
+    () => getShahiidAbout(path, 'seasons'),
+  );
+
   const key = data?.key ?? '';
   // Episodes that came out since, and gaps from before
   useEffect(() => {
@@ -114,35 +150,38 @@ export function SeasonPage({
       </div>
     );
   }
-  if (!data) return <TitlePageSkeleton />;
+  const shown = data ?? about.data;
+  if (!shown) return <TitlePageSkeleton />;
 
   const saved = all[key];
-  const { episode, going } = toWatch(data.eps, saved);
+  const { episode, going } = toWatch(shown.eps, saved);
 
   return (
     <TitlePage
       item={{
-        title: data.title,
-        posterURL: data.posterURL,
+        title: shown.title,
+        posterURL: shown.posterURL,
         path: safeDecode(pathname),
       }}
-      bannerURL={data.bannerURL}
-      altTitle={data.altTitle}
-      facts={factsOf(data)}
-      tags={data.genres}
-      description={data.description}
+      bannerURL={shown.bannerURL}
+      altTitle={shown.altTitle}
+      facts={shahiid === 'movies' ? movieFacts(shown) : factsOf(shown)}
+      tags={shown.genres}
+      description={shown.description}
       action={
         episode && (
           <WatchButton
             episode={episode}
             going={going}
-            title={data.title}
-            coverURL={data.posterURL}
+            movie={shahiid === 'movies'}
+            title={shown.title}
+            coverURL={shown.posterURL}
           />
         )
       }
     >
-      {shahiid === 'movies' ? null : (
+      {!data && <EpisodesSkeleton />}
+      {data && shahiid !== 'movies' && (
         <Episodes
           key={path}
           eps={data.eps}

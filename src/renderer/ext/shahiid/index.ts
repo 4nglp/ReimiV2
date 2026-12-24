@@ -1,5 +1,6 @@
 import { Copy, Ep, EpisodeControls } from '../animerco/types';
 import { load } from '../../lib/load';
+import { longLists } from '../../lib/store';
 import { safeDecode } from '../../lib/text';
 
 const baseURL = 'https://shahiid-anime.net/';
@@ -8,7 +9,8 @@ const parseHTML = (html: string) => parser.parseFromString(html, 'text/html');
 
 /**
  * Paths of its episodes are `shahiid:<number>:<slug>`, which tells them from
- * Animerco's; a movie has `movie` for a number. Slugs are cut off at a length,
+ * Animerco's; a movie has `movie` for a number, and specials `special-1` or
+ * `ova-1`. Slugs are cut off at a length,
  * often before the number, so it can't be read from them.
  */
 const PREFIX = 'shahiid:';
@@ -39,6 +41,11 @@ export type ShahiidAnime = {
   genres: string[];
   status: string;
   malId: number | null;
+  /** Said of movies only */
+  english?: string;
+  year?: number;
+  /** "1 h 49 min" */
+  length?: string;
   eps: Ep[];
 };
 
@@ -88,7 +95,7 @@ export function plainTitle(title: string) {
   const latin = text
     .replace(new RegExp(ARABIC, 'g'), ' ')
     .replace(/\s+/g, ' ')
-    .replace(/[\s:–-]+$/, '')
+    .replace(/(?:[\s:–-]|\s\+)+$/, '')
     .trim();
   if (!/[A-Za-z0-9]/.test(latin)) return text;
   const at = ordinals.findIndex((word) => text.includes(`الموسم ${word}`));
@@ -96,9 +103,29 @@ export function plainTitle(title: string) {
   return at < 0 || said.test(latin) ? latin : `${latin} Season ${at + 2}`;
 }
 
-/** "الحلقة 07 مترجمة" -> "7" */
-const numberIn = (title: string) =>
-  title.match(/الحلقة\s*0*(\d+(?:\.\d+)?)/)?.[1] ?? '';
+/**
+ * "الحلقة 07 مترجمة" -> "7", "الحلقة الخاصة 16" -> "special-16". Empty for
+ * what doesn't call itself an episode.
+ */
+function numberIn(title: string) {
+  const number = title.match(/الحلقة\s*0*(\d+(?:\.\d+)?)/)?.[1];
+  if (number) return number;
+  const special = title.match(/(خاصة|[أا]وفا|\bOVA\b)\s*0*(\d+)?/i);
+  if (special) {
+    const kind = special[1] === 'خاصة' ? 'special' : 'ova';
+    return [kind, special[2]].filter(Boolean).join('-');
+  }
+  // "الحلقة Dragon Ball Heroes 32 مترجمة"
+  return title.match(/الحلقة.*?\s0*(\d+)\s+مترجم/)?.[1] ?? '';
+}
+
+/** "7" -> "Episode 7", "special-16" -> "Special 16" */
+export function labelOf(number: string) {
+  if (number === 'movie') return 'Movie';
+  const [kind, nth = ''] = number.split('-');
+  const name = { special: 'Special', ova: 'OVA' }[kind];
+  return name ? `${name} ${nth}`.trim() : `Episode ${number}`;
+}
 
 function entriesIn(doc: Document | Element): ShahiidEntry[] {
   const found = new Map<string, ShahiidEntry>();
@@ -147,40 +174,129 @@ export async function getLatestEpisodes(
     const episode = numberIn(name);
     if (!slug || !episode) return null;
     return {
-      title: plainTitle(name.replace(/\s*الحلقة.*$/, '')),
-      label: `Episode ${episode}`,
+      title: plainTitle(name.replace(/\s*(?:الحلقة|حلقة خاصة).*$/, '')),
+      label: labelOf(episode),
       path: pathOf(episode, slug),
       coverURL: posterIn(card),
     };
   });
 }
 
+/** "1 سا 49 د", or only the minutes: "120" */
+function lengthIn(facts: string) {
+  const text = facts.match(/مدة الفيلم\s*:\s*([^\n]+)/)?.[1] ?? '';
+  const hours = Number(text.match(/(\d+)\s*سا/)?.[1] ?? 0);
+  const rest = Number(text.replace(/\d+\s*سا/, '').match(/\d+/)?.[0] ?? 0);
+  const minutes = hours * 60 + rest;
+  return [
+    minutes >= 60 && `${Math.floor(minutes / 60)} h`,
+    minutes % 60 && `${minutes % 60} min`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+type Listed = [number: string, slug: string];
+
+const listedIn = (doc: Document): Listed[] =>
+  [...doc.querySelectorAll('nav.navbar p a[href*="/episodes/"]')].map((a) => [
+    numberIn(a.textContent ?? '') || 'special',
+    slugIn(a.getAttribute('href')),
+  ]);
+
+const hasNext = (doc: Document) =>
+  !!doc.querySelector('#pagination .next-page');
+
+const AT_ONCE = 10;
+const KEEP = 7 * 24 * 60 * 60 * 1000;
+/** Shorter lists are quick to ask for again */
+const LONG = 5;
+const MAX_KEPT = 10;
+
+/**
+ * The site lists 20 episodes a page, and doesn't say how many pages there are.
+ * They come several at once until one is the last. Full pages of long lists
+ * are kept for a week, but for the last of them: One Piece has 61.
+ */
+async function allListed(path: string, first: Document): Promise<Listed[]> {
+  if (!hasNext(first)) return listedIn(first);
+  const kept = longLists.get()[path];
+  const fresh = kept && Date.now() - kept.at < KEEP ? kept : undefined;
+  const pages: Listed[][] = [listedIn(first), ...(fresh?.pages ?? [])];
+  const address = `seasons/${encodeURIComponent(path)}/?epp=`;
+
+  let next = pages.length + 1;
+  let last = Infinity;
+  const work = async () => {
+    while (next <= last) {
+      const n = next;
+      next += 1;
+      // One after another, on purpose; one failure in so many isn't the end
+      // eslint-disable-next-line no-await-in-loop
+      const doc = await page(address + n).catch(() => page(address + n));
+      pages[n - 1] = listedIn(doc);
+      if (!hasNext(doc)) last = Math.min(last, n);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+
+  if (last > LONG) {
+    longLists.update((all) =>
+      Object.fromEntries(
+        [
+          [
+            path,
+            { at: fresh?.at ?? Date.now(), pages: pages.slice(1, last - 1) },
+          ] as const,
+          ...Object.entries(all).filter(([other]) => other !== path),
+        ].slice(0, MAX_KEPT),
+      ),
+    );
+  }
+  return pages.flat();
+}
+
+/** In order; a special stays after the one it is listed after */
+function episodesFrom(listed: Listed[], coverURL: string): Ep[] {
+  const seen = new Set<string>();
+  let place = 0;
+  return listed
+    .flatMap(([number, slug]) => {
+      const numbered = /^\d/.test(number);
+      if (numbered) place = Number(number);
+      // Some are listed twice.
+      const key = numbered ? number : slug;
+      if (!slug || seen.has(key)) return [];
+      seen.add(key);
+      return { number, slug, place };
+    })
+    .sort((a, b) => a.place - b.place)
+    .map(({ number, slug }) => ({
+      title: labelOf(number),
+      path: pathOf(number, slug),
+      coverURL,
+    }));
+}
+
+/** Without `listing`, `eps` is empty if there are several pages of them */
 export async function getAnime(
   path: string,
   kind: Kind,
+  listing = true,
 ): Promise<ShahiidAnime> {
-  const doc = await page(`${folders[kind]}/${encodeURIComponent(path)}/`);
+  const address = `${folders[kind]}/${encodeURIComponent(path)}/`;
+  const doc = await load(`page:shahiid/${address}`, () => page(address));
   const facts = doc.querySelector('.head-s-meta-first')?.textContent ?? '';
   const heading = doc.querySelector('h1')?.textContent ?? '';
   const posterURL = posterIn(doc.querySelector('.head-s-movie-thumb'));
 
-  const eps = new Map<string, Ep>();
+  let eps: Ep[] = [];
   if (kind === 'movies') {
-    eps.set('movie', {
-      title: 'Movie',
-      path: pathOf('movie', path),
-      coverURL: posterURL,
-    });
-  } else {
-    doc.querySelectorAll('nav.navbar p a[href*="/episodes/"]').forEach((a) => {
-      const number = numberIn(a.textContent ?? '');
-      if (!number || eps.has(number)) return;
-      eps.set(number, {
-        title: `Episode ${number}`,
-        path: pathOf(number, slugIn(a.getAttribute('href'))),
-        coverURL: posterURL,
-      });
-    });
+    eps = [
+      { title: 'Movie', path: pathOf('movie', path), coverURL: posterURL },
+    ];
+  } else if (listing || !hasNext(doc)) {
+    eps = episodesFrom(await allListed(path, doc), posterURL);
   }
   return {
     title: plainTitle(heading),
@@ -192,9 +308,12 @@ export async function getAnime(
     ),
     status: facts.match(/حالة الأنمي:\s*([^\n]+)/)?.[1].trim() ?? '',
     malId: malIn(doc),
-    eps: [...eps.values()].sort(
-      (a, b) => Number(a.path.split(':')[1]) - Number(b.path.split(':')[1]),
-    ),
+    ...(kind === 'movies' && {
+      english: facts.match(/الاسم الإنجليزي\s*:\s*([^\n]+)/)?.[1].trim(),
+      year: Number(facts.match(/سنة الإنتاج\s*:\s*(\d{4})/)?.[1]) || undefined,
+      length: lengthIn(facts),
+    }),
+    eps,
   };
 }
 

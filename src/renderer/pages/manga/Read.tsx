@@ -36,6 +36,7 @@ import {
   useChapterImages,
 } from '../../lib/chapterImages';
 import useDiscord from '../../lib/discord';
+import { useGoToSeries } from '../../lib/history';
 import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
 import { prefs, progress } from '../../lib/store';
@@ -77,6 +78,7 @@ type ReaderProps = {
   onFullscreen: () => void;
   onOpen: (path: string) => void;
   onLeave: () => void;
+  onDetails: () => void;
 };
 
 function Reader({
@@ -90,6 +92,7 @@ function Reader({
   onFullscreen,
   onOpen,
   onLeave,
+  onDetails,
 }: ReaderProps) {
   const settings = prefs.use();
   const progressKey = `${source}/${manga}`;
@@ -242,6 +245,7 @@ function Reader({
       Digit0: () => view.current?.zoom(0),
       Numpad0: () => view.current?.zoom(0),
       KeyF: onFullscreen,
+      KeyB: onDetails,
       KeyC: () => setDrawer(true),
       KeyN: () => openLink(next),
       KeyV: () => openLink(previous),
@@ -268,7 +272,7 @@ function Reader({
       posterURL={details?.posterURL}
       next={next}
       onNext={() => openLink(next)}
-      onLeave={onLeave}
+      onLeave={onDetails}
     />
   );
   const { name } = splitChapterTitle(title);
@@ -465,6 +469,13 @@ export default function Read() {
     navigate(-1);
   }, [navigate]);
 
+  const goToSeries = useGoToSeries();
+  const toDetails = useCallback(() => {
+    if (left.current) return;
+    left.current = true;
+    goToSeries(`/${s}/manga/${encodeURIComponent(m)}`);
+  }, [goToSeries, s, m]);
+
   // Chapters replace each other in history, so leaving always goes back to
   // the screen the reader was opened from.
   const open = (path: string) =>
@@ -509,14 +520,22 @@ export default function Read() {
   // The reader handles its own keys once a chapter is showing.
   useEffect(() => {
     if (ready) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && leave();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') leave();
+      const held = e.altKey || e.ctrlKey || e.metaKey;
+      if (e.code === 'KeyB' && !held && source) toDetails();
+    };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [ready, leave]);
+  }, [ready, leave, source, toDetails]);
 
   const back = (
-    <button type="button" className="btn btn-quiet" onClick={leave}>
-      Back to details
+    <button
+      type="button"
+      className="btn btn-quiet"
+      onClick={source ? toDetails : leave}
+    >
+      {source ? 'Back to details' : 'Back'}
     </button>
   );
 
@@ -538,6 +557,7 @@ export default function Read() {
           onFullscreen={toggleFullscreen}
           onOpen={open}
           onLeave={leave}
+          onDetails={toDetails}
         />
       )}
       {!ready && (

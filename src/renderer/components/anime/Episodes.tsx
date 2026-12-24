@@ -5,7 +5,12 @@ import Segmented from '../ui/Segmented';
 import { MoreIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { Watching, prefs } from '../../lib/store';
-import { countEpisodes, episodeLabel, safeDecode } from '../../lib/text';
+import {
+  countEpisodes,
+  episodeLabel,
+  episodeNumber,
+  safeDecode,
+} from '../../lib/text';
 import { upNext, watchPath } from '../../lib/watching';
 
 /** Longer seasons are split into groups of this many */
@@ -46,7 +51,7 @@ export default function Episodes({
           ...ep,
           label,
           key: safeDecode(ep.path),
-          number: label.match(/\d+/)?.[0] ?? '',
+          number: episodeNumber(label),
         };
       }),
     [eps],
@@ -171,7 +176,8 @@ export default function Episodes({
                   : 'text-muted hover:text-ink'
               }`}
             >
-              {part[0].number} – {part[part.length - 1].number}
+              {part[0].number || part[0].label} –{' '}
+              {part[part.length - 1].number || part[part.length - 1].label}
             </button>
           ))}
         </div>

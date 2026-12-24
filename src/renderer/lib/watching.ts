@@ -1,5 +1,6 @@
 import { Watching, watching } from './store';
 import { episodeLabel, safeDecode } from './text';
+import { labelOf } from '../ext/shahiid';
 
 /** The credits count as watched */
 const FINISHED = 0.9;
@@ -15,7 +16,7 @@ export const watchPath = (key: string, path: string) =>
 /** "bleach-الحلقة-29" and "shahiid:29:bleach" -> "Episode 29" */
 export function episodeOf(path: string) {
   const number = safeDecode(path).match(/^shahiid:([^:]+):/)?.[1];
-  if (number) return number === 'movie' ? 'Movie' : `Episode ${number}`;
+  if (number) return labelOf(number);
   const words = safeDecode(path).match(/الحلقة-.*$/)?.[0];
   return words ? episodeLabel(words.replace(/-/g, ' ')) : 'Episode';
 }
