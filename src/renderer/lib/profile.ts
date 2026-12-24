@@ -1,0 +1,372 @@
+import { useEffect } from 'react';
+import { AniListError, askAniList } from './anilist';
+import { load, useLoad } from './load';
+import { account, sent } from './store';
+
+/** Everything on the profile page, as AniList has it */
+export type Title = {
+  id: number;
+  type: 'ANIME' | 'MANGA';
+  romaji: string;
+  name: string;
+  coverURL: string;
+  /** "TV, 2009" */
+  note: string;
+  /** Episodes or chapters; 0 while it isn't known */
+  total: number;
+};
+export type Going = Title & { progress: number };
+export type Person = {
+  id: number;
+  name: string;
+  pictureURL: string;
+  url: string;
+};
+export type Numbers = {
+  count: number;
+  /** Episodes or chapters */
+  parts: number;
+  minutes: number;
+  /** "8.1 / 10"; empty without any */
+  score: string;
+  statuses: { status: string; count: number }[];
+  genres: { genre: string; count: number }[];
+};
+export type Activity = {
+  id: number;
+  /** "Watched episode 5" */
+  text: string;
+  at: number;
+  title: Title;
+};
+export type Profile = {
+  name: string;
+  avatarURL: string;
+  bannerURL: string;
+  bio: string;
+  url: string;
+  since: number;
+  anime: Numbers;
+  manga: Numbers;
+  watching: Going[];
+  reading: Going[];
+  favorites: {
+    anime: Title[];
+    manga: Title[];
+    characters: Person[];
+    staff: Person[];
+    studios: { id: number; name: string; url: string }[];
+  };
+  activity: Activity[];
+};
+
+type Media = {
+  id: number;
+  type: 'ANIME' | 'MANGA';
+  format: string | null;
+  title: { romaji: string; english: string | null };
+  coverImage: { large: string; extraLarge: string };
+  startDate: { year: number | null };
+  episodes: number | null;
+  chapters: number | null;
+};
+type Page<T> = { pageInfo: { hasNextPage: boolean }; nodes: T[] };
+type Human = {
+  id: number;
+  name: { full: string };
+  image: { large: string };
+  siteUrl: string;
+};
+type Favorites = {
+  anime: Page<Media>;
+  manga: Page<Media>;
+  characters: Page<Human>;
+  staff: Page<Human>;
+  studios: Page<{ id: number; name: string; siteUrl: string }>;
+};
+type Statistics = {
+  count: number;
+  episodesWatched?: number;
+  chaptersRead?: number;
+  minutesWatched?: number;
+  meanScore: number;
+  statuses: { status: string; count: number }[];
+  genres: { genre: string; count: number }[];
+};
+type User = {
+  name: string;
+  about: string | null;
+  avatar: { large: string };
+  bannerImage: string | null;
+  siteUrl: string;
+  createdAt: number | null;
+  statistics: { anime: Statistics; manga: Statistics };
+  favourites: Favorites;
+};
+type Lists = {
+  lists: {
+    isCustomList: boolean;
+    entries: { progress: number; updatedAt: number; media: Media }[];
+  }[];
+};
+type Activities = {
+  activities: {
+    id?: number;
+    status: string;
+    progress: string | null;
+    createdAt: number;
+    media: Media | null;
+  }[];
+};
+
+const MEDIA = `id type format title { romaji english } coverImage { large extraLarge }
+  startDate { year } episodes chapters`;
+const HUMAN = 'id name { full } image { large } siteUrl';
+const MORE = 'pageInfo { hasNextPage }';
+/** AniList's most for one page */
+const FAVORITES = `favourites(page: $page) {
+  anime(perPage: 25) { ${MORE} nodes { ${MEDIA} } }
+  manga(perPage: 25) { ${MORE} nodes { ${MEDIA} } }
+  characters(perPage: 25) { ${MORE} nodes { ${HUMAN} } }
+  staff(perPage: 25) { ${MORE} nodes { ${HUMAN} } }
+  studios(perPage: 25) { ${MORE} nodes { id name siteUrl } }
+}`;
+const COUNTS = `count meanScore statuses { status count }
+  genres(limit: 6, sort: COUNT_DESC) { genre count }`;
+const USER = `query ($id: Int, $page: Int) { User(id: $id) {
+  name about(asHtml: false) avatar { large } bannerImage siteUrl createdAt
+  statistics {
+    anime { ${COUNTS} episodesWatched minutesWatched }
+    manga { ${COUNTS} chaptersRead }
+  }
+  ${FAVORITES}
+} }`;
+const listOf = (type: string) =>
+  `MediaListCollection(userId: $id, type: ${type}, status_in: [CURRENT, REPEATING], sort: UPDATED_TIME_DESC) {
+    lists { isCustomList entries { progress updatedAt media { ${MEDIA} } } }
+  }`;
+const NOW = `query ($id: Int) {
+  anime: ${listOf('ANIME')}
+  manga: ${listOf('MANGA')}
+  Page(perPage: 12) { activities(userId: $id, type: MEDIA_LIST, sort: ID_DESC) {
+    ... on ListActivity { id status progress createdAt media { ${MEDIA} } }
+  } }
+}`;
+
+/** Pages of favorites after the first; more than this is a list, not a row */
+const MAX_PAGES = 4;
+const MAX_GOING = 40;
+
+const formats: Record<string, string> = {
+  TV_SHORT: 'TV short',
+  MOVIE: 'Movie',
+  SPECIAL: 'Special',
+  MUSIC: 'Music',
+  MANGA: 'Manga',
+  NOVEL: 'Novel',
+  ONE_SHOT: 'One-shot',
+};
+
+const toTitle = (media: Media): Title => ({
+  id: media.id,
+  type: media.type,
+  romaji: media.title.romaji,
+  name: media.title.english || media.title.romaji,
+  coverURL: media.coverImage.extraLarge || media.coverImage.large,
+  note: [formats[media.format ?? ''] ?? media.format, media.startDate.year]
+    .filter(Boolean)
+    .join(', '),
+  total: media.episodes ?? media.chapters ?? 0,
+});
+
+/** People without a picture get AniList's placeholder, which is a white box. */
+const toPerson = ({ id, name, image, siteUrl }: Human): Person => ({
+  id,
+  name: name.full,
+  pictureURL: /default\.jpg$/.test(image.large) ? '' : image.large,
+  url: siteUrl,
+});
+
+const toNumbers = (stats: Statistics): Numbers => ({
+  count: stats.count,
+  parts: stats.episodesWatched ?? stats.chaptersRead ?? 0,
+  minutes: stats.minutesWatched ?? 0,
+  score: stats.meanScore ? `${(stats.meanScore / 10).toFixed(1)} / 10` : '',
+  statuses: stats.statuses,
+  genres: stats.genres,
+});
+
+/** A title that is also on a list of their own is there twice. */
+const toGoing = ({ lists }: Lists): Going[] =>
+  lists
+    .filter(({ isCustomList }) => !isCustomList)
+    .flatMap(({ entries }) => entries)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_GOING)
+    .map(({ media, progress }) => ({ ...toTitle(media), progress }));
+
+/** Only the words: bios are written in AniList's own Markdown, with pictures */
+export const plainBio = (about: string | null) =>
+  (about ?? '')
+    .replace(/~!.*?!~/gs, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/(?:img\d*%?|youtube|webm)\([^\n]*\)/gi, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/~~~|~~|__|\*\*|`/g, '')
+    .replace(/^\s*(?:#+|>|[-*_]{3,}\s*$)\s*/gm, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+/** "watched episode" and "3 - 5" -> "Watched episodes 3 to 5" */
+export function activityText(status: string, progress: string | null) {
+  const words = status[0].toUpperCase() + status.slice(1);
+  if (!progress) return words;
+  const [from, to] = progress.split(' - ');
+  return to ? `${words}s ${from} to ${to}` : `${words} ${from}`;
+}
+
+async function getProfile(id: number, token: string): Promise<Profile> {
+  const [{ User: user }, now] = await Promise.all([
+    askAniList<{ User: User }>(USER, { id, page: 1 }, token),
+    askAniList<{ anime: Lists; manga: Lists; Page: Activities }>(
+      NOW,
+      { id },
+      token,
+    ),
+  ]);
+  const pages = [user.favourites];
+  while (
+    pages.length < MAX_PAGES &&
+    Object.values(pages[pages.length - 1]).some(
+      ({ pageInfo }) => pageInfo.hasNextPage,
+    )
+  ) {
+    // Whether there is another one is only known now.
+    // eslint-disable-next-line no-await-in-loop
+    const more = await askAniList<{ User: { favourites: Favorites } }>(
+      `query ($id: Int, $page: Int) { User(id: $id) { ${FAVORITES} } }`,
+      { id, page: pages.length + 1 },
+      token,
+    ).catch((error) => {
+      console.error(error);
+      return null;
+    });
+    // The first ones are worth showing without the rest.
+    if (!more) break;
+    pages.push(more.User.favourites);
+  }
+  /** Past its end a list starts to repeat itself. */
+  const all = <T extends { id: number }>(of: (page: Favorites) => Page<T>) => [
+    ...new Map(
+      pages.flatMap((page) => of(page).nodes).map((node) => [node.id, node]),
+    ).values(),
+  ];
+  return {
+    name: user.name,
+    avatarURL: user.avatar.large,
+    bannerURL: user.bannerImage ?? '',
+    bio: plainBio(user.about),
+    url: user.siteUrl,
+    since: user.createdAt ? new Date(user.createdAt * 1000).getFullYear() : 0,
+    anime: toNumbers(user.statistics.anime),
+    manga: toNumbers(user.statistics.manga),
+    watching: toGoing(now.anime),
+    reading: toGoing(now.manga),
+    favorites: {
+      anime: all(({ anime }) => anime).map(toTitle),
+      manga: all(({ manga }) => manga).map(toTitle),
+      characters: all(({ characters }) => characters).map(toPerson),
+      staff: all(({ staff }) => staff).map(toPerson),
+      studios: all(({ studios }) => studios).map(
+        ({ id: studio, name, siteUrl }) => ({ id: studio, name, url: siteUrl }),
+      ),
+    },
+    activity: now.Page.activities.flatMap(
+      ({ id: activity, status, progress, createdAt, media }) =>
+        activity && media
+          ? {
+              id: activity,
+              text: activityText(status, progress),
+              at: createdAt * 1000,
+              title: toTitle(media),
+            }
+          : [],
+    ),
+  };
+}
+
+/** Notices when the login has ended, as `tracking` does when it sends */
+async function asUser<T>(run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AniListError && /invalid token/i.test(error.message)) {
+      account.update((user) => user && { ...user, expired: true });
+    }
+    throw error;
+  }
+}
+
+export function useProfile() {
+  const user = account.use();
+  const [last] = sent.use();
+  const active = !!user && !user.expired;
+  // Another key once something was sent, so that it shows here
+  const result = useLoad(
+    active ? `profile:${user.id}:${last?.at ?? 0}` : null,
+    () => asUser(() => getProfile(user!.id, user!.token)),
+  );
+  const { data } = result;
+  useEffect(() => {
+    if (!data) return;
+    const { name, avatarURL: avatar } = data;
+    const current = account.get();
+    if (current && (current.name !== name || current.avatar !== avatar)) {
+      account.set({ ...current, name, avatar });
+    }
+  }, [data]);
+  return { ...result, user, active };
+}
+
+/** For those who logged in before it was kept */
+export function useAvatar() {
+  const user = account.use();
+  const missing = user && !user.expired && user.avatar === undefined;
+  const id = missing ? user.id : 0;
+  useEffect(() => {
+    if (!id) return;
+    load(`avatar:${id}`, () =>
+      asUser(() =>
+        askAniList<{ Viewer: { avatar: { large: string } } }>(
+          '{ Viewer { avatar { large } } }',
+          {},
+          account.get()!.token,
+        ),
+      ),
+    )
+      .then(({ Viewer }) =>
+        account.update((now) =>
+          now?.id === id ? { ...now, avatar: Viewer.avatar.large } : now,
+        ),
+      )
+      .catch(console.error);
+  }, [id]);
+  return user;
+}
+
+/**
+ * What to look a title up by on a site: its first words, without the season,
+ * as every word has to be spelled the site's way.
+ */
+export const searchTermOf = (romaji: string) =>
+  romaji
+    .replace(/\s+(?:\d+(?:st|nd|rd|th) season|(?:season|part) \d+)\b.*$/i, '')
+    .split(/:\s+|\s+[-–—]\s+/)[0]
+    .replace(/\s+(?:II|III|IV|V|VI|[2-9])$/, '')
+    .split(/\s+/)
+    .slice(0, 4)
+    .join(' ')
+    .replace(/[\s.,!?~"”]+$/, '') || romaji;

@@ -13,17 +13,20 @@ const codeIn = (text: string) =>
 
 export async function logIn(text: string) {
   const token = codeIn(text);
-  const { Viewer } = await askAniList<{ Viewer: { id: number; name: string } }>(
-    '{ Viewer { id name } }',
-    {},
-    token,
-  );
+  const { Viewer } = await askAniList<{
+    Viewer: { id: number; name: string; avatar: { large: string } };
+  }>('{ Viewer { id name avatar { large } } }', {}, token);
   const before = account.get();
   if (before && before.id !== Viewer.id) {
     waiting.set({});
     sent.set([]);
   }
-  account.set({ token, id: Viewer.id, name: Viewer.name });
+  account.set({
+    token,
+    id: Viewer.id,
+    name: Viewer.name,
+    avatar: Viewer.avatar.large,
+  });
   return Viewer.name;
 }
 

@@ -5,9 +5,11 @@ import { newCategory, routeOf } from './categories/dialogs';
 import useCategoryMenu from './categories/useCategoryMenu';
 import useDrop from './categories/useDrop';
 import useSort, { useCategoryNames, useSlide } from './categories/useSort';
+import Cover from './ui/Cover';
 import { AddIcon } from './ui/icons';
 import { library } from '../lib/store';
 import { isIn } from '../lib/categories';
+import { useAvatar } from '../lib/profile';
 import { mangaSources } from '../sources/manga';
 
 /** The language a source is translated into */
@@ -20,11 +22,13 @@ const ARABIC = (
 function Item({
   to,
   children,
+  start,
   note,
   end,
 }: {
   to: string;
   children: ReactNode;
+  start?: ReactNode;
   /** Said quietly at the end of the row */
   note?: ReactNode;
   end?: boolean;
@@ -43,6 +47,7 @@ function Item({
         }`
       }
     >
+      {start}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {!!note && (
         <span className="text-xs font-normal tabular-nums text-muted">
@@ -115,6 +120,7 @@ export default function SideBar() {
   // Only one that was just made animates in.
   const [known] = useState(() => new Set(names));
   const { openMenu, menu } = useCategoryMenu();
+  const user = useAvatar();
 
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-e border-line/70 bg-paper">
@@ -183,6 +189,21 @@ export default function SideBar() {
         <div className="flex shrink-0 flex-col gap-0.5 px-3 pb-3 pt-2">
           <Item to="/downloads">Downloads</Item>
           <Item to="/settings">Settings</Item>
+          <Item
+            to="/profile"
+            start={
+              user?.avatar && (
+                <Cover
+                  src={user.avatar}
+                  title=""
+                  eager
+                  className="-mx-0.5 h-6 w-6"
+                />
+              )
+            }
+          >
+            <bdi>{user?.name ?? 'Profile'}</bdi>
+          </Item>
         </div>
       </nav>
       {/* The sidebar's fade would cut it off. */}

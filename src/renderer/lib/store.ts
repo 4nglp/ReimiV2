@@ -241,6 +241,7 @@ export const account = createStore<{
   token: string;
   id: number;
   name: string;
+  avatar?: string;
   /** AniList doesn't accept the token any more; they last a year */
   expired?: boolean;
 } | null>('anilist account', (value) =>

@@ -18,7 +18,7 @@ import { finishedTitles, sendFinished, stopSending } from '../../lib/tracking';
 
 const SHOWN = 5;
 
-function LoginForm({ onDone }: { onDone: () => void }) {
+export function LoginForm({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

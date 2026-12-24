@@ -93,9 +93,16 @@ type TitlePageProps = {
 };
 
 /** Wide artwork across the top, or the cover blurred when there is none */
-function Banner({ src: wanted, poster }: { src?: string; poster: string }) {
+export function Banner({
+  src: wanted,
+  poster,
+}: {
+  src?: string;
+  poster: string;
+}) {
   const [missing, setMissing] = useState(false);
-  const src = (missing && fallbackOf(wanted || poster)) || wanted;
+  // Another size of it, or else the cover
+  const src = missing ? fallbackOf(wanted || poster) : wanted;
   const [loaded, setLoaded] = useState(false);
   return (
     <div
@@ -109,7 +116,7 @@ function Banner({ src: wanted, poster }: { src?: string; poster: string }) {
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
           onError={() => setMissing(true)}
-          className={`h-full w-full object-cover transition-opacity duration-500 ease-out ${wanted ? '' : 'scale-125 blur-2xl'} ${loaded ? '' : 'opacity-0'}`}
+          className={`h-full w-full object-cover transition-opacity duration-500 ease-out ${src ? '' : 'scale-125 blur-2xl'} ${loaded ? '' : 'opacity-0'}`}
         />
       )}
       {/* Only as deep as the top bar, which has to stay readable */}

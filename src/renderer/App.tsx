@@ -13,6 +13,7 @@ import Library from './pages/Library';
 import Watch from './pages/animerco/Watch';
 import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
+import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
 import SideBar from './components/SideBar';
@@ -102,6 +103,7 @@ function AppRoutes() {
             <Route path="/category/:categoryName" element={<Library />} />
             <Route path="/downloads" element={<Downloads />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="/testing" element={<Testing />} />
             {/* Animerco */}
             <Route
