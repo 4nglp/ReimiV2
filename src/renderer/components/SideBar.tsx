@@ -26,6 +26,7 @@ import {
   library,
   progress,
 } from '../lib/store';
+import { readNext } from '../lib/continue';
 import { chapterLabel } from '../lib/text';
 import { mangaSources } from '../sources/manga';
 
@@ -148,7 +149,8 @@ function Recent() {
       {items.map(([key, item]) => {
         const slash = key.indexOf('/');
         const manga = encodeURIComponent(key.slice(slash + 1));
-        const chapter = encodeURIComponent(item.chapterPath);
+        const { page, total, ...going } = readNext(item);
+        const chapter = encodeURIComponent(going.chapterPath);
         const open = menu?.key === key;
         return (
           <div
@@ -173,13 +175,13 @@ function Recent() {
                 </bdi>
                 <span className="flex justify-between gap-2 text-xs text-muted">
                   <bdi className="truncate">
-                    {chapterLabel(item.chapterTitle)}
+                    {chapterLabel(going.chapterTitle)}
                   </bdi>
                   {/* Gives its place to the menu button */}
                   <span
                     className={`shrink-0 tabular-nums group-focus-within:opacity-0 group-hover:opacity-0 ${open ? 'opacity-0' : ''}`}
                   >
-                    {item.page} / {item.total}
+                    {total ? `${page} / ${total}` : 'Up next'}
                   </span>
                 </span>
               </span>

@@ -1,6 +1,6 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Cover from './ui/Cover';
+import Books, { Cause, useFit } from './Books';
 import { Opening } from '../types';
 
 export type Book = {
@@ -15,44 +15,15 @@ export type Book = {
 };
 
 const MAX_BOOKS = 10;
-const HEIGHT = 400;
-const OPEN = 268;
-const GAP = 6;
-const MIN_SPINE = 30;
+const SIZE = { height: 400, open: 268 };
 const ROLL_EVERY = 5000;
 
 const layout =
   'grid items-start gap-x-12 gap-y-8 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]';
 
-/** How the open book changed, which decides how it moves */
-type Cause = 'roll' | 'pointer' | 'key';
-const motion: Record<Cause, string> = {
-  roll: 'duration-700 ease-in-out',
-  pointer: 'duration-[420ms] ease-out',
-  key: '!duration-0',
-};
-
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
-    observer.observe(el);
-    setWidth(el.clientWidth);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
-
 /**
  * The source's featured series as books: one faces out, the rest show spines,
  * and the shelf rolls on to the next by itself.
- *
- * Every cover is laid out at full size, then clipped to its spine and moved
- * with a transform, so opening one never triggers layout. Opening a spine
- * keeps it under the pointer whichever side the open cover was on.
  */
 export default function Shelf({
   heading,
@@ -67,7 +38,6 @@ export default function Shelf({
   /** The verb before the newest chapter or episode */
   verb: string;
 }) {
-  const [shelf, width] = useWidth();
   const [{ open, cause }, setState] = useState<{ open: number; cause: Cause }>({
     open: 0,
     cause: 'roll',
@@ -77,20 +47,12 @@ export default function Shelf({
   );
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const hover = useRef<ReturnType<typeof setTimeout>>();
 
   const books = all.slice(0, MAX_BOOKS);
-  const fits = Math.floor((width - OPEN) / (MIN_SPINE + GAP)) + 1;
-  const shown = books.slice(0, Math.max(1, width ? fits : books.length));
+  const fit = useFit(books.length, SIZE);
+  const shown = books.slice(0, fit.count);
   const index = Math.min(open, shown.length - 1);
   const current = shown[index];
-  const spine =
-    shown.length > 1
-      ? (width - OPEN - GAP * (shown.length - 1)) / (shown.length - 1)
-      : 0;
-  const clip = (OPEN - spine) / 2;
-
-  useEffect(() => () => clearTimeout(hover.current), []);
 
   const holding = !rolling || hovered || focused;
   useEffect(() => {
@@ -104,15 +66,6 @@ export default function Shelf({
     }, ROLL_EVERY);
     return () => clearInterval(timer);
   }, [holding, shown.length]);
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = Math.min(shown.length - 1, Math.max(0, index + step));
-    setState({ open: next, cause: 'key' });
-    shelf.current?.querySelectorAll('a')[next]?.focus();
-  };
 
   return (
     <section
@@ -179,64 +132,13 @@ export default function Shelf({
           </div>
         </div>
 
-        <div ref={shelf}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
-          <ul
-            className="relative overflow-hidden"
-            style={{ height: HEIGHT }}
-            onKeyDown={onKeyDown}
-          >
-            {width > 0 &&
-              shown.map((book, i) => {
-                const isOpen = i === index;
-                const start =
-                  i * (spine + GAP) + (i > index ? OPEN - spine : 0);
-                const x = isOpen ? start : start - clip;
-                return (
-                  <li
-                    key={book.to}
-                    className={`motion-move absolute left-0 top-0 h-full transition-[transform,clip-path] ${motion[cause]}`}
-                    style={{
-                      width: OPEN,
-                      transform: `translateX(${x}px)`,
-                      clipPath: `inset(0 ${isOpen ? 0 : clip}px round 4px)`,
-                    }}
-                  >
-                    <Link
-                      to={book.to}
-                      aria-label={book.title}
-                      tabIndex={isOpen ? 0 : -1}
-                      onMouseEnter={() => {
-                        clearTimeout(hover.current);
-                        hover.current = setTimeout(
-                          () => setState({ open: i, cause: 'pointer' }),
-                          70,
-                        );
-                      }}
-                      onMouseLeave={() => clearTimeout(hover.current)}
-                      className="block h-full -outline-offset-4"
-                    >
-                      <span
-                        className="book-in block h-full"
-                        style={{ animationDelay: `${i * 40}ms` }}
-                      >
-                        <span
-                          className={`block h-full transition-opacity duration-500 ease-out ${isOpen ? '' : 'opacity-60 hover:opacity-100'}`}
-                        >
-                          <Cover
-                            src={book.posterURL}
-                            title={book.title}
-                            eager
-                            className="h-full w-full"
-                          />
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-          </ul>
-        </div>
+        <Books
+          books={shown}
+          fit={fit}
+          index={index}
+          cause={cause}
+          onOpen={(next, by) => setState({ open: next, cause: by })}
+        />
       </div>
     </section>
   );
@@ -254,7 +156,7 @@ export function ShelfSkeleton() {
           <div className="skeleton mt-3 h-4 w-full" />
           <div className="skeleton mt-3 h-4 w-2/3" />
         </div>
-        <div className="skeleton" style={{ height: HEIGHT }} />
+        <div className="skeleton" style={{ height: SIZE.height }} />
       </div>
     </div>
   );

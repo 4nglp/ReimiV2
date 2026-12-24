@@ -78,6 +78,8 @@ export type Progress = {
   page: number;
   total: number;
   updatedAt: number;
+  /** The chapter after it, if it is out */
+  next?: { path: string; title: string };
   /** Paths of finished chapters */
   read: string[];
   /** Taken off the Continue reading lists, until it is read again */
@@ -131,6 +133,7 @@ export type Prefs = {
   /** How chapter lists are sorted */
   chapterOrder: 'newest' | 'oldest';
   episodeOrder: 'newest' | 'oldest';
+  libraryOrder: 'opened' | 'added' | 'title';
   /** Whether episodes open in fullscreen */
   playerFullscreen: boolean;
   /** 0 to 1 */
@@ -146,6 +149,7 @@ const defaultPrefs: Prefs = {
   fullscreen: true,
   chapterOrder: 'newest',
   episodeOrder: 'oldest',
+  libraryOrder: 'opened',
   playerFullscreen: true,
   volume: 1,
   speed: 1,

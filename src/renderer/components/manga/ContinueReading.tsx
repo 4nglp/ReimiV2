@@ -1,42 +1,33 @@
-import ContinueCard, { continueGrid } from '../ContinueCard';
-import { inProgress, progress } from '../../lib/store';
-import { chapterLabel } from '../../lib/text';
+import ReadingCard from './ReadingCard';
+import useContinueMenu from '../continue/useContinueMenu';
+import Row from '../ui/Row';
+import { useReading } from '../../lib/continue';
 
-const MAX_ITEMS = 6;
+const MAX_ITEMS = 20;
 
-/** Series with a chapter in progress, most recent first */
-export default function ContinueReading({ source }: { source?: string }) {
-  const items = inProgress(progress.use())
-    .filter(([key]) => !source || key.startsWith(`${source}/`))
+/** What was left in the middle on one source, most recent first */
+export default function ContinueReading({ source }: { source: string }) {
+  const items = useReading()
+    .filter(({ key }) => key.startsWith(`${source}/`))
     .slice(0, MAX_ITEMS);
+  const { openMenu, openKey, menu } = useContinueMenu();
 
   if (items.length === 0) return null;
 
   return (
-    <section className="mb-10">
-      <h2 className="mb-4 font-heading text-2xl font-semibold">
-        Continue reading
-      </h2>
-      <ul className={continueGrid}>
-        {items.map(([key, item]) => {
-          const slash = key.indexOf('/');
-          const from = key.slice(0, slash);
-          const manga = encodeURIComponent(key.slice(slash + 1));
-          const chapter = encodeURIComponent(item.chapterPath);
-          return (
-            <li key={key}>
-              <ContinueCard
-                to={`/${from}/read/${manga}/${chapter}`}
-                title={item.title}
-                posterURL={item.posterURL}
-                label={chapterLabel(item.chapterTitle)}
-                position={`${item.page} / ${item.total}`}
-                share={item.page / item.total}
-              />
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <>
+      <Row title="Continue reading">
+        {items.map((item) => (
+          <li key={item.key}>
+            <ReadingCard
+              item={item}
+              menuOpen={openKey === item.key}
+              onMenu={openMenu}
+            />
+          </li>
+        ))}
+      </Row>
+      {menu}
+    </>
   );
 }

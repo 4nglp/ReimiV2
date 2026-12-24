@@ -41,7 +41,7 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 ### Manga and anime
 
 - **Manga** (`pages/manga`, `components/manga`, `components/reader`) is generic over the `:s` route param. `sources/manga.ts` is the registry: each entry in `sites` adapts one `ext` module to the shared types in `types.ts` (`MangaEntry`, `MangaDetails`, `ChapterPages`). Adding a source means one entry there; the pages, search and sidebar read from it. The param for `ext/despair-manga` is `despair`.
-- **Anime** is Animerco only: `ext/animerco` scrapes, `sources/anime.ts` adds AniList and is what the pages (`pages/animerco`) use, and the cards are in `components/anime`. `components/Shelf.tsx` (the books) is shared with manga. The player is `pages/animerco/Mp4.tsx` at `/es/:t` (movies at `/es/movies/:t`). A series with one season shows that season's page directly. The site links to thumbnails, so `lib/pictures.ts` (`sharp`) asks TMDB for the same picture in a larger size; the site's own follows after a `#` and `Cover` falls back to it. Anime4up was removed in December 2026: its site refuses to give other apps the video address.
+- **Anime** is Animerco only: `ext/animerco` scrapes, `sources/anime.ts` adds AniList and is what the pages (`pages/animerco`) use, and the cards are in `components/anime`. `components/Shelf.tsx` (the banner) is shared with manga; its books are `components/Books.tsx`, which the library's Continue banner uses too. The player is `pages/animerco/Mp4.tsx` at `/es/:t` (movies at `/es/movies/:t`). A series with one season shows that season's page directly. The site links to thumbnails, so `lib/pictures.ts` (`sharp`) asks TMDB for the same picture in a larger size; the site's own follows after a `#` and `Cover` falls back to it. Anime4up was removed in December 2026: its site refuses to give other apps the video address.
 - Animerco puts the address of each server's embed in the episode page (`data-embed-url`). `getCopies` lists the ones the player can open (Mp4upload and ok.ru), best quality first; the player starts the first that still works and lists the rest in its settings (also on right click). `lib/videoHosts.ts` turns an embed into a video file: add a host there and to `hosts` in `ext/animerco`, if its video plays without faked headers. Mega comes last because its files are encrypted: hosts marked `embed` open in their own player in an iframe, with our bar above it (no resume, shortcuts or speed). `megaPlayer` asks Mega's API first whether the file still exists. Old copies are often removed everywhere, so the player links to the site then.
 - The player's parts are in `components/player`. Its controls follow the reader's rule: the title shows only near the top edge and the bar near the bottom, or both while paused. The preview over the timeline is a second `<video>` of the same file, created on first hover. `lib/skipTimes.ts` gets intro and credits times from aniskip.com by MyAnimeList number and episode; many new anime have none. Episodes replace each other in history, so Back leaves the player, and leaving fullscreen with Esc does too (`F` stays).
 
@@ -57,16 +57,20 @@ For anime, `lib/anilistAnime.ts` finds seasons by the MyAnimeList number linked 
 
 AniList allows 30 lookups a minute and every title in a batched query counts, so only the shelf and the details page use it, not list rows. Matches are kept in `localStorage` for a week. If AniList refuses, the screen still loads and the result is not cached (`markIncomplete`), so the next visit tries again.
 
+### Library and Continue
+
+`lib/continue.ts` turns `progress` and `watching` into one shape (`Going`) for the Continue lists, and tells the library how far each title is (`usePlaces`). A finished chapter or episode counts as the one after it (`readNext`, `upNext`), which is why the reader and the player save `next`. `components/continue` has the library's banner; the manga sources' pages show theirs as a `Row` of covers (`ReadingCard`).
+
 ### State
 
 There is no database. `lib/store.ts` wraps `localStorage` keys in stores that components subscribe to; go through it rather than calling `localStorage`, or the UI won't update.
 
 - `'all series'` (`library`): array of `{ title, posterURL, path, categories? }`, where `path` is a full in-app route such as `/3asq/manga/<slug>`.
 - `'categories'` (`categories`): array of names.
-- `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, and the chapters read.
+- `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, the chapter after it, and the chapters read.
 - `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>`; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
 - `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
-- `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, and the player's volume, speed and fullscreen.
+- `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, the order of the lists, and the player's volume, speed and fullscreen.
 
 `lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant.
 
@@ -88,9 +92,9 @@ Controls show only where the pointer is (`edgeAt` in `Read.tsx`): the title near
 - Nothing Arabic is shown except chapter names (and titles, as published). `lib/english.ts` translates status, genres and dates for every manga source, and drops what stays Arabic on sources that use AniList.
 - Wrap scraped text in `<bdi>`, or `dir="auto"` for paragraphs.
 - Colors are tokens defined in `App.css` and named in `tailwind.config.js`. Filled buttons are `ink` with `paper` text. `action` is a gray for the older anime screens, which put white text on their buttons; Tailwind's `gray` and `slate` are remapped to neutrals for them too.
-- Shared pieces: `.btn`, `.field`, `.skeleton` in `App.css`; `Cover`, `Dialog`, `Menu`, `Segmented`, `LoadError` in `components/ui`; `TitlePage` (with `About`) for the manga and anime details pages.
+- Shared pieces: `.btn`, `.field`, `.skeleton`, and `.covers` (a grid of covers, or one line with `Row`) in `App.css`; `Cover`, `Dialog`, `Menu`, `Segmented`, `LoadError` in `components/ui`; `TitlePage` (with `About`) for the manga and anime details pages.
 - Fonts are bundled through `@fontsource` packages imported in `index.tsx`, except Cairo (Arabic), which `App.css` declares itself so it can be scaled to match Poppins. They are devDependencies because everything in `dependencies` is built into the dev DLL.
-- `TopBar` floats over `main`, which is padded to clear it; banners use `-mt-16` to reach behind it. It owns search for every source.
+- `TopBar` floats over `main`, which is padded to clear it; banners use `-mt-16` to reach behind it. It owns search: a source's pages search that source, every other page the library (`LibrarySearch`), which filters `pages/Library.tsx` through its `?q=`.
 - `lib/reorder.ts` (`useReorder`) animates rows to their new places when a list is sorted.
 - Page turns and other keyboard actions are deliberately not animated.
 - Reader shortcuts use physical keys (`e.code`), so they work with an Arabic layout.

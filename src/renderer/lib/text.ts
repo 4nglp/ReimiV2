@@ -78,3 +78,34 @@ export const countChapters = (n: number) => count(n, 'chapter', 'chapters');
 export const countEpisodes = (n: number) => count(n, 'episode', 'episodes');
 export const countSeries = (n: number) => count(n, 'title', 'titles');
 export const countResults = (n: number) => count(n, 'result', 'results');
+
+const MINUTE = 60 * 1000;
+const spans: [string, number][] = [
+  ['y', 365 * 24 * 60 * MINUTE],
+  ['mo', 30 * 24 * 60 * MINUTE],
+  ['w', 7 * 24 * 60 * MINUTE],
+  ['d', 24 * 60 * MINUTE],
+  ['h', 60 * MINUTE],
+  ['m', MINUTE],
+];
+
+/** A time in the past -> "3d ago" */
+export function ago(time: number) {
+  const passed = Date.now() - time;
+  const span = spans.find(([, length]) => passed >= length);
+  return span ? `${Math.floor(passed / span[1])}${span[0]} ago` : 'Just now';
+}
+
+/** "16 hours ago" -> "16h ago", "Dec 18, 2026" -> "6d ago" */
+export function shortDate(date: string) {
+  const relative = date.match(
+    /^(\d+) (?:(mo)nth|(s)econd|(m)inute|(h)our|(d)ay|(w)eek|(y)ear)s? ago$/,
+  );
+  if (relative) {
+    return `${relative[1]}${relative.slice(2).find(Boolean)} ago`;
+  }
+  const day = Date.parse(date);
+  if (Number.isNaN(day)) return date;
+  // Only the day is known, so not how many hours.
+  return Date.now() - day < 24 * 60 * MINUTE ? 'Today' : ago(day);
+}

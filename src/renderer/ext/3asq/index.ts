@@ -32,6 +32,8 @@ function getCoverURL(scope: Element, width: number) {
     .map((candidate) => candidate.trim().split(/\s+/))
     .filter((parts) => parts.length === 2)
     .map(([url, size]) => ({ url, width: parseInt(size, 10) }))
+    // Some originals are listed too, thousands of pixels wide.
+    .filter((c) => c.width <= 1200)
     .sort((a, b) => a.width - b.width);
   const best =
     candidates.find((c) => c.width >= width) ||
@@ -64,7 +66,7 @@ export async function getEntries3asq(page = 1): Promise<MangaEntry[]> {
       return {
         title: link?.getAttribute('title') || '',
         path: lastSegment(link?.getAttribute('href')),
-        posterUrl: link ? getCoverURL(link, 200) : '',
+        posterUrl: link ? getCoverURL(link, 350) : '',
         chapters: getChapterLinks(e),
       };
     })
@@ -192,7 +194,7 @@ export async function getResults(query: string): Promise<MangaEntry[]> {
       return {
         title: text(link),
         path: lastSegment(link?.getAttribute('href')),
-        posterUrl: thumb ? getCoverURL(thumb, 200) : '',
+        posterUrl: thumb ? getCoverURL(thumb, 350) : '',
         author: text(item.querySelector('.mg_author .summary-content')),
         status: text(item.querySelector('.mg_status .summary-content')),
         chapters: latest

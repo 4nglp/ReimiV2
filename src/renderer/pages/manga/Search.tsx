@@ -41,7 +41,7 @@ export default function SearchPageManga() {
           letters.
         </Message>
       )}
-      {find && !data && !error && <EntryGridSkeleton count={9} />}
+      {find && !data && !error && <EntryGridSkeleton count={12} />}
       {data && <EntryGrid key={query} entries={data} source={s} />}
     </div>
   );

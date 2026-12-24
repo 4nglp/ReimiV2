@@ -7,7 +7,7 @@ import { peek, useLoad } from '../../lib/load';
 import { mangaSources } from '../../sources/manga';
 import { MangaEntry } from '../../types';
 
-const PLACEHOLDERS = 12;
+const PLACEHOLDERS = 18;
 
 /** Sources don't say how many pages they have; found by reaching the end */
 const lastPages = new Map<string, number>();

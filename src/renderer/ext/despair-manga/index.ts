@@ -146,7 +146,7 @@ function toLink(chapter: Chapter) {
  * Originals are up to 4 MB, so ask for a smaller copy. The site makes them 256,
  * 384, 512 or 768 wide.
  */
-const coverOf = ({ cover_url: url }: Series, width: 256 | 512) =>
+const coverOf = ({ cover_url: url }: Series, width: 384 | 512) =>
   url.includes('/storage/v1/object/public/')
     ? `${url}${url.includes('?') ? '&' : '?'}width=${width}`
     : url;
@@ -158,7 +158,7 @@ const titleOf = (series: Series) => series.title_en || series.title_ar;
 const toEntry = (series: Series): MangaEntry => ({
   title: titleOf(series),
   path: series.path,
-  posterUrl: coverOf(series, 256),
+  posterUrl: coverOf(series, 384),
   chapters: series.chapters.slice(0, 2).map(toLink),
   author: series.author_or_studio || undefined,
   status: series.status || undefined,

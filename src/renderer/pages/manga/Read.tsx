@@ -146,13 +146,14 @@ function Reader({
           chapterTitle: title,
           page: shown,
           total,
+          next: next && { path: safeDecode(next.path), title: next.title },
           updatedAt: Date.now(),
           read:
             shown === total && !read.includes(path) ? [...read, path] : read,
         },
       };
     });
-  }, [details, page, path, progressKey, title, total]);
+  }, [details, next, page, path, progressKey, title, total]);
 
   useEffect(
     () => () => {

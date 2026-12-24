@@ -1,7 +1,9 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import LibrarySearch from './LibrarySearch';
 import Cover from './ui/Cover';
-import { BackIcon, SearchIcon } from './ui/icons';
+import { BackIcon } from './ui/icons';
+import { SearchField, useSlash } from './ui/SearchField';
 import { useLoad } from '../lib/load';
 import { findAnime } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
@@ -69,22 +71,7 @@ function SearchBox({ source }: { source: string }) {
 
   useEffect(() => setActive(-1), [term]);
 
-  useEffect(() => {
-    const focus = (e: globalThis.KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        e.code === 'Slash' &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !target.closest('input, textarea, dialog')
-      ) {
-        e.preventDefault();
-        input.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', focus);
-    return () => window.removeEventListener('keydown', focus);
-  }, []);
+  useSlash(input);
 
   const goTo = (path: string) => {
     setOpen(false);
@@ -124,7 +111,7 @@ function SearchBox({ source }: { source: string }) {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
     >
-      <input
+      <SearchField
         ref={input}
         role="combobox"
         aria-label={`Search ${sourceName(source)}`}
@@ -142,18 +129,7 @@ function SearchBox({ source }: { source: string }) {
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        className="field peer h-10 w-full bg-surface/90 pe-12 ps-11"
       />
-      <SearchIcon
-        aria-hidden
-        className="pointer-events-none absolute start-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted transition-colors duration-150 peer-focus:text-ink"
-      />
-      <kbd
-        aria-hidden
-        className="pointer-events-none absolute end-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded border border-line font-sans text-xs text-muted peer-focus:hidden"
-      >
-        /
-      </kbd>
       <ul
         id="search-suggestions"
         role="listbox"
@@ -200,14 +176,7 @@ function SearchBox({ source }: { source: string }) {
 export default function TopBar({ solid }: { solid: boolean }) {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
-  const [source, setSource] = useState('3asq');
-
-  // Search stays on the last source visited while in the library or settings.
   const current = pathname.split('/')[1];
-  useEffect(() => {
-    if (canSearch(current)) setSource(current);
-  }, [current]);
-  const scope = canSearch(current) ? current : source;
 
   return (
     <header
@@ -224,7 +193,8 @@ export default function TopBar({ solid }: { solid: boolean }) {
         <BackIcon aria-hidden className="h-[18px] w-[18px]" />
         Back
       </button>
-      <SearchBox source={scope} />
+      {/* A site's pages search that site, everything else the library */}
+      {canSearch(current) ? <SearchBox source={current} /> : <LibrarySearch />}
     </header>
   );
 }

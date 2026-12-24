@@ -142,6 +142,46 @@
     transform: none;
   }
 
+  /* Covers side by side, in a grid or in one line that scrolls */
+  .covers {
+    --columns: 4;
+    @apply grid gap-x-5 gap-y-9;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+
+  @media (min-width: 1240px) {
+    .covers {
+      --columns: 5;
+    }
+  }
+
+  @media (min-width: 1440px) {
+    .covers {
+      --columns: 6;
+    }
+  }
+
+  @media (min-width: 1840px) {
+    .covers {
+      --columns: 8;
+    }
+  }
+
+  .covers-row {
+    /* Room for focus outlines, which it would cut off */
+    @apply -m-1 snap-x snap-mandatory scroll-px-1 overflow-x-auto p-1;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: calc(
+      (100% - (var(--columns) - 1) * 1.25rem) / var(--columns)
+    );
+    scrollbar-width: none;
+  }
+
+  .covers-row > * {
+    @apply snap-start;
+  }
+
   .skeleton {
     @apply rounded bg-surface;
     animation: skeleton 1.4s ease-in-out infinite alternate;
@@ -222,6 +262,21 @@
     animation: rise-in 420ms theme('transitionTimingFunction.out') backwards;
   }
 
+  /* How far something is, drawn from where it starts */
+  .fill-in {
+    animation: fill-in 700ms theme('transitionTimingFunction.out') 120ms
+      backwards;
+  }
+
+  .fill-in[dir='rtl'] {
+    animation-name: fill-in-left;
+  }
+
+  .ring-in {
+    animation: ring-in 800ms theme('transitionTimingFunction.out') 120ms
+      backwards;
+  }
+
   /* A row that was just added to a list */
   .row-in {
     animation: row-in 220ms theme('transitionTimingFunction.out') backwards;
@@ -278,6 +333,25 @@
   }
 }
 
+@keyframes fill-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes fill-in-left {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+/* Around the whole circle, which is as long as the dash */
+@keyframes ring-in {
+  from {
+    stroke-dashoffset: 132;
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -315,6 +389,9 @@
   }
 
   .book-in,
+  .fill-in,
+  .fill-in[dir='rtl'],
+  .ring-in,
   .row-in,
   .rise-in {
     animation-name: fade-in;
