@@ -1,41 +1,76 @@
 import { ReactNode, useState } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import About from './About';
+import { pickCategories } from './categories/dialogs';
 import Cover from './ui/Cover';
+import { say, sayUndo } from './ui/Toast';
 import { fallbackOf } from '../lib/pictures';
 import { SeriesItem, library } from '../lib/store';
 
-/** Keeps a removed series' categories in case it is added straight back. */
-let lastRemoved: SeriesItem | undefined;
-
-function LibraryButton({
+function LibraryButtons({
   item,
   primary,
 }: {
   item: SeriesItem;
   primary: boolean;
 }) {
-  const added = library.use().some((entry) => entry.path === item.path);
+  const kept = library.use().find((entry) => entry.path === item.path);
 
-  const toggle = () =>
-    library.update((list) => {
-      if (added) {
-        lastRemoved = list.find((entry) => entry.path === item.path);
-        return list.filter((entry) => entry.path !== item.path);
-      }
-      return [...list, lastRemoved?.path === item.path ? lastRemoved : item];
+  const add = () => {
+    library.update((list) => [...list, item]);
+    say('Added to your library', {
+      label: 'Add to category',
+      run: () => pickCategories(item),
     });
+  };
+  const remove = (entry: SeriesItem) => {
+    library.update((list) => list.filter(({ path }) => path !== entry.path));
+    // Its categories come back with it.
+    sayUndo('Removed from your library', () =>
+      library.update((list) =>
+        list.some(({ path }) => path === entry.path) ? list : [...list, entry],
+      ),
+    );
+  };
 
+  if (!kept) {
+    return (
+      <button
+        type="button"
+        onClick={add}
+        className={`btn ${primary ? 'btn-primary' : 'btn-quiet'} min-w-44`}
+      >
+        Add to library
+      </button>
+    );
+  }
+  const names = kept.categories ?? [];
   return (
-    <button
-      type="button"
-      aria-pressed={added}
-      title={added ? 'Remove from library' : undefined}
-      onClick={toggle}
-      className={`btn ${primary && !added ? 'btn-primary' : 'btn-quiet'} min-w-44`}
-    >
-      {added ? 'In library' : 'Add to library'}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => remove(kept)}
+        className="group btn btn-quiet min-w-44"
+      >
+        {/* Says what a click does once it is pointed at */}
+        <span className="group-hover:hidden group-focus-visible:hidden">
+          In library
+        </span>
+        <span className="hidden group-hover:inline group-focus-visible:inline">
+          Remove
+        </span>
+      </button>
+      <button
+        type="button"
+        title={names.join(', ')}
+        onClick={() => pickCategories(kept)}
+        className="btn btn-quiet max-w-72"
+      >
+        <bdi className="truncate">
+          {names.length ? names.join(', ') : 'Add to category'}
+        </bdi>
+      </button>
+    </>
   );
 }
 
@@ -136,7 +171,7 @@ export default function TitlePage({
             </dl>
             <div className="mt-6 flex flex-wrap gap-3">
               {action}
-              <LibraryButton item={item} primary={!action} />
+              <LibraryButtons item={item} primary={!action} />
             </div>
           </div>
         </header>

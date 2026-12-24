@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import Menu, { MenuItem } from './Menu';
-import useUndo from './Toast';
+import { hush, sayUndo } from './Toast';
 import { Marked } from '../../lib/marks';
 
 export type OnMark = (paths: string[], on: boolean) => Marked;
@@ -83,7 +83,6 @@ export default function useMarks({
   const [range, setRange] = useState<Range | null>(null);
   const [hovered, setHovered] = useState('');
   const closeMenu = useCallback(() => setOpen(null), []);
-  const { say, toast } = useUndo();
   const index = useMemo(
     () => new Map(rows.map(({ key }, i) => [key, i])),
     [rows],
@@ -99,7 +98,7 @@ export default function useMarks({
       changes.map(({ key }) => key),
       on,
     );
-    say(`${count(n)} marked as ${named(on)}`, undo);
+    sayUndo(`${count(n)} marked as ${named(on)}`, undo);
   };
 
   /* The range */
@@ -114,6 +113,12 @@ export default function useMarks({
   const picked = rows.slice(first, final + 1);
   const pick = (key: string) =>
     setRange((current) => (current ? { ...current, to: key } : { from: key }));
+  // The bar takes the place of the last message.
+  const picking = !!range;
+  useEffect(() => {
+    if (picking) hush();
+  }, [picking]);
+
   const stop = () => {
     setRange(null);
     setHovered('');
@@ -329,8 +334,7 @@ export default function useMarks({
           items={itemsOf()}
         />
       )}
-      {/* In the same place */}
-      {bar || toast}
+      {bar}
     </>
   );
 
@@ -338,7 +342,7 @@ export default function useMarks({
     rowProps,
     /** Highlighted: in the range, or its menu is open */
     isPicked: (key: string) => inRange(key) || open?.key === key,
-    picking: !!range,
+    picking,
     allOpen: !!open && open.key === undefined,
     openAll: (e: MouseEvent) => setOpen({ at: menuAt(e) }),
     overlays,

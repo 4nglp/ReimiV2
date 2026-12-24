@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react';
+import { findArtwork } from './artwork';
+import { isAnime } from './continue';
+import { isIncomplete, load } from './load';
+import { SeriesItem, art } from './store';
+import { safeDecode } from './text';
+import * as animerco from '../ext/animerco';
+import { getMovie, getSeason } from '../sources/anime';
+import { mangaSources } from '../sources/manga';
+
+const KEEP = 7 * 24 * 60 * 60 * 1000;
+const MAX_KEPT = 300;
+
+type Known = { bannerURL?: string; malId?: number | null };
+
+async function about(item: SeriesItem): Promise<Known> {
+  const [, source, kind, ...rest] = safeDecode(item.path).split('/');
+  const slug = rest.join('/');
+  if (!isAnime(item)) {
+    const manga = await load(`details:${source}/${slug}`, () =>
+      mangaSources[source].details(slug),
+    );
+    const known = { bannerURL: manga.bannerURL, malId: manga.animeId };
+    if (isIncomplete(manga)) throw new Error('AniList did not answer');
+    return known;
+  }
+  if (kind === 'movies') {
+    const movie = await load(`details:animerco/movies/${slug}`, () =>
+      getMovie(slug),
+    );
+    if (isIncomplete(movie)) throw new Error('AniList did not answer');
+    return { bannerURL: movie.bannerURL };
+  }
+  let path = slug;
+  if (kind === 'animes') {
+    const series = await load(`scraped:animerco/animes/${slug}`, () =>
+      animerco.getAnimes(slug),
+    );
+    if (!series.seasons[0]) return { bannerURL: series.bannerURL };
+    path = series.seasons[0].path;
+  }
+  const season = await getSeason(path);
+  if (isIncomplete(season)) throw new Error('AniList did not answer');
+  return season;
+}
+
+/** The wide pictures of a title, best first. Kept for a week. */
+async function findPictures(item: SeriesItem): Promise<string[]> {
+  const { bannerURL, malId } = await about(item);
+  const { fanart } = malId ? await findArtwork(malId) : { fanart: undefined };
+  const pictures = (
+    isAnime(item) ? [fanart, bannerURL] : [bannerURL, fanart]
+  ).filter((url): url is string => !!url);
+  art.update((all) =>
+    Object.fromEntries(
+      [
+        [item.path, { at: Date.now(), pictures }] as const,
+        ...Object.entries(all).filter(([path]) => path !== item.path),
+      ].slice(0, MAX_KEPT),
+    ),
+  );
+  return pictures;
+}
+
+/**
+ * The wide pictures of these titles, by path, as they come in. It stops once
+ * `enough` titles have one, and asks for `atOnce` at a time.
+ */
+export function useArt(
+  items: SeriesItem[],
+  { enough = Infinity, atOnce = 3 } = {},
+) {
+  const kept = art.use();
+  const [failed, setFailed] = useState<Record<string, true>>({});
+  const key = items.map(({ path }) => path).join('\n');
+
+  useEffect(() => {
+    let active = true;
+    const waiting = [...items];
+    let having = 0;
+    const work = async () => {
+      while (active && having < enough && waiting.length) {
+        const item = waiting.shift()!;
+        const hit = art.get()[item.path];
+        try {
+          const pictures =
+            hit && Date.now() - hit.at < KEEP
+              ? hit.pictures
+              : // One after another, on purpose
+                // eslint-disable-next-line no-await-in-loop
+                await findPictures(item);
+          if (pictures.length) having += 1;
+        } catch (error) {
+          console.error(error);
+          if (active) setFailed((all) => ({ ...all, [item.path]: true }));
+        }
+      }
+    };
+    for (let i = 0; i < atOnce; i += 1) work();
+    return () => {
+      active = false;
+    };
+    // The paths identify them; the items are new objects every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, enough, atOnce]);
+
+  const having = items.filter(({ path }) => kept[path]?.pictures.length);
+  return {
+    pictures: kept,
+    settled:
+      having.length >= enough ||
+      items.every(({ path }) => kept[path] || failed[path]),
+  };
+}

@@ -158,3 +158,8 @@ export function usePlaces() {
     return entry && watchingOn(entry);
   };
 }
+
+/** The cover of a title in the library, sharp */
+export const coverOf = (item: SeriesItem) =>
+  // Saved before sharper covers were used
+  isAnime(item) ? sharp(item.posterURL) : item.posterURL;

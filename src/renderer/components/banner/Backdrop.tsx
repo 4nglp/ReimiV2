@@ -36,19 +36,23 @@ function Wide({ src, onError }: { src: string; onError: () => void }) {
 }
 
 /** The cover, large on the right, in a room lit by its own colors */
-function FromCover({ src, cover }: Picture) {
+function FromCover({ src, cover, glow }: Picture & { glow: boolean }) {
   const [lit, setLit] = useState(false);
   const [loaded, setLoaded] = useState(false);
   return (
-    <div className={`absolute inset-0 bg-black ${FADE} ${lit ? '' : HIDDEN}`}>
-      <img
-        src={src}
-        alt=""
-        referrerPolicy="no-referrer"
-        draggable={false}
-        onLoad={() => setLit(true)}
-        className="h-full w-full scale-125 object-cover opacity-60 blur-3xl"
-      />
+    <div
+      className={`absolute inset-0 bg-black ${FADE} ${lit || !glow ? '' : HIDDEN}`}
+    >
+      {glow && (
+        <img
+          src={src}
+          alt=""
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onLoad={() => setLit(true)}
+          className="h-full w-full scale-125 object-cover opacity-60 blur-3xl"
+        />
+      )}
       {cover && (
         <div
           className={`absolute inset-y-0 right-0 w-[56%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_55%)] ${FADE} ${loaded ? '' : HIDDEN}`}
@@ -72,10 +76,13 @@ export default function Backdrop({
   picture,
   src,
   cover,
+  glow = true,
   onError,
 }: Picture & {
   /** Wide artwork; without it `src`, the cover, colors the page */
   picture?: string;
+  /** Whether the cover also lights the space around it */
+  glow?: boolean;
   onError: (src: string) => void;
 }) {
   const count = useRef(0);
@@ -98,7 +105,12 @@ export default function Backdrop({
             onError={() => onError(layer.picture!)}
           />
         ) : (
-          <FromCover key={layer.id} src={layer.src} cover={layer.cover} />
+          <FromCover
+            key={layer.id}
+            src={layer.src}
+            cover={layer.cover}
+            glow={glow}
+          />
         ),
       )}
     </div>

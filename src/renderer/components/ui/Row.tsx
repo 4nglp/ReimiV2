@@ -7,9 +7,12 @@ import { NextIcon, PreviousIcon } from './icons';
  */
 export default function Row({
   title,
+  wide = false,
   children,
 }: {
   title: string;
+  /** For cards that need more room than a cover */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const list = useRef<HTMLUListElement>(null);
@@ -36,7 +39,8 @@ export default function Row({
     const el = list.current!;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollBy({
-      left: direction * el.clientWidth,
+      // Its padding is 8 and the gap 20, so the next one starts at the edge.
+      left: direction * (el.clientWidth + 12),
       behavior: still ? 'auto' : 'smooth',
     });
   };
@@ -68,7 +72,10 @@ export default function Row({
           </>
         )}
       </div>
-      <ul ref={list} className="covers covers-row">
+      <ul
+        ref={list}
+        className={`covers covers-row ${wide ? 'covers-wide' : ''}`}
+      >
         {children}
       </ul>
     </section>

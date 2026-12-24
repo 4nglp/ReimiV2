@@ -14,7 +14,9 @@ import Watch from './pages/animerco/Watch';
 import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
 import AnimeRco from './pages/animerco/AnimeRco';
+import CategoryDialogs from './components/categories/CategoryDialogs';
 import SideBar from './components/SideBar';
+import Toast from './components/ui/Toast';
 import { useTrail } from './lib/history';
 import { Message } from './components/ui/States';
 import TopBar from './components/TopBar';
@@ -125,6 +127,8 @@ function AppRoutes() {
           </Routes>
         </main>
       </div>
+      <CategoryDialogs />
+      <Toast />
     </div>
   );
 }

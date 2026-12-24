@@ -59,16 +59,26 @@ export const categories = createStore<string[]>('categories', (value) =>
   Array.isArray(value) ? value.filter(Boolean) : [],
 );
 
-export function deleteCategory(name: string) {
-  categories.update((list) => list.filter((item) => item !== name));
-  library.update((list) =>
-    list.map((item) =>
-      item.categories?.includes(name)
-        ? { ...item, categories: item.categories.filter((c) => c !== name) }
-        : item,
-    ),
-  );
-}
+/** Artwork chosen for a category's page, and the title it is from */
+export type Banner = { path: string; picture: string };
+
+/** By the name of the category; without one it is picked automatically */
+export const banners = createStore<Record<string, Banner>>(
+  'category banners',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, Banner>)
+      : {},
+);
+
+/** The wide pictures of titles in the library, by their path */
+export const art = createStore<
+  Record<string, { at: number; pictures: string[] }>
+>('art', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, { at: number; pictures: string[] }>)
+    : {},
+);
 
 export type Progress = {
   title: string;

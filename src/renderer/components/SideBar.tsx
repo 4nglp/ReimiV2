@@ -1,18 +1,16 @@
-import { MouseEvent, ReactNode, useCallback, useState } from 'react';
+import { MouseEvent, ReactNode, useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import CategoryDialog from './CategoryDialog';
+import { newCategory, routeOf } from './categories/dialogs';
+import useCategoryMenu from './categories/useCategoryMenu';
+import useDrop from './categories/useDrop';
+import useSort, { useCategoryNames, useSlide } from './categories/useSort';
 import Cover from './ui/Cover';
 import Menu from './ui/Menu';
 import { AddIcon, MoreIcon } from './ui/icons';
-import {
-  categories,
-  hideProgress,
-  inProgress,
-  library,
-  progress,
-} from '../lib/store';
+import { hideProgress, inProgress, library, progress } from '../lib/store';
 import { readNext } from '../lib/continue';
+import { isIn } from '../lib/categories';
 import { chapterLabel } from '../lib/text';
 import { mangaSources } from '../sources/manga';
 
@@ -30,25 +28,25 @@ function Item({
   children,
   note,
   end,
-  className = '',
 }: {
   to: string;
   children: ReactNode;
   /** Said quietly at the end of the row */
   note?: ReactNode;
   end?: boolean;
-  className?: string;
 }) {
   return (
     <NavLink
       to={to}
+      // What is around it may be dragged instead.
+      draggable={false}
       end={end}
       className={({ isActive }) =>
         `flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium -outline-offset-2 transition-colors duration-150 ${
           isActive
             ? 'bg-line/80 text-ink'
             : 'text-muted hover:bg-surface hover:text-ink'
-        } ${className}`
+        }`
       }
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>
@@ -58,6 +56,40 @@ function Item({
         </span>
       )}
     </NavLink>
+  );
+}
+
+/** Can be dragged into order, and takes titles that are dropped on it */
+function CategoryItem({
+  name,
+  count,
+  isNew,
+  onMenu,
+}: {
+  name: string;
+  count: number;
+  isNew: boolean;
+  onMenu: (e: MouseEvent, name: string) => void;
+}) {
+  const { takes, over, dropProps } = useDrop(name);
+  const { moving, sortProps } = useSort(name, 'y');
+  return (
+    <div
+      className={`shrink-0 rounded-lg transition-[box-shadow,opacity] duration-150 ${moving ? 'opacity-35' : ''} ${isNew ? 'row-in' : ''} ${over ? 'bg-ink/10 ring-2 ring-ink' : ''} ${takes && !over ? 'ring-1 ring-ink/30' : ''}`}
+      onContextMenu={(e) => onMenu(e, name)}
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...dropProps}
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...sortProps}
+      onDragOver={(e) => {
+        dropProps.onDragOver(e);
+        sortProps.onDragOver(e);
+      }}
+    >
+      <Item to={routeOf(name)} note={count}>
+        <bdi>{name}</bdi>
+      </Item>
+    </div>
   );
 }
 
@@ -197,11 +229,13 @@ function Recent() {
 }
 
 export default function SideBar() {
-  const [creating, setCreating] = useState(false);
-  /** The category just made, which is the only one that animates in */
-  const [created, setCreated] = useState('');
   const series = library.use();
-  const names = categories.use();
+  const names = useCategoryNames();
+  const list = useRef<HTMLDivElement>(null);
+  useSlide(list, names);
+  // Only one that was just made animates in.
+  const [known] = useState(() => new Set(names));
+  const { openMenu, menu } = useCategoryMenu();
 
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-e border-line/70 bg-paper">
@@ -238,26 +272,24 @@ export default function SideBar() {
                 type="button"
                 aria-label="New category"
                 title="New category"
-                onClick={() => setCreating(true)}
+                onClick={() => newCategory()}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-[color,background-color,transform] duration-150 hover:bg-surface hover:text-ink active:scale-95 motion-reduce:active:scale-100"
               >
                 <AddIcon aria-hidden className="h-4 w-4" />
               </button>
             }
           >
-            {names.map((name) => (
-              <Item
-                key={name}
-                to={`/category/${encodeURIComponent(name)}`}
-                note={
-                  series.filter((item) => item.categories?.includes(name))
-                    .length
-                }
-                className={name === created ? 'row-in' : ''}
-              >
-                <bdi>{name}</bdi>
-              </Item>
-            ))}
+            <div ref={list} className="flex flex-col gap-0.5">
+              {names.map((name) => (
+                <CategoryItem
+                  key={name}
+                  name={name}
+                  count={series.filter((item) => isIn(item, name)).length}
+                  isNew={!known.has(name)}
+                  onMenu={openMenu}
+                />
+              ))}
+            </div>
             {names.length === 0 && (
               <p className="px-3 text-[13px] leading-5 text-muted">
                 Group your library however you like.
@@ -273,11 +305,8 @@ export default function SideBar() {
           <Item to="/settings">Settings</Item>
         </div>
       </nav>
-      <CategoryDialog
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreate={setCreated}
-      />
+      {/* The sidebar's fade would cut it off. */}
+      {menu && createPortal(menu, document.body)}
     </aside>
   );
 }

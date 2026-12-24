@@ -1,24 +1,20 @@
 import { MouseEvent, useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import CategoryDialog from '../components/CategoryDialog';
+import CategoryHeader from '../components/categories/CategoryHeader';
+import Showcase from '../components/categories/Showcase';
+import { pickCategories } from '../components/categories/dialogs';
+import { dragProps } from '../components/categories/useDrop';
 import Continue from '../components/continue/Continue';
 import { ProgressCard } from '../components/continue/GoingCard';
-import Dialog from '../components/ui/Dialog';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
-import useUndo from '../components/ui/Toast';
+import { sayUndo } from '../components/ui/Toast';
 import { normalize } from '../lib/anilist';
-import { isAnime, usePlaces, withNewest } from '../lib/continue';
+import { isIn, put } from '../lib/categories';
+import { coverOf, isAnime, usePlaces, withNewest } from '../lib/continue';
 import { useRefreshed } from '../lib/marks';
-import { sharp } from '../lib/pictures';
-import {
-  SeriesItem,
-  categories,
-  deleteCategory,
-  library,
-  prefs,
-} from '../lib/store';
+import { SeriesItem, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
 import { mangaSources } from '../sources/manga';
 
@@ -37,81 +33,6 @@ function matches(title: string, query: string) {
   return query.split(/\s+/).every((word) => name.includes(normalize(word)));
 }
 
-function CategoriesDialog({
-  path,
-  onClose,
-}: {
-  path: string | null;
-  onClose: () => void;
-}) {
-  const [creating, setCreating] = useState(false);
-  const names = categories.use();
-  const item = library.use().find((entry) => entry.path === path);
-  const selected = item?.categories ?? [];
-
-  const setSelected = (next: string[]) =>
-    library.update((list) =>
-      list.map((entry) =>
-        entry.path === path ? { ...entry, categories: next } : entry,
-      ),
-    );
-
-  return (
-    <>
-      <Dialog
-        open={path !== null && !creating}
-        onClose={() => {
-          if (!creating) onClose();
-        }}
-        title="Categories"
-      >
-        <bdi className="mb-4 block text-muted">{item?.title}</bdi>
-        {names.length > 0 && (
-          <div className="-mx-2 mb-4 max-h-72 overflow-y-auto overscroll-contain">
-            {names.map((name) => (
-              <label
-                key={name}
-                className="flex h-11 cursor-pointer items-center gap-3 rounded px-2 hover:bg-surface"
-              >
-                <input
-                  type="checkbox"
-                  className="h-[18px] w-[18px] accent-spot"
-                  checked={selected.includes(name)}
-                  onChange={(e) =>
-                    setSelected(
-                      e.target.checked
-                        ? [...selected, name]
-                        : selected.filter((c) => c !== name),
-                    )
-                  }
-                />
-                {name}
-              </label>
-            ))}
-          </div>
-        )}
-        <div className="flex gap-3">
-          <button type="button" className="btn btn-primary" onClick={onClose}>
-            Done
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={() => setCreating(true)}
-          >
-            New category
-          </button>
-        </div>
-      </Dialog>
-      <CategoryDialog
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreate={(name) => setSelected([...selected, name])}
-      />
-    </>
-  );
-}
-
 export default function Library() {
   const { categoryName } = useParams();
   const navigate = useNavigate();
@@ -120,9 +41,6 @@ export default function Library() {
     item: SeriesItem;
     at: { x: number; y: number };
   } | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const { say, toast } = useUndo();
-  const [deleting, setDeleting] = useState(false);
   const closeMenu = useCallback(() => setMenu(null), []);
 
   const { pathname, search } = useLocation();
@@ -131,8 +49,16 @@ export default function Library() {
   const { libraryOrder } = prefs.use();
   const placeOf = usePlaces();
 
+  // Last opened first, for the covers that stand for a category
+  const latest = [...all].sort(
+    (a, b) => (placeOf(b)?.updatedAt ?? 0) - (placeOf(a)?.updatedAt ?? 0),
+  );
+  const latestIn = latest.filter(
+    (item) => categoryName && isIn(item, categoryName),
+  );
+
   const series = categoryName
-    ? all.filter((item) => item.categories?.includes(categoryName))
+    ? all.filter((item) => isIn(item, categoryName))
     : all;
   const mixed = series.some(isAnime) && !series.every(isAnime);
   const kind = mixed ? ((params.get('kind') ?? 'all') as Kind) : 'all';
@@ -175,7 +101,7 @@ export default function Library() {
   const remove = (item: SeriesItem) => {
     const at = all.findIndex(({ path }) => path === item.path);
     library.update((list) => list.filter(({ path }) => path !== item.path));
-    say('Removed from your library', () =>
+    sayUndo('Removed from your library', () =>
       library.update((list) =>
         list.some(({ path }) => path === item.path)
           ? list
@@ -183,6 +109,9 @@ export default function Library() {
       ),
     );
   };
+
+  const takeOut = (item: SeriesItem, name: string) =>
+    sayUndo(`${item.title} left ${name}`, put([item.path], name, false));
 
   const openMenu = (e: MouseEvent, item: SeriesItem) => {
     e.preventDefault();
@@ -199,54 +128,57 @@ export default function Library() {
   return (
     <div className="px-8 pb-16 pt-6">
       {!categoryName && !query && <Continue />}
+      {!categoryName && !query && all.length > 0 && (
+        <Showcase series={latest} />
+      )}
+      {categoryName && <CategoryHeader name={categoryName} items={latestIn} />}
 
-      <div className="mb-6 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="font-heading text-3xl font-semibold">
-          <bdi>{categoryName ?? 'Library'}</bdi>
-        </h1>
-        {series.length > 0 && (
-          <span role="status" className="me-auto text-muted">
-            {shown.length < series.length && `${shown.length} of `}
-            {countSeries(series.length)}
-          </span>
-        )}
-        {mixed && (
-          <Segmented
-            label="Show"
-            value={kind}
-            onChange={show}
-            options={[...kinds]}
-          />
-        )}
-        {series.length > 1 && (
-          <Segmented
-            label="Order"
-            value={libraryOrder}
-            onChange={(order) =>
-              prefs.update((prev) => ({ ...prev, libraryOrder: order }))
-            }
-            options={[
-              { value: 'opened', label: 'Last opened' },
-              { value: 'added', label: 'Last added' },
-              { value: 'title', label: 'A to Z' },
-            ]}
-          />
-        )}
-        {categoryName && (
-          <button
-            type="button"
-            onClick={() => setDeleting(true)}
-            className="btn btn-quiet"
-          >
-            Delete category
-          </button>
-        )}
-      </div>
+      {/* A category with one title has nothing to sort. */}
+      {(!categoryName || series.length > 1) && (
+        <div className="mb-6 flex min-h-11 flex-wrap items-center justify-end gap-x-4 gap-y-3">
+          {!categoryName && (
+            <h1
+              className={`font-heading text-3xl font-semibold ${series.length ? '' : 'me-auto'}`}
+            >
+              Library
+            </h1>
+          )}
+          {(!categoryName || shown.length < series.length) &&
+            series.length > 0 && (
+              <span role="status" className="me-auto text-muted">
+                {shown.length < series.length && `${shown.length} of `}
+                {countSeries(series.length)}
+              </span>
+            )}
+          {mixed && (
+            <Segmented
+              label="Show"
+              value={kind}
+              onChange={show}
+              options={[...kinds]}
+            />
+          )}
+          {series.length > 1 && (
+            <Segmented
+              label="Order"
+              value={libraryOrder}
+              onChange={(order) =>
+                prefs.update((prev) => ({ ...prev, libraryOrder: order }))
+              }
+              options={[
+                { value: 'opened', label: 'Last opened' },
+                { value: 'added', label: 'Last added' },
+                { value: 'title', label: 'A to Z' },
+              ]}
+            />
+          )}
+        </div>
+      )}
 
       {series.length === 0 && categoryName && (
-        <Message title="This category is empty">
-          Open the menu on any title in your library and choose Categories to
-          add it here.
+        <Message title="Nothing in here yet">
+          Pick titles with the button above, or drag any cover from your library
+          onto its name in the sidebar.
         </Message>
       )}
       {series.length === 0 && !categoryName && (
@@ -286,13 +218,14 @@ export default function Library() {
 
       <ul className="covers">
         {shown.map(({ item, place }) => (
-          <li key={item.path}>
+          <li
+            key={item.path}
+            // eslint-disable-next-line react/jsx-props-no-spreading
+            {...dragProps(item)}
+          >
             <ProgressCard
               title={item.title}
-              coverURL={
-                // Saved before sharper covers were used
-                isAnime(item) ? sharp(item.posterURL) : item.posterURL
-              }
+              coverURL={coverOf(item)}
               to={item.path}
               toLabel={item.title}
               about={item.path}
@@ -322,50 +255,29 @@ export default function Library() {
           onClose={closeMenu}
           items={[
             {
-              label: 'Categories',
-              onSelect: () => setEditing(menu.item.path),
+              label: 'Add to category',
+              note: menu.item.categories?.length
+                ? `In ${menu.item.categories.length}`
+                : undefined,
+              onSelect: () => pickCategories(menu.item),
             },
+            ...(categoryName
+              ? [
+                  {
+                    label: 'Take out of this category',
+                    onSelect: () => takeOut(menu.item, categoryName),
+                  },
+                ]
+              : []),
             {
               label: 'Remove from library',
+              separated: true,
               hold: true,
               onSelect: () => remove(menu.item),
             },
           ]}
         />
       )}
-
-      <CategoriesDialog path={editing} onClose={() => setEditing(null)} />
-
-      {toast}
-      <Dialog
-        open={deleting}
-        onClose={() => setDeleting(false)}
-        title="Delete category"
-      >
-        <p className="mb-6 leading-7 text-muted">
-          “{categoryName}” will be deleted. Its titles stay in your library.
-        </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              setDeleting(false);
-              deleteCategory(categoryName!);
-              navigate('/', { replace: true });
-            }}
-          >
-            Delete
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={() => setDeleting(false)}
-          >
-            Cancel
-          </button>
-        </div>
-      </Dialog>
     </div>
   );
 }
