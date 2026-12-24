@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Icon } from './icons';
 
 export type MenuItem = {
   label: string;
-  icon: Icon;
+  /** Said quietly under it */
+  note?: string;
   onSelect: () => void;
 };
 
@@ -70,7 +70,7 @@ export default function Menu({ at, items, onClose }: MenuProps) {
       }}
       className="pop fixed z-50 min-w-48 rounded border border-line bg-surface p-1.5 shadow-[0_16px_40px_rgb(0_0_0/0.6)]"
     >
-      {items.map(({ label, icon: ItemIcon, onSelect }) => (
+      {items.map(({ label, note, onSelect }) => (
         <button
           key={label}
           type="button"
@@ -79,10 +79,10 @@ export default function Menu({ at, items, onClose }: MenuProps) {
             onClose();
             onSelect();
           }}
-          className="flex h-10 w-full items-center gap-3 rounded px-3 text-sm outline-none hover:bg-line focus-visible:bg-line"
+          className="flex min-h-10 w-full flex-col justify-center rounded px-3 py-2 text-start text-sm outline-none hover:bg-line focus-visible:bg-line"
         >
-          <ItemIcon aria-hidden className="h-5 w-5 text-muted" />
           {label}
+          {note && <span className="mt-0.5 text-muted">{note}</span>}
         </button>
       ))}
     </div>

@@ -43,6 +43,7 @@ import {
   VolumeIcon,
 } from '../../components/ui/icons';
 import { useLoad } from '../../lib/load';
+import { watchedIn } from '../../lib/marks';
 import { getSkips } from '../../lib/skipTimes';
 import { prefs, watching } from '../../lib/store';
 import { episodeLabel, safeDecode, seasonTitle } from '../../lib/text';
@@ -183,6 +184,7 @@ export default function Mp4() {
       path: t,
       time: at,
       duration: length,
+      ...(season && watchedIn(season.eps, t)),
     });
   };
 

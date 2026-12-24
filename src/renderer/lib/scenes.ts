@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Artwork, findArtwork } from './artwork';
 import { Going } from './continue';
 import { isIncomplete, load } from './load';
+import { syncChapters, syncEpisodes } from './marks';
 import { Scene, scenes } from './store';
 import { countChapters, countEpisodes, safeDecode } from './text';
-import { getMovie, getSeasonOf } from '../sources/anime';
+import { AnimeSeason, getMovie, getSeasonOf } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -46,6 +47,7 @@ async function describe(item: Going): Promise<Scene | null> {
     const manga = await load(`details:${item.key}`, () =>
       mangaSources[group].details(path),
     );
+    syncChapters(item.key, manga);
     const [art, strip] = await Promise.all([
       manga.animeId ? findArtwork(manga.animeId) : ({} as Artwork),
       // Nothing to choose from otherwise
@@ -78,6 +80,7 @@ async function describe(item: Going): Promise<Scene | null> {
         getSeasonOf(path, episode),
       );
   if (!anime) return null;
+  if (!movie) syncEpisodes(item.key, anime as AnimeSeason);
   const art = anime.malId ? await findArtwork(anime.malId) : {};
   return dated(anime, {
     pictures: filled([art.fanart, anime.bannerURL]),

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Episodes from '../../components/anime/Episodes';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
@@ -6,6 +7,7 @@ import { LoadError } from '../../components/ui/States';
 import { Ep } from '../../ext/animerco/types';
 import { nextEpisode } from '../../lib/anilistAnime';
 import { useLoad } from '../../lib/load';
+import { markEpisode, syncEpisodes } from '../../lib/marks';
 import { Watching, watching } from '../../lib/store';
 import { episodeLabel, safeDecode } from '../../lib/text';
 import { upNext, watchPath } from '../../lib/watching';
@@ -84,6 +86,12 @@ export function SeasonPage({ path }: { path: string }) {
     () => getSeason(path),
   );
 
+  const key = `animes/${data?.series}`;
+  // Episodes that came out since, and gaps from before
+  useEffect(() => {
+    if (data) syncEpisodes(key, data);
+  }, [key, data]);
+
   if (error) {
     return (
       <div className="px-8">
@@ -93,7 +101,7 @@ export function SeasonPage({ path }: { path: string }) {
   }
   if (!data) return <TitlePageSkeleton />;
 
-  const saved = all[`animes/${data.series}`];
+  const saved = all[key];
   const { episode, going } = toWatch(data.eps, saved);
 
   return (
@@ -126,6 +134,7 @@ export function SeasonPage({ path }: { path: string }) {
         coverURL={data.posterURL}
         names={data.names}
         saved={saved}
+        onMark={(ep, on) => markEpisode(key, data, ep, on)}
       />
     </TitlePage>
   );

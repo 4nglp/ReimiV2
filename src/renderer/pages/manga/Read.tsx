@@ -39,6 +39,7 @@ import {
   useChapterImages,
 } from '../../lib/chapterImages';
 import { load, useLoad } from '../../lib/load';
+import { readUpTo, syncChapters } from '../../lib/marks';
 import { prefs, progress } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
@@ -147,13 +148,20 @@ function Reader({
           page: shown,
           total,
           next: next && { path: safeDecode(next.path), title: next.title },
+          newest: all[progressKey]?.newest,
           updatedAt: Date.now(),
           read:
-            shown === total && !read.includes(path) ? [...read, path] : read,
+            shown === total && !read.includes(path)
+              ? readUpTo(details, read, path)
+              : read,
         },
       };
     });
   }, [details, next, page, path, progressKey, title, total]);
+
+  useEffect(() => {
+    if (details) syncChapters(progressKey, details);
+  }, [details, progressKey, path]);
 
   useEffect(
     () => () => {

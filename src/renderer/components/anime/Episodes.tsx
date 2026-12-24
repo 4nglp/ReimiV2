@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import EpisodeCard from './EpisodeCard';
+import useMarkMenu, { OnMark } from '../ui/MarkMenu';
 import Segmented from '../ui/Segmented';
 import { SearchIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
@@ -22,6 +23,7 @@ export default function Episodes({
   coverURL,
   names = {},
   saved,
+  onMark,
 }: {
   eps: Ep[];
   /** Of the season */
@@ -30,6 +32,7 @@ export default function Episodes({
   /** Known names, by episode number */
   names?: Record<string, string>;
   saved?: Watching;
+  onMark: OnMark;
 }) {
   const { episodeOrder } = prefs.use();
   const [filter, setFilter] = useState('');
@@ -53,6 +56,12 @@ export default function Episodes({
     [rows, episodeOrder],
   );
   const watched = new Set(saved?.watched);
+  const { openMenu, menu } = useMarkMenu({
+    rows,
+    done: watched,
+    words: { one: 'episode', many: 'episodes', state: 'watched' },
+    onMark,
+  });
   const watchedCount = rows.filter(({ key }) => watched.has(key)).length;
   const next = saved && upNext(saved);
 
@@ -165,7 +174,7 @@ export default function Episodes({
           {visible.map((ep) => {
             const current = next?.path === ep.key ? next : undefined;
             return (
-              <li key={ep.key}>
+              <li key={ep.key} onContextMenu={(e) => openMenu(e, ep.key)}>
                 <EpisodeCard
                   to={watchPath('', ep.key)}
                   opening={{
@@ -189,6 +198,7 @@ export default function Episodes({
           })}
         </ol>
       )}
+      {menu}
     </section>
   );
 }

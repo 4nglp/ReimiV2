@@ -6,7 +6,7 @@ import TitleLogo from './TitleLogo';
 import useContinueMenu from './useContinueMenu';
 import Cover from '../ui/Cover';
 import { MoreIcon, NextIcon, PreviousIcon } from '../ui/icons';
-import { useGoing } from '../../lib/continue';
+import { Going, useGoing } from '../../lib/continue';
 import { fallbackOf } from '../../lib/pictures';
 import { useScene } from '../../lib/scenes';
 
@@ -18,6 +18,12 @@ const Chip = ({ children }: { children: ReactNode }) => (
     {children}
   </li>
 );
+
+function actionOf({ kind, position, caughtUp }: Going) {
+  if (caughtUp) return 'Read again';
+  const verb = kind === 'manga' ? 'reading' : 'watching';
+  return `${position ? 'Continue' : 'Start'} ${verb}`;
+}
 
 const ARROW =
   'flex h-11 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-ink/15 active:bg-ink/25';
@@ -44,7 +50,6 @@ export default function Continue() {
   const picture = scene?.pictures
     .flatMap((url) => [url, fallbackOf(url)])
     .find((url) => url && !broken.includes(url));
-  const manga = item.kind === 'manga';
   const turn = (step: 1 | -1) =>
     setOpen(items[(index + step + items.length) % items.length].key);
 
@@ -93,8 +98,7 @@ export default function Continue() {
               state={item.opening}
               className="btn btn-primary min-w-52"
             >
-              {item.position ? 'Continue' : 'Start'}{' '}
-              {manga ? 'reading' : 'watching'}
+              {actionOf(item)}
             </Link>
             <button
               type="button"

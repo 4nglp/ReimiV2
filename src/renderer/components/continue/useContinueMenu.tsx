@@ -1,7 +1,6 @@
 import { MouseEvent, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Menu from '../ui/Menu';
-import { ChaptersIcon, RemoveIcon } from '../ui/icons';
 import { Going } from '../../lib/continue';
 
 const aboutOf = ({ kind, key }: Going) => {
@@ -38,12 +37,10 @@ export default function useContinueMenu() {
       items={[
         {
           label: aboutOf(open.item),
-          icon: ChaptersIcon,
           onSelect: () => navigate(open.item.about),
         },
         {
-          label: 'Remove from list',
-          icon: RemoveIcon,
+          label: 'Remove from history',
           onSelect: open.item.hide,
         },
       ]}

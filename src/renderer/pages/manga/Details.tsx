@@ -4,7 +4,9 @@ import Chapters from '../../components/manga/Chapters';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { MangaActiveIcon } from '../../components/ui/icons';
 import { LoadError, Message } from '../../components/ui/States';
+import { readNext } from '../../lib/continue';
 import { useLoad } from '../../lib/load';
+import { markChapter, syncChapters } from '../../lib/marks';
 import { library, progress } from '../../lib/store';
 import { chapterLabel } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
@@ -33,7 +35,8 @@ function Loaded({
   source: string;
   manga: string;
 }) {
-  const saved = progress.use()[`${source}/${manga}`];
+  const key = `${source}/${manga}`;
+  const saved = progress.use()[key];
   const base = `/${source}/read/${encodeURIComponent(manga)}`;
   const path = `/${source}/manga/${manga}`;
 
@@ -49,7 +52,11 @@ function Loaded({
     }
   }, [path, details.posterURL]);
 
+  // Chapters that came out since, and gaps from before
+  useEffect(() => syncChapters(key, details), [key, details]);
+
   const first = details.chapters[details.chapters.length - 1];
+  const going = saved && readNext(saved);
 
   return (
     <TitlePage
@@ -66,13 +73,16 @@ function Loaded({
       action={
         (saved || first) && (
           <Link
-            to={`${base}/${saved ? encodeURIComponent(saved.chapterPath) : first.path}`}
+            to={`${base}/${going ? encodeURIComponent(going.chapterPath) : first.path}`}
             className="btn btn-primary"
           >
             <MangaActiveIcon aria-hidden className="h-5 w-5" />
-            {saved ? (
+            {going ? (
               <span>
-                Continue <bdi>{chapterLabel(saved.chapterTitle)}</bdi>
+                {going.total > 0 && going.page >= going.total
+                  ? 'Read again'
+                  : 'Continue'}{' '}
+                <bdi>{chapterLabel(going.chapterTitle)}</bdi>
               </span>
             ) : (
               'Start reading'
@@ -81,7 +91,12 @@ function Loaded({
         )
       }
     >
-      <Chapters chapters={details.chapters} base={base} saved={saved} />
+      <Chapters
+        chapters={details.chapters}
+        base={base}
+        saved={saved}
+        onMark={(chapter, on) => markChapter(key, details, chapter, on)}
+      />
     </TitlePage>
   );
 }

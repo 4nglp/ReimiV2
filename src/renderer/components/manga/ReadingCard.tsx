@@ -1,8 +1,8 @@
 import { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
-import { MangaActiveIcon, MoreIcon } from '../ui/icons';
-import { Going } from '../../lib/continue';
+import { MoreIcon } from '../ui/icons';
+import { Going, withNewest } from '../../lib/continue';
 import { ago } from '../../lib/text';
 
 const RADIUS = 21;
@@ -70,18 +70,14 @@ export default function ReadingCard({
           />
           <span
             aria-hidden
-            className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
-          >
-            <span className="flex h-14 w-14 scale-90 items-center justify-center rounded-full bg-ink text-paper transition-transform duration-200 ease-out group-hover:scale-100 motion-reduce:transform-none">
-              <MangaActiveIcon className="h-6 w-6" />
-            </span>
-          </span>
+            className="absolute inset-0 rounded-lg bg-black/30 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
+          />
           <span className="absolute bottom-2 end-2">
             {item.position ? (
               <Ring share={item.share} position={item.position} />
             ) : (
               <span className="block rounded-md bg-ink px-2 py-1 text-[13px] font-semibold leading-5 text-paper">
-                Up next
+                {item.caughtUp ? 'Caught up' : 'Up next'}
               </span>
             )}
           </span>
@@ -98,7 +94,12 @@ export default function ReadingCard({
         </button>
       </div>
       <p className="mt-3 flex justify-between gap-3 text-sm leading-5 text-muted">
-        <bdi className="truncate">{item.label}</bdi>
+        <bdi className="truncate">
+          {/* With both numbers the whole word doesn't fit */}
+          {item.newest
+            ? withNewest(item).replace(/^Chapter/, 'Ch.')
+            : item.label}
+        </bdi>
         <span className="shrink-0">{ago(item.updatedAt)}</span>
       </p>
       <h3 className="mt-1 font-semibold leading-6">

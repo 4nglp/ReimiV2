@@ -23,7 +23,7 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 
 - **tsc**: existing errors in `src/main/main.ts` (mostly implicit `any`), plus a few in `ext/anime3rb` and `ext/comick`. Webpack runs with `TS_NODE_TRANSPILE_ONLY`, so type errors do not show up in `npm start` or `npm run build`.
 - **lint**: `npm run lint` crashes because `webpack.config.base.ts` imports `dependencies` from `release/app/package.json`, which has none. Setting `TS_NODE_TRANSPILE_ONLY=true` in the environment gets past it and reports the real problems (over 100 existing).
-- **jest**: the only test imports `App`, which fails on `swiper`'s ESM build (`node_modules` is not transformed). `check-build-exists.ts` also aborts the run if the production bundles are missing.
+- **jest**: `App.test.tsx` imports `App`, which fails on `swiper`'s ESM build (`node_modules` is not transformed). `check-build-exists.ts` also aborts the run if the production bundles are missing.
 
 ## Architecture
 
@@ -59,7 +59,9 @@ AniList allows 30 lookups a minute and every title in a batched query counts, so
 
 ### Library and Continue
 
-`lib/continue.ts` turns `progress` and `watching` into one shape (`Going`) for the Continue lists, and tells the library how far each title is (`usePlaces`). A finished chapter or episode counts as the one after it (`readNext`, `upNext`), which is why the reader and the player save `next`. `components/continue` has the library's banner. Its pictures, facts and logos come from `lib/scenes.ts`, for the open series and the next one only, and are kept for a week. Logos and large artwork are TheTVDB's, through ani.zip (`lib/artwork.ts`, no key), by MyAnimeList number; a manga uses its anime's (`animeId`, from AniList's relations), since its own AniList banner is nearly always a thin strip; the strip is for those without an anime. Without any picture the cover is shown large on the right (`largeCoverURL`). Raise `VERSION` there when what is kept changes; the manga sources' pages show theirs as a `Row` of covers (`ReadingCard`).
+`lib/continue.ts` turns `progress` and `watching` into one shape (`Going`) for the Continue lists, and tells the library how far each title is (`usePlaces`). A finished chapter or episode counts as the one after it (`readNext`, `upNext`), which is why the reader and the player save `next`.
+
+`lib/marks.ts` is what is read or watched. It is a bookmark, not a set of loose marks: everything before the furthest finished one is finished, so marking takes the earlier ones along, unmarking the later ones, and the place to continue from follows. Use it for every change to `read` and `watched`. Each mark returns an `undo`, and `useMarkMenu` (right click on a chapter or episode) offers it. `sync…` brings an entry up to date with the site; the Continue lists do so once per series while the app is open. `src/__tests__/marks.test.ts` covers the rules. `components/continue` has the library's banner. Its pictures, facts and logos come from `lib/scenes.ts`, for the open series and the next one only, and are kept for a week. Logos and large artwork are TheTVDB's, through ani.zip (`lib/artwork.ts`, no key), by MyAnimeList number; a manga uses its anime's (`animeId`, from AniList's relations), since its own AniList banner is nearly always a thin strip; the strip is for those without an anime. Without any picture the cover is shown large on the right (`largeCoverURL`). Raise `VERSION` there when what is kept changes; the manga sources' pages show theirs as a `Row` of covers (`ReadingCard`), Animerco's as a wide one (`WatchingCard`).
 
 ### State
 

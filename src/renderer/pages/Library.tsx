@@ -7,7 +7,7 @@ import Dialog from '../components/ui/Dialog';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
-import { CategoryIcon, MoreIcon, RemoveIcon } from '../components/ui/icons';
+import { MoreIcon, RemoveIcon } from '../components/ui/icons';
 import { normalize } from '../lib/anilist';
 import { isAnime, usePlaces } from '../lib/continue';
 import { sharp } from '../lib/pictures';
@@ -313,12 +313,10 @@ export default function Library() {
           items={[
             {
               label: 'Categories',
-              icon: CategoryIcon,
               onSelect: () => setEditing(menu.item.path),
             },
             {
               label: 'Remove from library',
-              icon: RemoveIcon,
               onSelect: () => setRemoving(menu.item),
             },
           ]}

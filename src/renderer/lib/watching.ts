@@ -44,7 +44,13 @@ export function resumeTime(path: string) {
 
 export function saveWatching(
   key: string,
-  item: Omit<Watching, 'watched' | 'hidden' | 'updatedAt'>,
+  {
+    earlier = [],
+    ...item
+  }: Omit<Watching, 'watched' | 'hidden' | 'updatedAt'> & {
+    /** Paths of the ones before it, which count as watched with it */
+    earlier?: string[];
+  },
 ) {
   watching.update((all) => {
     const before = all[key];
@@ -55,12 +61,13 @@ export function saveWatching(
         : { ...item, time: before.time, duration: before.duration };
     const finished = isFinished(known.time, known.duration);
     const watched = new Set(before?.watched);
-    if (finished) watched.add(item.path);
+    if (finished) [...earlier, item.path].forEach((path) => watched.add(path));
     return {
       ...all,
       [key]: {
         ...known,
         coverURL: item.coverURL || before?.coverURL,
+        newest: item.newest || before?.newest,
         watched: [...watched],
         updatedAt: Date.now(),
         // Nothing left to continue

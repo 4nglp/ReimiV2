@@ -57,7 +57,13 @@ function Line({ share }: { share: number }) {
 
 /** Mount it with a `key` per series, so it plays for each */
 export default function Position({ item }: { item: Going }) {
-  if (!item.position) return <p className="text-sm text-ink/75">Up next</p>;
+  if (!item.position) {
+    return (
+      <p className="text-sm text-ink/75">
+        {item.caughtUp ? 'Caught up' : 'Up next'}
+      </p>
+    );
+  }
   return (
     <div className="flex items-center gap-4">
       {item.pages > 0 && item.pages <= MAX_SEGMENTS ? (

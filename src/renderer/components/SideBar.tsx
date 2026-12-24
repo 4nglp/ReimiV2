@@ -8,14 +8,12 @@ import {
   AddIcon,
   CategoryActiveIcon,
   CategoryIcon,
-  ChaptersIcon,
   DownloadsActiveIcon,
   DownloadsIcon,
   Icon,
   LibraryActiveIcon,
   LibraryIcon,
   MoreIcon,
-  RemoveIcon,
   SettingsActiveIcon,
   SettingsIcon,
 } from './ui/icons';
@@ -119,6 +117,11 @@ function Section({
   );
 }
 
+const placeOf = (page: number, total: number) => {
+  if (!total) return 'Up next';
+  return page < total ? `${page} / ${total}` : 'Caught up';
+};
+
 /** The last few series read, one click from the page they were left on */
 function Recent() {
   const navigate = useNavigate();
@@ -181,7 +184,7 @@ function Recent() {
                   <span
                     className={`shrink-0 tabular-nums group-focus-within:opacity-0 group-hover:opacity-0 ${open ? 'opacity-0' : ''}`}
                   >
-                    {total ? `${page} / ${total}` : 'Up next'}
+                    {placeOf(page, total)}
                   </span>
                 </span>
               </span>
@@ -208,7 +211,6 @@ function Recent() {
             items={[
               {
                 label: 'All chapters',
-                icon: ChaptersIcon,
                 onSelect: () => {
                   const slash = menu.key.indexOf('/');
                   navigate(
@@ -217,8 +219,7 @@ function Recent() {
                 },
               },
               {
-                label: 'Remove from list',
-                icon: RemoveIcon,
+                label: 'Remove from history',
                 onSelect: () => hideProgress(menu.key),
               },
             ]}

@@ -1,7 +1,9 @@
-import { KeyboardEvent, useMemo, useRef, useState } from 'react';
+import { KeyboardEvent, MouseEvent, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import useMarkMenu, { OnMark } from '../ui/MarkMenu';
 import Segmented from '../ui/Segmented';
 import { CheckIcon, CloseIcon, SearchIcon } from '../ui/icons';
+import { readNext } from '../../lib/continue';
 import useReorder from '../../lib/reorder';
 import { Progress, prefs } from '../../lib/store';
 import {
@@ -46,15 +48,19 @@ function ChapterRow({
   stopped,
   term,
   target,
+  menuOpen,
+  onMenu,
 }: {
   row: Row;
   to: string;
   read: boolean;
   /** Set on the chapter being read */
-  stopped?: Progress;
+  stopped?: { page: number; total: number };
   term: string;
   /** Enter in the search field opens this one */
   target: boolean;
+  menuOpen: boolean;
+  onMenu: (e: MouseEvent, key: string) => void;
 }) {
   let state = null;
   if (target) {
@@ -66,10 +72,12 @@ function ChapterRow({
   } else if (stopped) {
     state = (
       <span
-        title={`Page ${stopped.page} of ${stopped.total}`}
+        title={
+          stopped.total ? `Page ${stopped.page} of ${stopped.total}` : undefined
+        }
         className="shrink-0 text-sm tabular-nums"
       >
-        {stopped.page} / {stopped.total}
+        {stopped.total ? `${stopped.page} / ${stopped.total}` : 'Up next'}
       </span>
     );
   } else if (read) {
@@ -82,11 +90,12 @@ function ChapterRow({
   return (
     <li
       data-key={row.key}
+      onContextMenu={(e) => onMenu(e, row.key)}
       className="border-b border-line [contain-intrinsic-size:auto_57px] [content-visibility:auto]"
     >
       <Link
         to={to}
-        className={`grid h-14 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-6 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface ${target ? 'bg-surface' : ''} ${quiet ? 'text-muted' : ''}`}
+        className={`grid h-14 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-6 rounded-lg px-3 -outline-offset-2 transition-colors duration-150 hover:bg-surface ${target || menuOpen ? 'bg-surface' : ''} ${quiet ? 'text-muted' : ''}`}
       >
         <span className="flex items-center gap-3">
           <span className="font-semibold tabular-nums">
@@ -112,10 +121,12 @@ export default function Chapters({
   chapters,
   base,
   saved,
+  onMark,
 }: {
   chapters: ChapterLink[];
   base: string;
   saved?: Progress;
+  onMark: OnMark;
 }) {
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
@@ -141,6 +152,15 @@ export default function Chapters({
   );
   const read = useMemo(() => new Set(saved?.read), [saved?.read]);
   const readCount = rows.filter((row) => read.has(row.key)).length;
+  const going = saved && readNext(saved);
+  const caughtUp = !!going?.total && going.page >= going.total;
+  const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
+  const { openMenu, openKey, menu } = useMarkMenu({
+    rows: oldestFirst,
+    done: read,
+    words: { one: 'chapter', many: 'chapters', state: 'read' },
+    onMark,
+  });
 
   const groups = Array.from(
     { length: Math.ceil(ordered.length / GROUP) },
@@ -260,7 +280,7 @@ export default function Chapters({
         >
           {groups.map((part, i) => {
             const here =
-              saved && part.some((row) => row.key === saved.chapterPath);
+              saved && part.some((row) => row.key === going?.chapterPath);
             return (
               <button
                 key={part[0].key}
@@ -300,7 +320,11 @@ export default function Chapters({
               row={row}
               to={`${base}/${row.path}`}
               read={read.has(row.key)}
-              stopped={saved?.chapterPath === row.key ? saved : undefined}
+              stopped={
+                going?.chapterPath === row.key && !caughtUp ? going : undefined
+              }
+              menuOpen={openKey === row.key}
+              onMenu={openMenu}
               term={term}
               target={!!term && i === 0}
             />
@@ -319,6 +343,7 @@ export default function Chapters({
           Show {nextGroup[0].number} – {nextGroup[nextGroup.length - 1].number}
         </button>
       )}
+      {menu}
     </section>
   );
 }

@@ -80,6 +80,8 @@ export type Progress = {
   updatedAt: number;
   /** The chapter after it, if it is out */
   next?: { path: string; title: string };
+  /** The number of the newest chapter */
+  newest?: string;
   /** Paths of finished chapters */
   read: string[];
   /** Taken off the Continue reading lists, until it is read again */
@@ -107,6 +109,8 @@ export type Watching = {
   duration: number;
   /** The episode after it, if it is out */
   next?: string;
+  /** The number of the newest episode of its season */
+  newest?: string;
   updatedAt: number;
   /** Paths of finished episodes */
   watched: string[];
