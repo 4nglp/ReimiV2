@@ -33,6 +33,16 @@ export async function okVideo(embedURL: string): Promise<string> {
   return src;
 }
 
+/** A stream (`.m3u8`), which `components/player/Video` plays */
+export async function vidmolyVideo(embedURL: string): Promise<string> {
+  const res = await fetch(embedURL);
+  const src = (await res.text()).match(
+    /https?:[^"'<>\\\s]+\.m3u8[^"'<>\\\s]*/,
+  )?.[0];
+  if (!src) throw new Error('No video on the Vidmoly page');
+  return src;
+}
+
 /**
  * Mega's files are encrypted, so only its own player can open them. This
  * returns that player's address once Mega confirms the file still exists.

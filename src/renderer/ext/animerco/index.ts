@@ -15,7 +15,12 @@ import {
 } from './types';
 import { seasonTitle } from '../../lib/text';
 import { sharp } from '../../lib/pictures';
-import { megaPlayer, mp4uploadVideo, okVideo } from '../../lib/videoHosts';
+import {
+  megaPlayer,
+  mp4uploadVideo,
+  okVideo,
+  vidmolyVideo,
+} from '../../lib/videoHosts';
 
 const baseURL = 'https://jet.animerco.org/';
 const ext = 'animerco';
@@ -383,6 +388,7 @@ export async function getSeason(s: string) {
 const hosts = [
   { name: 'mp4upload', label: 'Mp4upload', video: mp4uploadVideo },
   { name: 'ok', label: 'OK', video: okVideo },
+  { name: 'vidmoly', label: 'Vidmoly', video: vidmolyVideo },
   { name: 'mega', label: 'Mega', video: megaPlayer, embed: true },
 ];
 const qualities = [

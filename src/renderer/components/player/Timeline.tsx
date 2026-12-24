@@ -1,4 +1,5 @@
 import { PointerEvent, useEffect, useRef, useState } from 'react';
+import Video from './Video';
 import { Skip } from '../../lib/skipTimes';
 import { playTime } from '../../lib/watching';
 
@@ -27,9 +28,10 @@ function Frame({ src, at }: { src: string; at: number }) {
   useEffect(jump, [at]);
 
   return (
-    <video
+    <Video
       ref={video}
       src={src}
+      preview
       muted
       preload="metadata"
       onLoadedMetadata={jump}

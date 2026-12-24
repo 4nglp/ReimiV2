@@ -19,6 +19,7 @@ import EpisodeDrawer from '../../components/player/EpisodeDrawer';
 import NextUp from '../../components/player/NextUp';
 import SettingsPanel from '../../components/player/SettingsPanel';
 import Timeline from '../../components/player/Timeline';
+import Video from '../../components/player/Video';
 import {
   BarButton,
   BarHeading,
@@ -650,8 +651,7 @@ export default function Mp4() {
     return (
       <>
         {url && (
-          // eslint-disable-next-line jsx-a11y/media-has-caption
-          <video
+          <Video
             ref={vid}
             key={url}
             src={url}
