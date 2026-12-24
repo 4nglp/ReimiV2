@@ -149,6 +149,7 @@ export async function getInfo3asq(manga: string): Promise<MangaInfo> {
     title: text(doc.querySelector('.post-title h1')),
     altTitle: row('أسماء أخرى'),
     posterURL: cover ? getCoverURL(cover, 480) : '',
+    largeCoverURL: cover ? getCoverURL(cover, 1000) : undefined,
     description: text(doc.querySelector('.manga-excerpt')),
     author: orEmpty(text(doc.querySelector('.author-content a'))),
     artist: orEmpty(text(doc.querySelector('.artist-content a'))),

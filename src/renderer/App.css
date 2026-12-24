@@ -262,14 +262,37 @@
     animation: rise-in 420ms theme('transitionTimingFunction.out') backwards;
   }
 
-  /* How far something is, drawn from where it starts */
-  .fill-in {
-    animation: fill-in 700ms theme('transitionTimingFunction.out') 120ms
+  /* How far something is: it fills up to there once, then a soft shimmer
+     passes over it now and then. */
+  .line-in {
+    transform-origin: left;
+    animation: line-in 1100ms theme('transitionTimingFunction.out') 250ms
       backwards;
   }
 
-  .fill-in[dir='rtl'] {
-    animation-name: fill-in-left;
+  .page-in {
+    animation: page-in 260ms theme('transitionTimingFunction.out') backwards;
+  }
+
+  .shimmer {
+    animation: shimmer 5s ease-in-out infinite;
+  }
+
+  .shimmer-line {
+    @apply relative overflow-hidden;
+  }
+
+  .shimmer-line::after {
+    content: '';
+    @apply absolute inset-y-0 left-0 w-16;
+    background: linear-gradient(
+      to right,
+      transparent,
+      rgb(0 0 0 / 0.55),
+      transparent
+    );
+    transform: translateX(-100%);
+    animation: shimmer-line 5s ease-in-out 1600ms infinite;
   }
 
   .ring-in {
@@ -333,15 +356,42 @@
   }
 }
 
-@keyframes fill-in {
+@keyframes line-in {
   from {
-    clip-path: inset(0 100% 0 0);
+    transform: scaleX(0);
   }
 }
 
-@keyframes fill-in-left {
+@keyframes page-in {
   from {
-    clip-path: inset(0 0 0 100%);
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes shimmer {
+  0%,
+  16%,
+  100% {
+    opacity: 1;
+  }
+
+  8% {
+    opacity: 0.45;
+  }
+}
+
+/* `left` rather than a transform, which can't be a share of the line */
+@keyframes shimmer-line {
+  0% {
+    left: 0;
+    transform: translateX(-100%);
+  }
+
+  30%,
+  100% {
+    left: 100%;
+    transform: none;
   }
 }
 
@@ -377,6 +427,11 @@
     animation: none;
   }
 
+  .shimmer,
+  .shimmer-line::after {
+    animation: none;
+  }
+
   .sweep {
     width: 100%;
     animation: skeleton 1.2s ease-in-out infinite alternate;
@@ -389,8 +444,8 @@
   }
 
   .book-in,
-  .fill-in,
-  .fill-in[dir='rtl'],
+  .line-in,
+  .page-in,
   .ring-in,
   .row-in,
   .rise-in {

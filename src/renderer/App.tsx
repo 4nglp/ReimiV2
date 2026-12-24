@@ -15,6 +15,7 @@ import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
 import AnimeRco from './pages/animerco/AnimeRco';
 import SideBar from './components/SideBar';
+import { useTrail } from './lib/history';
 import { Message } from './components/ui/States';
 import TopBar from './components/TopBar';
 import SearchPage from './pages/animerco/AnimeRcoSearchResults';
@@ -61,6 +62,7 @@ function AppRoutes() {
   const [main, scrolled] = useScrollMemory();
   // The reader and the player take the whole window.
   const reading = /^\/([^/]+\/read|es)\//.test(pathname);
+  const trail = useTrail(reading);
 
   useEffect(() => {
     // They decide for themselves what Escape does.
@@ -82,7 +84,7 @@ function AppRoutes() {
     <div className="flex h-screen">
       {!reading && <SideBar />}
       <div className="relative min-w-0 flex-1">
-        {!reading && <TopBar solid={scrolled} />}
+        {!reading && <TopBar solid={scrolled} trail={trail} />}
         <main
           ref={main}
           // Screens start under the floating top bar; banners reach behind it.

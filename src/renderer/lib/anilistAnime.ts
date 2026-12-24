@@ -29,6 +29,8 @@ export type AniListAnime = {
   next?: { episode: number; at: number };
   /** Episode names by number; only the shows sold abroad have them */
   names: Record<string, string>;
+  /** Its number on MyAnimeList; not in what was saved before December 2026 */
+  malId?: number | null;
 };
 
 type Media = {
@@ -118,6 +120,7 @@ function toAnime(media: Media): AniListAnime {
     episodes: media.episodes ? String(media.episodes) : '',
     length: lengthOf(media.duration),
     names: namesOf(media),
+    malId: media.idMal,
     next: next && { episode: next.episode, at: next.airingAt * 1000 },
   };
 }

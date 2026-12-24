@@ -22,6 +22,8 @@ export type AniListMedia = {
   totalChapters: string;
   author: string;
   artist: string;
+  /** The anime made from it, by its number on MyAnimeList; 0 for none */
+  animeId: number;
 };
 
 type Media = {
@@ -38,13 +40,20 @@ type Media = {
   format?: string;
   countryOfOrigin?: string;
   staff: { edges: { role: string; node: { name: { full: string } } }[] };
+  relations: {
+    edges: {
+      relationType: string;
+      node: { idMal: number | null; type: string; format?: string };
+    }[];
+  };
 };
 
 const API = 'https://graphql.anilist.co';
 const DAY = 24 * 60 * 60 * 1000;
 const KEEP_MATCH = 7 * DAY;
 const KEEP_MISS = DAY;
-const TIMEOUT = 6000;
+/** The first request after the app starts can take over 6 seconds. */
+export const TIMEOUT = 10000;
 /** Every search in a request counts against AniList's 30 a minute. */
 const BATCH = 10;
 const SIMILAR_ENOUGH = 0.78;
@@ -53,7 +62,8 @@ const FIELDS = `
   title { romaji english native } synonyms bannerImage
   description(asHtml: false) genres status startDate { year } endDate { year }
   averageScore chapters format countryOfOrigin
-  staff(perPage: 6, sort: RELEVANCE) { edges { role node { name { full } } } }`;
+  staff(perPage: 6, sort: RELEVANCE) { edges { role node { name { full } } } }
+  relations { edges { relationType node { idMal type format } } }`;
 
 export const statuses: Record<string, string> = {
   RELEASING: 'Ongoing',
@@ -166,6 +176,21 @@ export function plainText(description?: string | null) {
     .trim();
 }
 
+/** The first series, or else whatever there is */
+function animeOf({ relations }: Media) {
+  const made = relations.edges
+    .filter(
+      ({ relationType, node }) =>
+        relationType === 'ADAPTATION' && node.type === 'ANIME' && node.idMal,
+    )
+    .map(({ node }) => ({
+      id: node.idMal!,
+      series: /^(TV|ONA)$/.test(node.format ?? ''),
+    }))
+    .sort((a, b) => Number(b.series) - Number(a.series) || a.id - b.id);
+  return made[0]?.id ?? 0;
+}
+
 function toMedia(media: Media): AniListMedia {
   const credited = (role: RegExp) => [
     ...new Set(
@@ -192,6 +217,7 @@ function toMedia(media: Media): AniListMedia {
     totalChapters: media.chapters ? String(media.chapters) : '',
     author: credited(/^(story|original (creator|story))/i).join(', '),
     artist: credited(/^(story & art|art)\b(?!.*assist)/i).join(', '),
+    animeId: animeOf(media),
   };
 }
 
@@ -244,6 +270,10 @@ async function searchAll(
 const beforeSubtitle = (title: string) =>
   searchTitle(title).split(/\s*:\s*|\s+[-–—]\s+/)[0];
 
+/** Enough to find a series, few enough to leave out what is spelled apart */
+const firstWords = (title: string) =>
+  searchTitle(title).split(/\s+/).slice(0, 4).join(' ');
+
 /**
  * Looks titles up together, in the order given. Never rejects: when AniList
  * can't be reached, `complete` is false and the gaps may not be real.
@@ -256,7 +286,9 @@ export async function findOnAniList(
   const unknown = [...new Set(titles)].filter((title) => {
     const hit = saved[title];
     // Saved before these details were asked for.
-    if (hit?.media && hit.media.score === undefined) return true;
+    if (hit?.media && hit.media.animeId === undefined) return true;
+    // Or missed before its first words were tried.
+    if (hit && !hit.media && !hit.words) return true;
     return !hit || now - hit.at > (hit.media ? KEEP_MATCH : KEEP_MISS);
   });
 
@@ -271,6 +303,15 @@ export async function findOnAniList(
           !found.get(title) && beforeSubtitle(title) !== searchTitle(title),
       );
       await searchAll(retry, beforeSubtitle, found);
+      // "Shippai shite Iru" doesn't find "Shippaishiteiru".
+      const still = unknown.filter(
+        (title) =>
+          !found.get(title) &&
+          ![searchTitle(title), beforeSubtitle(title)].includes(
+            firstWords(title),
+          ),
+      );
+      await searchAll(still, firstWords, found);
     } catch (err) {
       // Offline or over the limit: the misses so far may not be real.
       complete = false;
@@ -282,7 +323,10 @@ export async function findOnAniList(
         Object.entries(all).filter(([, { at }]) => now - at < KEEP_MATCH),
       ),
       ...Object.fromEntries(
-        [...found].map(([title, media]) => [title, { at: now, media }]),
+        [...found].map(([title, media]) => [
+          title,
+          { at: now, media, words: true },
+        ]),
       ),
     }));
   }

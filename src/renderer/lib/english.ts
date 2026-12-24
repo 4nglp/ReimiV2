@@ -230,5 +230,6 @@ export const withAniListDetails = (
     type: media?.type || details.type,
     score: media?.score,
     totalChapters: media?.totalChapters,
+    animeId: media?.animeId || undefined,
   };
 };

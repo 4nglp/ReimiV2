@@ -4,35 +4,67 @@ import { prefs } from '../../lib/store';
 
 /** More than this and the pages are too thin to tell apart */
 const MAX_SEGMENTS = 80;
+/** How long the pages take to light up, however many there are */
+const LIGHT_UP = 700;
+/** Between one page and the next as the shimmer passes over them */
+const WAVE = 45;
 
-/** The reader's page bar for a chapter, the player's line for an episode */
-export default function Position({ item }: { item: Going }) {
+/** The reader's page bar: the pages read light up one after another */
+function Pages({ read, total }: { read: number; total: number }) {
   const { forward } = prefs.use();
+  const step = Math.min(50, LIGHT_UP / Math.max(1, read));
+  return (
+    <span
+      aria-hidden
+      dir={forward === 'right' ? 'ltr' : 'rtl'}
+      className={`flex h-1.5 min-w-0 flex-1 ${segmentGap(total)}`}
+    >
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className="h-full min-w-0 flex-1 rounded-[2px] bg-ink/25">
+          {i < read && (
+            <span
+              className="page-in block h-full"
+              style={{ animationDelay: `${250 + i * step}ms` }}
+            >
+              <span
+                className="shimmer block h-full rounded-[2px] bg-ink"
+                style={{ animationDelay: `${1600 + i * WAVE}ms` }}
+              />
+            </span>
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The player's line, which runs up to where it was left */
+function Line({ share }: { share: number }) {
+  return (
+    <span
+      aria-hidden
+      className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/25"
+    >
+      <span
+        className="block h-full overflow-hidden rounded-full"
+        style={{ width: `${share * 100}%` }}
+      >
+        <span className="line-in shimmer-line block h-full rounded-full bg-ink" />
+      </span>
+    </span>
+  );
+}
+
+/** Mount it with a `key` per series, so it plays for each */
+export default function Position({ item }: { item: Going }) {
   if (!item.position) return <p className="text-sm text-ink/75">Up next</p>;
-  const total = item.pages > 0 && item.pages <= MAX_SEGMENTS ? item.pages : 1;
-  // A single one is a line, filled part of the way.
-  const done = item.share * total;
   return (
     <div className="flex items-center gap-4">
-      <span
-        aria-hidden
-        dir={item.kind === 'anime' || forward === 'right' ? 'ltr' : 'rtl'}
-        className={`fill-in flex h-1.5 min-w-0 flex-1 ${segmentGap(total)}`}
-      >
-        {Array.from({ length: total }, (_, i) => (
-          <span
-            key={i}
-            className="h-full min-w-0 flex-1 overflow-hidden rounded-[2px] bg-ink/25"
-          >
-            <span
-              className="block h-full bg-ink"
-              style={{
-                width: `${Math.min(1, Math.max(0, done - i)) * 100}%`,
-              }}
-            />
-          </span>
-        ))}
-      </span>
+      {item.pages > 0 && item.pages <= MAX_SEGMENTS ? (
+        <Pages read={Math.round(item.share * item.pages)} total={item.pages} />
+      ) : (
+        <Line share={item.share} />
+      )}
       <span className="shrink-0 text-sm tabular-nums">{item.position}</span>
     </div>
   );

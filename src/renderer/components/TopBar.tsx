@@ -2,7 +2,8 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import LibrarySearch from './LibrarySearch';
 import Cover from './ui/Cover';
-import { BackIcon } from './ui/icons';
+import { BarButton } from './ui/Bar';
+import { BackIcon, ForwardIcon } from './ui/icons';
 import { SearchField, useSlash } from './ui/SearchField';
 import { useLoad } from '../lib/load';
 import { findAnime } from '../sources/anime';
@@ -173,8 +174,15 @@ function SearchBox({ source }: { source: string }) {
   );
 }
 
-export default function TopBar({ solid }: { solid: boolean }) {
-  const { pathname, key } = useLocation();
+export default function TopBar({
+  solid,
+  trail,
+}: {
+  solid: boolean;
+  /** Whether there is a page to go to on either side */
+  trail: { back: boolean; forward: boolean };
+}) {
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const current = pathname.split('/')[1];
 
@@ -183,16 +191,22 @@ export default function TopBar({ solid }: { solid: boolean }) {
       // Stops short of the scrollbar, which belongs to the page below.
       className={`absolute left-0 right-[10px] top-0 z-30 flex h-16 items-center justify-between gap-4 px-8 transition-colors duration-200 ${solid ? 'bg-paper' : ''}`}
     >
-      <button
-        type="button"
-        title="Back (Esc)"
-        disabled={key === 'default'}
-        onClick={() => navigate(-1)}
-        className="btn -ms-3 px-3 text-ink hover:bg-surface"
-      >
-        <BackIcon aria-hidden className="h-[18px] w-[18px]" />
-        Back
-      </button>
+      <div className="-ms-2.5 flex gap-1">
+        <BarButton
+          icon={BackIcon}
+          label="Back"
+          keys="Esc"
+          disabled={!trail.back}
+          onClick={() => navigate(-1)}
+        />
+        <BarButton
+          icon={ForwardIcon}
+          label="Forward"
+          keys="Alt + →"
+          disabled={!trail.forward}
+          onClick={() => navigate(1)}
+        />
+      </div>
       {/* A site's pages search that site, everything else the library */}
       {canSearch(current) ? <SearchBox source={current} /> : <LibrarySearch />}
     </header>

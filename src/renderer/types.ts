@@ -59,6 +59,10 @@ export type MangaInfo = {
   score?: string;
   /** How many the original has, to compare with what the source lists */
   totalChapters?: string;
+  /** Around 1000 pixels wide, where the site has it */
+  largeCoverURL?: string;
+  /** The anime made from it, by its number on MyAnimeList */
+  animeId?: number;
 };
 export type MangaDetails = MangaInfo & { chapters: ChapterLink[] };
 export type ChapterPages = { title: string; pages: string[] };

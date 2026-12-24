@@ -146,7 +146,7 @@ function toLink(chapter: Chapter) {
  * Originals are up to 4 MB, so ask for a smaller copy. The site makes them 256,
  * 384, 512 or 768 wide.
  */
-const coverOf = ({ cover_url: url }: Series, width: 384 | 512) =>
+const coverOf = ({ cover_url: url }: Series, width: 384 | 512 | 768) =>
   url.includes('/storage/v1/object/public/')
     ? `${url}${url.includes('?') ? '&' : '?'}width=${width}`
     : url;
@@ -187,6 +187,7 @@ export async function getDetailsDespair(path: string): Promise<MangaDetails> {
   return {
     title: titleOf(series),
     posterURL: coverOf(series, 512),
+    largeCoverURL: coverOf(series, 768),
     description: series.synopsis || '',
     genres: series.genres ?? [],
     type: typeOf(series),

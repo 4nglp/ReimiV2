@@ -12,6 +12,8 @@ export function markIncomplete<T extends object>(value: T) {
   return value;
 }
 
+export const isIncomplete = (value: object) => incomplete.has(value);
+
 export function peek<T>(key: string): T | undefined {
   const hit = cache.get(key);
   return hit && Date.now() - hit.at < TTL ? (hit.value as T) : undefined;

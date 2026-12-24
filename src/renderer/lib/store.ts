@@ -181,13 +181,20 @@ export const hideWatching = (key: string) =>
     [key]: { ...all[key], hidden: true },
   }));
 
+type Match = {
+  at: number;
+  media: AniListMedia | null;
+  /** Also looked for by its first words */
+  words?: boolean;
+};
+
 /** What AniList answered for each title; null when it doesn't have it */
-export const anilistMatches = createStore<
-  Record<string, { at: number; media: AniListMedia | null }>
->('anilist', (value) =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, { at: number; media: AniListMedia | null }>)
-    : {},
+export const anilistMatches = createStore<Record<string, Match>>(
+  'anilist',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, Match>)
+      : {},
 );
 
 /** The same for anime, by MyAnimeList number or movie title */
@@ -196,5 +203,27 @@ export const animeMatches = createStore<
 >('anilist anime', (value) =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, { at: number; media: AniListAnime | null }>)
+    : {},
+);
+
+/** Pictures and facts for the library's Continue banner */
+export type Scene = {
+  at: number;
+  /** Older ones are looked up again when what is kept changes */
+  version: number;
+  /** Best first */
+  pictures: string[];
+  /** The cover as large as it comes, for when there are none */
+  coverURL?: string;
+  /** The title as it is drawn */
+  logo?: string;
+  description: string;
+  facts: string[];
+  genres: string[];
+};
+
+export const scenes = createStore<Record<string, Scene>>('scenes', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, Scene>)
     : {},
 );

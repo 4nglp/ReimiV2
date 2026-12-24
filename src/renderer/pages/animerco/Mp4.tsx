@@ -475,6 +475,8 @@ export default function Mp4() {
     key: (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') {
+        // Or the page it goes back to would take the same press and go back too.
+        e.preventDefault();
         if (settings) setSettings(null);
         else if (listing) setListing(false);
         else leave();

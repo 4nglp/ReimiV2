@@ -17,6 +17,8 @@ import { Opening } from '../types';
 export type Going = {
   key: string;
   kind: 'manga' | 'anime';
+  /** Of the chapter, episode or movie */
+  path: string;
   /** Back to the page or the second it was left at */
   to: string;
   opening: Opening;
@@ -60,6 +62,7 @@ function readingOn([key, item]: [string, Progress]): Going {
   return {
     key,
     kind: 'manga',
+    path: chapterPath,
     to: `/${source}/read/${manga}/${encodeURIComponent(chapterPath)}`,
     opening: { title: item.title, coverURL: item.posterURL },
     about: `/${source}/manga/${manga}`,
@@ -82,6 +85,7 @@ function watchingOn([key, item]: [string, Watching]): Going {
   return {
     key,
     kind: 'anime',
+    path,
     to: watchPath(key, path),
     opening: {
       title: item.title,
