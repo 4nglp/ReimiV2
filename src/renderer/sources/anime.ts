@@ -1,12 +1,12 @@
 import * as animerco from '../ext/animerco';
-import { Copy, Ep, Season } from '../ext/animerco/types';
+import { Copy, Ep, Episode, Season } from '../ext/animerco/types';
 import * as shahiid from '../ext/shahiid';
 import { AniListAnime, findMovie, findSeasons } from '../lib/anilistAnime';
 import { normalize } from '../lib/anilist';
 import { Artwork, findArtwork } from '../lib/artwork';
 import { englishGenre, englishStatus, latin } from '../lib/english';
 import { load, markIncomplete } from '../lib/load';
-import { safeDecode } from '../lib/text';
+import { englishSeason, episodeLabel, safeDecode } from '../lib/text';
 import {
   lulustreamVideo,
   mp4uploadVideo,
@@ -284,6 +284,51 @@ export async function getShahiidFeatured(): Promise<AnimeSeason[]> {
     ),
     complete && list.length === entries.length,
   );
+}
+
+export type LatestEpisode = Pick<Ep, 'title' | 'path' | 'coverURL'> & {
+  caption: string;
+};
+
+/** Animerco's own number; Shahiid's long pages are divided into as many */
+export const EPISODES_PER_PAGE = 20;
+
+/** The first season goes without saying */
+const captionOf = ({ season, episode }: Episode) =>
+  [englishSeason(season).replace(/^Season 1$/, ''), episodeLabel(episode)]
+    .filter(Boolean)
+    .join(', ');
+
+/** The newest episodes, in pages; an empty one is past the end */
+export async function getLatest(
+  source: AnimeSource,
+  page: number,
+): Promise<LatestEpisode[]> {
+  if (source === 'animerco') {
+    const episodes = await animerco.getLatestEpisodes(page);
+    return episodes.map((episode) => ({
+      ...episode,
+      caption: captionOf(episode),
+    }));
+  }
+  const from = (page - 1) * EPISODES_PER_PAGE;
+  const to = from + EPISODES_PER_PAGE;
+  const size = shahiid.LATEST_ON_PAGE;
+  const first = Math.floor(from / size);
+  const last = Math.floor((to - 1) / size);
+  const parts = await Promise.all(
+    (first === last ? [first] : [first, last]).map((n) =>
+      load(`scraped:shahiid/latest/${n + 1}`, () =>
+        shahiid.getLatestEpisodes(n + 1),
+      ),
+    ),
+  );
+  return parts
+    .flat()
+    .slice(from - first * size, to - first * size)
+    .flatMap((episode) =>
+      episode ? { ...episode, caption: episode.label } : [],
+    );
 }
 
 export type AnimeResult = {

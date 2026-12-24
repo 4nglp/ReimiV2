@@ -64,7 +64,7 @@ export default function AnimeHome({ source }: { source: AnimeSource }) {
       {/* If this fails the episodes below fail too, and say so once. */}
       {!data && !error && <BannerSkeleton />}
       <ContinueWatching source={source} />
-      <LatestEpisodes source={source} />
+      <LatestEpisodes key={source} source={source} />
     </div>
   );
 }

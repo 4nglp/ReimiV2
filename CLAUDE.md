@@ -84,7 +84,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 
 `lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant.
 
-Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App.tsx` restores scroll position per history entry; the scrolling element is `main`, not the window. `lib/history.ts` keeps track of the pages for the back and forward arrows, Alt with the arrow keys, and the side buttons of a mouse. Navigate with `state: { keepScroll: true }` to stay in place, as the page numbers under Latest updates do.
+Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App.tsx` restores scroll position per history entry; the scrolling element is `main`, not the window. `lib/history.ts` keeps track of the pages for the back and forward arrows, Alt with the arrow keys, and the side buttons of a mouse. Navigate with `state: { keepScroll: true }` to stay in place, as the page numbers under Latest updates and Latest episodes do (`lib/pages.ts`, `usePages`).
 
 ### Main process and IPC
 

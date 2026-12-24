@@ -129,13 +129,23 @@ export const getFeatured = async () => entriesIn(await page(''));
 export const getResults = async (query: string) =>
   entriesIn(await page(`?s=${encodeURIComponent(query)}`));
 
-export async function getLatestEpisodes(number = 1): Promise<ShahiidEpisode[]> {
-  const doc = await page(`episodes/${number > 1 ? `page/${number}/` : ''}`);
-  return [...doc.querySelectorAll('.wrap-poster')].flatMap((card) => {
+/** How many the site puts on a page */
+export const LATEST_ON_PAGE = 54;
+
+/** With a `null` for what isn't an episode, so they can be counted */
+export async function getLatestEpisodes(
+  number: number,
+): Promise<(ShahiidEpisode | null)[]> {
+  const res = await fetch(`${baseURL}episodes/page/${number}/`);
+  // Past the last page
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Shahiid answered ${res.status}`);
+  const doc = parseHTML(await res.text());
+  return [...doc.querySelectorAll('.wrap-poster')].map((card) => {
     const name = card.querySelector('h2')?.textContent?.trim() ?? '';
     const slug = slugIn(card.querySelector('a')?.getAttribute('href'));
     const episode = numberIn(name);
-    if (!slug || !episode) return [];
+    if (!slug || !episode) return null;
     return {
       title: plainTitle(name.replace(/\s*الحلقة.*$/, '')),
       label: `Episode ${episode}`,
