@@ -1,5 +1,4 @@
 import Panel, { Choice, Corner, ROW, Shortcut } from '../ui/Panel';
-import { CheckIcon } from '../ui/icons';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
   value,
@@ -56,15 +55,13 @@ function ServerRow({
       type="button"
       aria-pressed={active}
       onClick={onSelect}
-      className={ROW}
+      className={
+        active ? `${ROW} bg-ink font-medium text-paper hover:!bg-ink` : ROW
+      }
     >
-      <CheckIcon
-        aria-hidden
-        className={`h-[18px] w-[18px] shrink-0 ${active ? '' : 'invisible'}`}
-      />
-      <span className={active ? 'font-medium' : ''}>{name}</span>
-      {embed && <span className="text-sm text-muted">Its own player</span>}
-      <span className="ms-auto text-sm tabular-nums text-muted">{quality}</span>
+      <span>{name}</span>
+      {embed && <span className="text-sm opacity-60">Its own player</span>}
+      <span className="ms-auto text-sm tabular-nums opacity-60">{quality}</span>
     </button>
   );
 }

@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import Episodes from '../../components/anime/Episodes';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
-import { PlayIcon } from '../../components/ui/icons';
 import { LoadError } from '../../components/ui/States';
 import { Ep } from '../../ext/animerco/types';
 import { nextEpisode } from '../../lib/anilistAnime';
@@ -65,7 +64,6 @@ export function WatchButton({
       }
       className="btn btn-primary"
     >
-      <PlayIcon aria-hidden className="h-5 w-5" />
       {going ? (
         <span>
           Continue {season && `${season}, `}

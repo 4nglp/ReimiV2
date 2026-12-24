@@ -136,7 +136,7 @@ function SearchBox({ source }: { source: string }) {
         role="listbox"
         aria-label="Suggestions"
         hidden={!expanded}
-        className={`absolute inset-x-0 top-full z-40 mt-2 origin-top rounded border border-line bg-paper p-1.5 shadow-[0_16px_40px_rgb(0_0_0/0.6)] ${expanded ? 'pop' : ''}`}
+        className={`absolute inset-x-0 top-full z-40 mt-2 origin-top float rounded-[14px] p-1.5 ${expanded ? 'pop' : ''}`}
       >
         {suggestions.map((entry, i) => (
           <li
@@ -150,7 +150,7 @@ function SearchBox({ source }: { source: string }) {
               tabIndex={-1}
               onMouseEnter={() => setActive(i)}
               onClick={() => goTo(entry.to)}
-              className={`flex w-full items-center gap-3 rounded p-2 text-start ${i === active ? 'bg-surface' : ''}`}
+              className={`flex w-full items-center gap-3 rounded-lg p-2 text-start ${i === active ? 'bg-ink/10' : ''}`}
             >
               <Cover
                 src={entry.posterURL}

@@ -2,7 +2,6 @@ import { ReactNode, useState } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import About from './About';
 import Cover from './ui/Cover';
-import { AddIcon, CheckIcon } from './ui/icons';
 import { fallbackOf } from '../lib/pictures';
 import { SeriesItem, library } from '../lib/store';
 
@@ -35,10 +34,6 @@ function LibraryButton({
       onClick={toggle}
       className={`btn ${primary && !added ? 'btn-primary' : 'btn-quiet'} min-w-44`}
     >
-      <span aria-hidden className="swap">
-        <AddIcon data-off={added} />
-        <CheckIcon data-off={!added} />
-      </span>
       {added ? 'In library' : 'Add to library'}
     </button>
   );
@@ -117,12 +112,12 @@ export default function TitlePage({
             style={{ animationDelay: '60ms' }}
           >
             <h1
-              className={`line-clamp-3 font-bold leading-[1.1] tracking-[-0.02em] [overflow-wrap:anywhere] ${item.title.length > 36 ? 'text-3xl' : 'text-4xl xl:text-5xl'}`}
+              className={`line-clamp-3 pb-1.5 font-bold leading-[1.1] tracking-[-0.02em] [overflow-wrap:anywhere] ${item.title.length > 36 ? 'text-3xl' : 'text-4xl xl:text-5xl'}`}
             >
               <bdi>{item.title}</bdi>
             </h1>
             {altTitle && (
-              <p className="mt-2 truncate text-lg text-muted">
+              <p className="mt-0.5 truncate text-lg text-muted">
                 <bdi>{altTitle}</bdi>
               </p>
             )}

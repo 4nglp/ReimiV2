@@ -1,5 +1,3 @@
-import { NextIcon, PreviousIcon } from './icons';
-
 type PaginationProps = {
   page: number;
   /** Undefined while the source hasn't revealed how many pages it has */
@@ -33,7 +31,6 @@ export default function Pagination({ page, last, onChange }: PaginationProps) {
         onClick={() => onChange(page - 1)}
         className="btn btn-quiet me-2"
       >
-        <PreviousIcon aria-hidden className="-ms-1 h-4 w-4" />
         Previous
       </button>
       {visiblePages(page, last).map((n, i) =>
@@ -64,7 +61,6 @@ export default function Pagination({ page, last, onChange }: PaginationProps) {
         className="btn btn-quiet ms-2"
       >
         Next
-        <NextIcon aria-hidden className="-me-1 h-4 w-4" />
       </button>
     </nav>
   );

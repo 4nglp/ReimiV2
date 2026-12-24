@@ -1,7 +1,7 @@
 import { MouseEvent, useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Menu from '../ui/Menu';
-import { Going } from '../../lib/continue';
+import { Going, withNewest } from '../../lib/continue';
 
 const aboutOf = ({ kind, key }: Going) => {
   if (kind === 'manga') return 'All chapters';
@@ -25,7 +25,7 @@ export default function useContinueMenu() {
     setOpen({
       item,
       at: box
-        ? { x: box.left, y: box.bottom + 4 }
+        ? { x: box.left, y: box.bottom + 8 }
         : { x: e.clientX, y: e.clientY },
     });
   };
@@ -33,6 +33,8 @@ export default function useContinueMenu() {
   const menu = open && (
     <Menu
       at={open.at}
+      title={open.item.title}
+      detail={withNewest(open.item)}
       onClose={close}
       items={[
         {

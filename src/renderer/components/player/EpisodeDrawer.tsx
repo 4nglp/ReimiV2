@@ -1,6 +1,6 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import Cover from '../ui/Cover';
-import { CheckIcon, CloseIcon, SearchIcon } from '../ui/icons';
+import { CloseIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { episodeLabel, safeDecode } from '../../lib/text';
 
@@ -102,10 +102,6 @@ export default function EpisodeDrawer({
         </div>
         {eps.length > SEARCHABLE && (
           <div className="find relative mx-3 mb-2 flex h-11 shrink-0 items-center rounded-lg bg-surface">
-            <SearchIcon
-              aria-hidden
-              className="pointer-events-none absolute start-3 h-[18px] w-[18px] text-muted"
-            />
             <input
               type="text"
               inputMode="numeric"
@@ -114,7 +110,7 @@ export default function EpisodeDrawer({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={onKeyDown}
-              className="h-full min-w-0 flex-1 bg-transparent pe-3 ps-10 text-[15px] outline-none placeholder:text-muted"
+              className="h-full min-w-0 flex-1 bg-transparent px-4 text-[15px] outline-none placeholder:text-muted"
             />
           </div>
         )}
@@ -158,11 +154,7 @@ export default function EpisodeDrawer({
                       >
                         <bdi>{label}</bdi>
                         {finished && (
-                          <CheckIcon
-                            role="img"
-                            aria-label="Watched"
-                            className="h-4 w-4 shrink-0"
-                          />
+                          <span className="text-sm font-normal">Watched</span>
                         )}
                       </span>
                       <bdi className="line-clamp-2 text-sm text-muted">

@@ -1,13 +1,13 @@
 import { MouseEvent, ReactNode } from 'react';
-import { BackIcon, Icon, SettingsIcon } from './icons';
+import { BackIcon, Icon } from './icons';
 
 /* What floats over a video or a page, in the player and the reader */
 
 export const BAR_BUTTON =
-  'flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2.5 text-[15px] font-medium transition-colors duration-150 hover:bg-ink/15 active:bg-ink/25 disabled:pointer-events-none disabled:opacity-40';
+  'flex h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-3 text-[15px] font-medium transition-colors duration-150 hover:bg-ink/15 active:bg-ink/25 disabled:pointer-events-none disabled:opacity-40';
 
 export function BarButton({
-  icon: ButtonIcon,
+  icon: ButtonIcon = undefined,
   label,
   hint = label,
   keys = '',
@@ -15,13 +15,14 @@ export function BarButton({
   children = null,
   onClick,
 }: {
-  icon: Icon;
+  /** For the few that have no word */
+  icon?: Icon;
   label: string;
   /** The tooltip, where it can say more than the label */
   hint?: string;
   keys?: string;
   disabled?: boolean;
-  /** Shown beside the icon */
+  /** The word on it */
   children?: ReactNode;
   onClick: () => void;
 }) {
@@ -34,7 +35,7 @@ export function BarButton({
       onClick={onClick}
       className={BAR_BUTTON}
     >
-      <ButtonIcon aria-hidden className="h-6 w-6" />
+      {ButtonIcon && <ButtonIcon aria-hidden className="h-6 w-6" />}
       {children}
     </button>
   );
@@ -79,7 +80,6 @@ export function SettingsButton({
       onClick={onClick}
       className={BAR_BUTTON}
     >
-      <SettingsIcon aria-hidden className="h-6 w-6" />
       Settings
     </button>
   );

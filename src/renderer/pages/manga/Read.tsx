@@ -24,11 +24,8 @@ import {
 } from '../../components/ui/Bar';
 import { Corner, cornerOf } from '../../components/ui/Panel';
 import {
-  ChaptersIcon,
   ExitFullscreenIcon,
   FullscreenIcon,
-  SkipNextIcon,
-  SkipPreviousIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from '../../components/ui/icons';
@@ -336,7 +333,6 @@ function Reader({
           className={`bottom-full gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${bar(bottom)}`}
         >
           <BarButton
-            icon={SkipPreviousIcon}
             label="Previous chapter"
             hint={previous && chapterLabel(previous.title)}
             keys="V"
@@ -346,7 +342,6 @@ function Reader({
             Previous
           </BarButton>
           <BarButton
-            icon={SkipNextIcon}
             label="Next chapter"
             hint={next && chapterLabel(next.title)}
             keys="N"
@@ -381,7 +376,6 @@ function Reader({
             />
           </div>
           <BarButton
-            icon={ChaptersIcon}
             label="Chapters"
             keys="C"
             disabled={!details}

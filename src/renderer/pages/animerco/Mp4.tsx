@@ -31,15 +31,12 @@ import { Corner, cornerOf } from '../../components/ui/Panel';
 import { Message } from '../../components/ui/States';
 import {
   Back5Icon,
-  EpisodesIcon,
   ExitFullscreenIcon,
   Forward5Icon,
   FullscreenIcon,
   MutedIcon,
   PauseIcon,
   PlayIcon,
-  SkipNextIcon,
-  SkipPreviousIcon,
   VolumeIcon,
 } from '../../components/ui/icons';
 import { useLoad } from '../../lib/load';
@@ -548,12 +545,7 @@ export default function Mp4() {
     <SettingsButton open={!!settings} onClick={openSettings} />
   );
   const listButton = season && season.eps.length > 1 && (
-    <BarButton
-      icon={EpisodesIcon}
-      label="Episodes"
-      keys="E"
-      onClick={() => setListing(true)}
-    >
+    <BarButton label="Episodes" keys="E" onClick={() => setListing(true)}>
       Episodes
     </BarButton>
   );
@@ -604,7 +596,6 @@ export default function Mp4() {
             {heading}
             {previous && (
               <BarButton
-                icon={SkipPreviousIcon}
                 label="Previous episode"
                 keys="V"
                 onClick={() => open(previous)}
@@ -614,7 +605,6 @@ export default function Mp4() {
             )}
             {next && (
               <BarButton
-                icon={SkipNextIcon}
                 label="Next episode"
                 keys="N"
                 onClick={() => open(next)}
@@ -872,7 +862,6 @@ export default function Mp4() {
             <span className="flex-1" />
             {previous && (
               <BarButton
-                icon={SkipPreviousIcon}
                 label="Previous episode"
                 keys="V"
                 onClick={() => open(previous)}
@@ -882,7 +871,6 @@ export default function Mp4() {
             )}
             {next && (
               <BarButton
-                icon={SkipNextIcon}
                 label="Next episode"
                 keys="N"
                 onClick={() => open(next)}

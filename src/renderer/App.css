@@ -187,18 +187,47 @@
     animation: skeleton 1.4s ease-in-out infinite alternate;
   }
 
-  /* Popovers and dialogs: enter from slightly smaller, leave the same way. */
+  /* What floats over a page */
+  .float {
+    border: 1px solid rgb(var(--ink) / 0.12);
+    background: rgb(var(--surface));
+    box-shadow:
+      0 20px 50px rgb(0 0 0 / 0.55),
+      0 4px 12px rgb(0 0 0 / 0.35);
+  }
+
+  /* Popovers grow out of where they were opened, and go back faster. */
   .pop {
     transition:
-      opacity 160ms theme('transitionTimingFunction.out'),
-      transform 160ms theme('transitionTimingFunction.out');
+      opacity 180ms theme('transitionTimingFunction.out'),
+      transform 220ms theme('transitionTimingFunction.out');
   }
 
   @starting-style {
     .pop {
       opacity: 0;
-      transform: scale(0.97);
+      transform: scale(0.92);
     }
+  }
+
+  .pop[data-closing] {
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.97);
+    transition-duration: 130ms;
+  }
+
+  /* Its rows follow one after another. */
+  .menu-row {
+    animation: row-in 220ms theme('transitionTimingFunction.out') backwards;
+    animation-delay: calc(var(--row, 0) * 22ms);
+  }
+
+  /* A menu's button stays lit while it is open, whatever it does on hover. */
+  [data-menu][aria-expanded='true'] {
+    color: rgb(var(--paper)) !important;
+    background: rgb(var(--ink)) !important;
+    opacity: 1 !important;
   }
 
   dialog.sheet {
@@ -253,9 +282,10 @@
     }
   }
 
-  /* Books slide up onto the shelf one after another when it first appears. */
-  .book-in {
-    animation: book-in 500ms theme('transitionTimingFunction.out') backwards;
+  /* How long a banner stays before it moves on */
+  .roll {
+    transform-origin: left;
+    animation: line-in 5s linear both;
   }
 
   .rise-in {
@@ -305,23 +335,6 @@
     animation: row-in 220ms theme('transitionTimingFunction.out') backwards;
   }
 
-  /* Two icons in one place; the one that applies replaces the other. */
-  .swap {
-    @apply relative h-[18px] w-[18px] shrink-0;
-  }
-
-  .swap > * {
-    @apply absolute inset-0 h-full w-full;
-    transition:
-      opacity 160ms theme('transitionTimingFunction.out'),
-      transform 160ms theme('transitionTimingFunction.out');
-  }
-
-  .swap > [data-off='true'] {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-
   /* The player is looking for a video; there is no telling how long. */
   .sweep {
     animation: sweep 1.2s ease-in-out infinite alternate;
@@ -346,13 +359,6 @@
 @keyframes sweep {
   to {
     transform: translateX(200%);
-  }
-}
-
-@keyframes book-in {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
   }
 }
 
@@ -443,10 +449,10 @@
     transform: none;
   }
 
-  .book-in,
   .line-in,
   .page-in,
   .ring-in,
+  .menu-row,
   .row-in,
   .rise-in {
     animation-name: fade-in;
@@ -455,11 +461,6 @@
   .turn > * {
     transition-property: opacity;
     transform: none;
-  }
-
-  .swap > * {
-    transition-property: opacity;
-    transform: none !important;
   }
 
   .find::after {

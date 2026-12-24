@@ -1,6 +1,5 @@
 import ChapterCard from './ChapterCard';
 import Cover from '../ui/Cover';
-import { NextIcon } from '../ui/icons';
 import { ChapterLink } from '../../types';
 import { chapterLabel, splitChapterTitle } from '../../lib/text';
 
@@ -44,7 +43,6 @@ export default function ChapterEnd({
           {next && (
             <button type="button" className="btn btn-primary" onClick={onNext}>
               Next chapter
-              <NextIcon aria-hidden className="-me-1 h-4 w-4" />
             </button>
           )}
           <button

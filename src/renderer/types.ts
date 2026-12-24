@@ -42,6 +42,14 @@ export type MangaEntry = {
   status?: string;
   description?: string;
   type?: string;
+  /* Only on the ones a site puts forward */
+  bannerURL?: string;
+  largeCoverURL?: string;
+  genres?: string[];
+  score?: string;
+  pubYear?: string;
+  /** The anime made from it, by its number on MyAnimeList */
+  animeId?: number;
 };
 export type MangaInfo = {
   title: string;

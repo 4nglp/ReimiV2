@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Cover from '../ui/Cover';
-import { PlayIcon } from '../ui/icons';
 
 /** Seconds between the end of an episode and the next one */
 const COUNTDOWN = 8;
@@ -61,7 +60,6 @@ export default function NextUp({
             onClick={onPlay}
             className="btn btn-primary h-9 gap-1.5 px-3.5 text-sm"
           >
-            <PlayIcon aria-hidden className="h-4 w-4" />
             Play
           </button>
           <button

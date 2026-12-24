@@ -1,4 +1,11 @@
-import { MouseEvent, ReactNode, useEffect, useMemo, useState } from 'react';
+import {
+  MouseEvent,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import Menu, { MenuItem } from './Menu';
 import useUndo from './Toast';
@@ -75,6 +82,7 @@ export default function useMarks({
   } | null>(null);
   const [range, setRange] = useState<Range | null>(null);
   const [hovered, setHovered] = useState('');
+  const closeMenu = useCallback(() => setOpen(null), []);
   const { say, toast } = useUndo();
   const index = useMemo(
     () => new Map(rows.map(({ key }, i) => [key, i])),
@@ -218,11 +226,22 @@ export default function useMarks({
     ];
   };
 
+  const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
+  const titleOf = (key?: string) => {
+    if (key === undefined) return `All ${many}`;
+    const { number = '' } = rows[index.get(key) ?? -1] ?? {};
+    return `${capital(one)} ${number}`.trim();
+  };
+  const detailOf = (key?: string) => {
+    if (key === undefined) return `${done.size} of ${rows.length} ${state}`;
+    return capital(done.has(key) ? state : named(false));
+  };
+
   const menuAt = (e: MouseEvent) => {
     e.preventDefault();
     const target = e.target as Element;
     const button = target.closest('[data-menu]')?.getBoundingClientRect();
-    if (button) return { x: button.left, y: button.bottom + 4 };
+    if (button) return { x: button.left, y: button.bottom + 8 };
     if (e.clientX || e.clientY) return { x: e.clientX, y: e.clientY };
     // The menu key has no pointer to open at.
     const box = target.getBoundingClientRect();
@@ -253,7 +272,7 @@ export default function useMarks({
       <div
         role="dialog"
         aria-label={`Choose ${many}`}
-        className="rise-in fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-4 rounded-xl border border-line bg-surface py-2.5 pe-2.5 ps-5 text-[15px] shadow-[0_16px_40px_rgb(0_0_0/0.6)]"
+        className="rise-in float fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-4 rounded-2xl py-2.5 pe-2.5 ps-5 text-[15px]"
       >
         <NumberField
           label="From"
@@ -281,7 +300,7 @@ export default function useMarks({
                 mark(picked, on);
                 stop();
               }}
-              className={`btn ${on ? 'btn-primary' : 'bg-line hover:bg-ink/20'}`}
+              className={`btn ${on ? 'btn-primary' : 'bg-ink/10 hover:bg-ink/20'}`}
             >
               Mark as {named(on)}
             </button>
@@ -302,7 +321,13 @@ export default function useMarks({
   const overlays: ReactNode = (
     <>
       {open && (
-        <Menu at={open.at} onClose={() => setOpen(null)} items={itemsOf()} />
+        <Menu
+          at={open.at}
+          title={titleOf(open.key)}
+          detail={detailOf(open.key)}
+          onClose={closeMenu}
+          items={itemsOf()}
+        />
       )}
       {/* In the same place */}
       {bar || toast}
@@ -314,6 +339,7 @@ export default function useMarks({
     /** Highlighted: in the range, or its menu is open */
     isPicked: (key: string) => inRange(key) || open?.key === key,
     picking: !!range,
+    allOpen: !!open && open.key === undefined,
     openAll: (e: MouseEvent) => setOpen({ at: menuAt(e) }),
     overlays,
   };

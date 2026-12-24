@@ -8,7 +8,7 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import useMarks, { OnMark } from '../ui/useMarks';
 import Segmented from '../ui/Segmented';
-import { CheckIcon, CloseIcon, MoreIcon, SearchIcon } from '../ui/icons';
+import { CloseIcon, MoreIcon } from '../ui/icons';
 import { readNext } from '../../lib/continue';
 import useReorder from '../../lib/reorder';
 import { Progress, prefs } from '../../lib/store';
@@ -88,9 +88,7 @@ function ChapterRow({
       </span>
     );
   } else if (read) {
-    state = (
-      <CheckIcon role="img" aria-label="Read" className="h-4 w-4 shrink-0" />
-    );
+    state = <span className="shrink-0 text-sm">Read</span>;
   }
   const quiet = read && !stopped && !target;
 
@@ -163,7 +161,7 @@ export default function Chapters({
   const going = saved && readNext(saved);
   const caughtUp = !!going?.total && going.page >= going.total;
   const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
-  const { rowProps, isPicked, picking, openAll, overlays } = useMarks({
+  const { rowProps, isPicked, picking, openAll, allOpen, overlays } = useMarks({
     rows: oldestFirst,
     done: read,
     words: { one: 'chapter', many: 'chapters', state: 'read' },
@@ -244,6 +242,7 @@ export default function Chapters({
               aria-label="Mark chapters"
               title="Mark chapters"
               aria-haspopup="menu"
+              aria-expanded={allOpen}
               onClick={openAll}
               className="btn btn-quiet btn-icon"
             >
@@ -256,10 +255,6 @@ export default function Chapters({
       {rows.length > SEARCHABLE && (
         <div className="sticky top-0 z-20 -mx-1 bg-paper px-1 py-3">
           <div className="find relative flex h-12 items-center rounded-lg bg-surface">
-            <SearchIcon
-              aria-hidden
-              className="pointer-events-none absolute start-4 h-[18px] w-[18px] text-muted"
-            />
             <input
               ref={input}
               type="text"
@@ -269,7 +264,7 @@ export default function Chapters({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={onKeyDown}
-              className="h-full min-w-0 flex-1 bg-transparent pe-4 ps-11 outline-none placeholder:text-muted"
+              className="h-full min-w-0 flex-1 bg-transparent px-4 outline-none placeholder:text-muted"
             />
             {filter && (
               <>

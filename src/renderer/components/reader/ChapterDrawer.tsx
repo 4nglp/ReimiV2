@@ -1,5 +1,5 @@
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckIcon, CloseIcon, SearchIcon } from '../ui/icons';
+import { CloseIcon } from '../ui/icons';
 import { ChapterLink } from '../../types';
 import {
   chapterLabel,
@@ -100,10 +100,6 @@ export default function ChapterDrawer({
         </div>
         {chapters.length > SEARCHABLE && (
           <div className="find relative mx-3 mb-2 flex h-11 shrink-0 items-center rounded-lg bg-surface">
-            <SearchIcon
-              aria-hidden
-              className="pointer-events-none absolute start-3 h-[18px] w-[18px] text-muted"
-            />
             <input
               type="text"
               inputMode="search"
@@ -112,7 +108,7 @@ export default function ChapterDrawer({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={onKeyDown}
-              className="h-full min-w-0 flex-1 bg-transparent pe-3 ps-10 text-[15px] outline-none placeholder:text-muted"
+              className="h-full min-w-0 flex-1 bg-transparent px-4 text-[15px] outline-none placeholder:text-muted"
             />
           </div>
         )}
@@ -135,13 +131,7 @@ export default function ChapterDrawer({
                   <bdi className="max-w-[60%] shrink-0 truncate font-semibold tabular-nums">
                     {label}
                   </bdi>
-                  {finished && (
-                    <CheckIcon
-                      role="img"
-                      aria-label="Read"
-                      className="h-4 w-4 shrink-0"
-                    />
-                  )}
+                  {finished && <span className="shrink-0 text-sm">Read</span>}
                   {active && (
                     <span className="shrink-0 text-sm tabular-nums">
                       {position}

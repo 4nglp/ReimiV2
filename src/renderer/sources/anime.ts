@@ -134,6 +134,7 @@ export async function getFeatured(): Promise<AnimeSeason[]> {
       path: season.path,
       series: season.series,
       eps: season.eps,
+      malId: season.malId,
     })),
     complete && seasons.length === paths.length,
   );

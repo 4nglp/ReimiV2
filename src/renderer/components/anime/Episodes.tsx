@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import EpisodeCard from './EpisodeCard';
 import useMarks, { OnMark } from '../ui/useMarks';
 import Segmented from '../ui/Segmented';
-import { MoreIcon, SearchIcon } from '../ui/icons';
+import { MoreIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { Watching, prefs } from '../../lib/store';
 import { countEpisodes, episodeLabel, safeDecode } from '../../lib/text';
@@ -56,7 +56,7 @@ export default function Episodes({
     [rows, episodeOrder],
   );
   const watched = new Set(saved?.watched);
-  const { rowProps, isPicked, picking, openAll, overlays } = useMarks({
+  const { rowProps, isPicked, picking, openAll, allOpen, overlays } = useMarks({
     rows,
     done: watched,
     words: { one: 'episode', many: 'episodes', state: 'watched' },
@@ -106,10 +106,6 @@ export default function Episodes({
         </h2>
         {rows.length > SEARCHABLE && (
           <div className="find relative">
-            <SearchIcon
-              aria-hidden
-              className="pointer-events-none absolute start-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted"
-            />
             <input
               type="text"
               inputMode="numeric"
@@ -123,7 +119,7 @@ export default function Episodes({
                 e.preventDefault();
                 setFilter('');
               }}
-              className="h-11 w-48 rounded-lg bg-surface pe-3 ps-10 text-[15px] outline-none placeholder:text-muted"
+              className="h-11 w-48 rounded-lg bg-surface px-4 text-[15px] outline-none placeholder:text-muted"
             />
           </div>
         )}
@@ -148,6 +144,7 @@ export default function Episodes({
             aria-label="Mark episodes"
             title="Mark episodes"
             aria-haspopup="menu"
+            aria-expanded={allOpen}
             onClick={openAll}
             className="btn btn-quiet btn-icon -ms-2"
           >

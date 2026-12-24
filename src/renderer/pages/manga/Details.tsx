@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Chapters from '../../components/manga/Chapters';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
-import { MangaActiveIcon } from '../../components/ui/icons';
 import { LoadError, Message } from '../../components/ui/States';
 import { readNext } from '../../lib/continue';
 import { useLoad } from '../../lib/load';
@@ -76,7 +75,6 @@ function Loaded({
             to={`${base}/${going ? encodeURIComponent(going.chapterPath) : first.path}`}
             className="btn btn-primary"
           >
-            <MangaActiveIcon aria-hidden className="h-5 w-5" />
             {going ? (
               <span>
                 {going.total > 0 && going.page >= going.total

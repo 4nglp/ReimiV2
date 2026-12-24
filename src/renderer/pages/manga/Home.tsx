@@ -1,21 +1,28 @@
 import { useParams } from 'react-router-dom';
+import { BannerSkeleton } from '../../components/banner/Banner';
+import Featured, { Feature } from '../../components/banner/Featured';
 import ContinueReading from '../../components/manga/ContinueReading';
 import LatestUpdates from '../../components/manga/LatestUpdates';
-import Shelf, { Book, ShelfSkeleton } from '../../components/Shelf';
 import { Message } from '../../components/ui/States';
 import { useLoad } from '../../lib/load';
 import { chapterLabel } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { MangaEntry } from '../../types';
 
-function toBook(id: string, entry: MangaEntry): Book {
+function toFeature(id: string, entry: MangaEntry): Feature {
   const newest = entry.chapters?.[0];
   return {
-    to: `/${id}/manga/${entry.path}`,
+    key: entry.path,
     title: entry.title,
-    posterURL: entry.posterUrl,
-    byline: entry.author,
+    about: `/${id}/manga/${entry.path}`,
+    aboutLabel: 'all chapters',
+    coverURL: entry.posterUrl,
+    largeCoverURL: entry.largeCoverURL,
+    bannerURL: entry.bannerURL,
+    animeId: entry.animeId,
     description: entry.description,
+    facts: [entry.type, entry.status, entry.pubYear, entry.score],
+    genres: entry.genres ?? [],
     newest: newest?.path
       ? {
           to: `/${id}/read/${entry.path}/${newest.path}`,
@@ -31,17 +38,17 @@ function SourceHome({ id }: { id: string }) {
 
   return (
     <div className="pb-16">
-      <div className="px-8 pt-4">
+      <div className="px-8 pt-6">
         {pinned.data && pinned.data.length > 0 && (
-          <Shelf
+          <Featured
             heading={`Popular on ${source.name}`}
-            books={pinned.data.map((entry) => toBook(id, entry))}
-            open="View chapters"
+            items={pinned.data.map((entry) => toFeature(id, entry))}
+            kind="manga"
             verb="Read"
           />
         )}
         {/* If this fails the updates below fail too, and say so once. */}
-        {!pinned.data && !pinned.error && <ShelfSkeleton />}
+        {!pinned.data && !pinned.error && <BannerSkeleton />}
         <ContinueReading source={id} />
       </div>
       <LatestUpdates source={id} />

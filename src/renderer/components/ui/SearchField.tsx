@@ -1,5 +1,5 @@
 import { InputHTMLAttributes, RefObject, forwardRef, useEffect } from 'react';
-import { CloseIcon, SearchIcon } from './icons';
+import { CloseIcon } from './icons';
 
 /** `/` goes to the search field from anywhere on the page */
 export function useSlash(input: RefObject<HTMLInputElement>) {
@@ -36,11 +36,7 @@ export const SearchField = forwardRef<
         ref={ref}
         // eslint-disable-next-line react/jsx-props-no-spreading
         {...props}
-        className="field peer h-10 w-full bg-surface/90 pe-12 ps-11"
-      />
-      <SearchIcon
-        aria-hidden
-        className="pointer-events-none absolute start-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted transition-colors duration-150 peer-focus:text-ink"
+        className="field peer h-10 w-full bg-surface/90 pe-12 ps-4"
       />
       {filled ? (
         <button

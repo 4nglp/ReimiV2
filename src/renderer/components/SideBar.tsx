@@ -4,19 +4,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import CategoryDialog from './CategoryDialog';
 import Cover from './ui/Cover';
 import Menu from './ui/Menu';
-import {
-  AddIcon,
-  CategoryActiveIcon,
-  CategoryIcon,
-  DownloadsActiveIcon,
-  DownloadsIcon,
-  Icon,
-  LibraryActiveIcon,
-  LibraryIcon,
-  MoreIcon,
-  SettingsActiveIcon,
-  SettingsIcon,
-} from './ui/icons';
+import { AddIcon, MoreIcon } from './ui/icons';
 import {
   categories,
   hideProgress,
@@ -37,34 +25,20 @@ const ARABIC = (
   </abbr>
 );
 
-/** An outline and its filled twin, for when the page is open */
-type IconPair = [Icon, Icon];
-
-const icons = {
-  library: [LibraryIcon, LibraryActiveIcon],
-  category: [CategoryIcon, CategoryActiveIcon],
-  downloads: [DownloadsIcon, DownloadsActiveIcon],
-  settings: [SettingsIcon, SettingsActiveIcon],
-} satisfies Record<string, IconPair>;
-
 function Item({
   to,
-  icon,
   children,
   note,
   end,
   className = '',
 }: {
   to: string;
-  /** Sources go without */
-  icon?: keyof typeof icons;
   children: ReactNode;
   /** Said quietly at the end of the row */
   note?: ReactNode;
   end?: boolean;
   className?: string;
 }) {
-  const [Outline, Filled] = icon ? icons[icon] : [];
   return (
     <NavLink
       to={to}
@@ -77,21 +51,11 @@ function Item({
         } ${className}`
       }
     >
-      {({ isActive }) => (
-        <>
-          {Outline && !isActive && (
-            <Outline aria-hidden className="h-5 w-5 shrink-0" />
-          )}
-          {Filled && isActive && (
-            <Filled aria-hidden className="h-5 w-5 shrink-0" />
-          )}
-          <span className="min-w-0 flex-1 truncate">{children}</span>
-          {!!note && (
-            <span className="text-xs font-normal tabular-nums text-muted">
-              {note}
-            </span>
-          )}
-        </>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {!!note && (
+        <span className="text-xs font-normal tabular-nums text-muted">
+          {note}
+        </span>
       )}
     </NavLink>
   );
@@ -142,7 +106,7 @@ function Recent() {
     setMenu({
       key,
       at: box
-        ? { x: box.left, y: box.bottom + 4 }
+        ? { x: box.left, y: box.bottom + 8 }
         : { x: e.clientX, y: e.clientY },
     });
   };
@@ -194,6 +158,7 @@ function Recent() {
               data-menu
               aria-label={`More for ${item.title}`}
               aria-haspopup="menu"
+              aria-expanded={open}
               onClick={(e) => openMenu(e, key)}
               className={`absolute bottom-1.5 end-2 flex h-6 w-6 items-center justify-center rounded text-muted transition-colors hover:bg-line hover:text-ink focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 ${open ? '' : 'opacity-0'}`}
             >
@@ -207,6 +172,7 @@ function Recent() {
         createPortal(
           <Menu
             at={menu.at}
+            title={items.find(([key]) => key === menu.key)?.[1].title}
             onClose={closeMenu}
             items={[
               {
@@ -246,7 +212,7 @@ export default function SideBar() {
       </div>
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)] [scrollbar-width:none]">
-          <Item to="/" end icon="library" note={series.length}>
+          <Item to="/" end note={series.length}>
             Library
           </Item>
 
@@ -282,7 +248,6 @@ export default function SideBar() {
             {names.map((name) => (
               <Item
                 key={name}
-                icon="category"
                 to={`/category/${encodeURIComponent(name)}`}
                 note={
                   series.filter((item) => item.categories?.includes(name))
@@ -304,12 +269,8 @@ export default function SideBar() {
         </div>
 
         <div className="flex shrink-0 flex-col gap-0.5 px-3 pb-3 pt-2">
-          <Item to="/downloads" icon="downloads">
-            Downloads
-          </Item>
-          <Item to="/settings" icon="settings">
-            Settings
-          </Item>
+          <Item to="/downloads">Downloads</Item>
+          <Item to="/settings">Settings</Item>
         </div>
       </nav>
       <CategoryDialog

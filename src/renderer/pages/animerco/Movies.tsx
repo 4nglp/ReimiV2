@@ -1,6 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
 import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
-import { PlayIcon } from '../../components/ui/icons';
 import { LoadError } from '../../components/ui/States';
 import { useLoad } from '../../lib/load';
 import { resumeTime, playTime } from '../../lib/watching';
@@ -55,7 +54,6 @@ export default function Movies() {
           }
           className="btn btn-primary"
         >
-          <PlayIcon aria-hidden className="h-5 w-5" />
           {time ? `Continue from ${playTime(time)}` : 'Watch movie'}
         </Link>
       }

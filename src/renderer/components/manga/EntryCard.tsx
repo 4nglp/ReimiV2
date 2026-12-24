@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
-import { BookmarkIcon, CheckIcon } from '../ui/icons';
 import { readNext } from '../../lib/continue';
 import { progress } from '../../lib/store';
 import { chapterLabel, safeDecode, shortDate } from '../../lib/text';
@@ -77,13 +76,8 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
         </Link>
         {place && (
           <span
-            className={`pointer-events-none absolute bottom-2 start-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-black/80 py-1 pe-2.5 ps-2 text-[13px] font-semibold leading-5 transition-opacity duration-150 ${links.length || going ? 'group-focus-within:opacity-0 group-hover:opacity-0' : ''}`}
+            className={`pointer-events-none absolute bottom-2 start-2 flex max-w-[calc(100%-16px)] rounded-md bg-black/80 px-2.5 py-1 text-[13px] font-semibold leading-5 transition-opacity duration-150 ${links.length || going ? 'group-focus-within:opacity-0 group-hover:opacity-0' : ''}`}
           >
-            {caughtUp ? (
-              <CheckIcon aria-hidden className="h-4 w-4 shrink-0" />
-            ) : (
-              <BookmarkIcon aria-hidden className="h-4 w-4 shrink-0" />
-            )}
             <bdi className="truncate">
               {going ? chapterLabel(going.chapterTitle) : 'Caught up'}
             </bdi>
@@ -99,11 +93,7 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
                 <bdi className="truncate">
                   {chapterLabel(going.chapterTitle)}
                 </bdi>
-                <BookmarkIcon
-                  role="img"
-                  aria-label="Where you are"
-                  className="h-4 w-4 shrink-0"
-                />
+                <span className="shrink-0 opacity-70">Continue</span>
               </QuickLink>
             )}
             {links.map((chapter) => (
@@ -114,11 +104,7 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
               >
                 <bdi className="truncate">{chapterLabel(chapter.title)}</bdi>
                 {isRead(chapter) && (
-                  <CheckIcon
-                    role="img"
-                    aria-label="Read"
-                    className="h-4 w-4 shrink-0"
-                  />
+                  <span className="shrink-0 opacity-70">Read</span>
                 )}
               </QuickLink>
             ))}

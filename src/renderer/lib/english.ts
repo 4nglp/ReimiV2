@@ -204,6 +204,12 @@ export const withAniListEntry = (
   author: media?.author || latin(entry.author),
   status: media?.status || latin(entry.status),
   description: media?.description || latin(entry.description),
+  type: media?.type || entry.type,
+  bannerURL: media?.banner,
+  genres: media?.genres,
+  score: media?.score,
+  pubYear: media?.year,
+  animeId: media?.animeId || undefined,
 });
 
 export const withAniListDetails = (

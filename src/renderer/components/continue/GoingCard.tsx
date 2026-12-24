@@ -118,8 +118,9 @@ export function ProgressCard({
           data-menu
           aria-label={`More for ${title}`}
           aria-haspopup="menu"
+          aria-expanded={menuOpen}
           onClick={onMenu}
-          className={`absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 transition-opacity duration-150 hover:bg-black focus-visible:opacity-100 group-hover:opacity-100 peer-focus-visible:opacity-100 ${menuOpen ? '' : 'opacity-0'}`}
+          className={`absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 transition-[opacity,color,background-color,transform] duration-150 hover:bg-ink hover:text-paper active:scale-95 focus-visible:opacity-100 group-hover:opacity-100 peer-focus-visible:opacity-100 ${menuOpen ? '' : 'opacity-0'}`}
         >
           <MoreIcon aria-hidden className="h-5 w-5" />
         </button>

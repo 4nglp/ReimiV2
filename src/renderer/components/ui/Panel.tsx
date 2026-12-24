@@ -6,12 +6,11 @@ import {
   useRef,
   useState,
 } from 'react';
-import { BackIcon, NextIcon } from './icons';
 
 /* The settings panel, in the player and the reader */
 
 export const ROW =
-  'flex h-11 w-full items-center gap-3 rounded-lg px-3 text-start text-[15px] transition-colors duration-150 hover:bg-line';
+  'flex h-11 w-full items-center gap-3 rounded-lg px-3 text-start text-[15px] transition-colors duration-150 hover:bg-ink/10';
 
 const WIDTH = 372;
 
@@ -52,13 +51,13 @@ function Shortcuts({
         onClick={onBack}
         className={`${ROW} mb-1 font-semibold`}
       >
-        <BackIcon aria-hidden className="h-[18px] w-[18px]" />
         Shortcuts
+        <span className="ms-auto text-sm font-normal text-muted">Back</span>
       </button>
       {groups.map((group) => (
         <dl
           key={group[0].what}
-          className="border-t border-line px-3 py-2 text-[15px]"
+          className="border-t border-ink/10 px-3 py-2 text-[15px]"
         >
           {group.map(({ what, keys }) => (
             <div
@@ -84,7 +83,7 @@ function Shortcuts({
           ))}
         </dl>
       ))}
-      <p className="border-t border-line px-3 pb-1.5 pt-3 text-sm text-muted">
+      <p className="border-t border-ink/10 px-3 pb-1.5 pt-3 text-sm text-muted">
         {hint}
       </p>
     </section>
@@ -106,14 +105,14 @@ export function Choice<T extends string | number>({
   return (
     <section aria-label={label} className="mb-2 px-1 pt-1">
       <h2 className="mb-2 px-2 text-sm text-muted">{label}</h2>
-      <div className="flex rounded-lg bg-paper p-1">
+      <div className="flex rounded-lg bg-black/50 p-1">
         {options.map((option) => (
           <button
             key={option.value}
             type="button"
             aria-pressed={option.value === value}
             onClick={() => onChange(option.value)}
-            className={`h-9 min-w-0 flex-1 rounded-md text-sm tabular-nums transition-colors ${option.value === value ? 'bg-ink font-medium text-paper' : 'hover:bg-line'}`}
+            className={`h-9 min-w-0 flex-1 rounded-md text-sm tabular-nums transition-colors ${option.value === value ? 'bg-ink font-medium text-paper' : 'hover:bg-ink/10'}`}
           >
             {option.label}
           </button>
@@ -183,7 +182,7 @@ export default function Panel({
         transformOrigin: position.origin,
       }}
       onWheel={(e) => e.stopPropagation()}
-      className="pop fixed z-50 max-h-[calc(100vh-24px)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-2 shadow-[0_16px_40px_rgb(0_0_0/0.6)] outline-none"
+      className="pop float fixed z-50 max-h-[calc(100vh-24px)] overflow-y-auto overscroll-contain rounded-2xl p-2 outline-none"
     >
       {helping && shortcuts ? (
         <Shortcuts
@@ -195,17 +194,13 @@ export default function Panel({
         <>
           {children}
           {shortcuts && (
-            <div className="-mx-2 mt-2 border-t border-line px-2 pt-2">
+            <div className="-mx-2 mt-2 border-t border-ink/10 px-2 pt-2">
               <button
                 type="button"
                 onClick={() => setHelping(true)}
                 className={ROW}
               >
                 Shortcuts
-                <NextIcon
-                  aria-hidden
-                  className="ms-auto h-[18px] w-[18px] text-muted"
-                />
               </button>
             </div>
           )}

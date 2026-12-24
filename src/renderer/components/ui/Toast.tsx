@@ -29,7 +29,7 @@ export default function useUndo() {
         role="status"
         onMouseEnter={() => setHeld(true)}
         onMouseLeave={() => setHeld(false)}
-        className="rise-in fixed inset-x-0 bottom-6 z-50 mx-auto flex h-12 w-fit items-center gap-2 rounded-lg border border-line bg-surface pe-1.5 ps-4 text-[15px] shadow-[0_16px_40px_rgb(0_0_0/0.6)]"
+        className="rise-in float fixed inset-x-0 bottom-6 z-50 mx-auto flex h-12 w-fit items-center gap-2 rounded-[14px] pe-1.5 ps-4 text-[15px]"
       >
         {message.text}
         <button
@@ -38,7 +38,7 @@ export default function useUndo() {
             message.undo();
             setMessage(null);
           }}
-          className="h-9 rounded-md px-3 font-semibold transition-colors duration-150 hover:bg-line"
+          className="h-9 rounded-lg px-3 font-semibold transition-colors duration-150 hover:bg-ink hover:text-paper"
         >
           Undo
         </button>

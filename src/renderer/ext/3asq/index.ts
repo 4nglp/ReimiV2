@@ -83,6 +83,7 @@ export async function getPinnedEntries(): Promise<MangaEntry[]> {
         title: text(link),
         path: lastSegment(link?.getAttribute('href')),
         posterUrl: thumb ? getCoverURL(thumb, 480) : '',
+        largeCoverURL: thumb ? getCoverURL(thumb, 1000) : undefined,
         chapters: getChapterLinks(item),
       };
     })

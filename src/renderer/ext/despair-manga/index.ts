@@ -172,6 +172,7 @@ export async function getPinnedEntries(): Promise<MangaEntry[]> {
     .map((series) => ({
       ...toEntry(series),
       posterUrl: coverOf(series, 512),
+      largeCoverURL: coverOf(series, 768),
       description: series.synopsis || undefined,
     }));
 }

@@ -7,9 +7,9 @@ import Dialog from '../components/ui/Dialog';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
-import { RemoveIcon } from '../components/ui/icons';
+import useUndo from '../components/ui/Toast';
 import { normalize } from '../lib/anilist';
-import { isAnime, usePlaces } from '../lib/continue';
+import { isAnime, usePlaces, withNewest } from '../lib/continue';
 import { useRefreshed } from '../lib/marks';
 import { sharp } from '../lib/pictures';
 import {
@@ -121,7 +121,7 @@ export default function Library() {
     at: { x: number; y: number };
   } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<SeriesItem | null>(null);
+  const { say, toast } = useUndo();
   const [deleting, setDeleting] = useState(false);
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -170,6 +170,20 @@ export default function Library() {
     });
   };
 
+  const menuPlace = menu && placeOf(menu.item);
+
+  const remove = (item: SeriesItem) => {
+    const at = all.findIndex(({ path }) => path === item.path);
+    library.update((list) => list.filter(({ path }) => path !== item.path));
+    say('Removed from your library', () =>
+      library.update((list) =>
+        list.some(({ path }) => path === item.path)
+          ? list
+          : [...list.slice(0, at), item, ...list.slice(at)],
+      ),
+    );
+  };
+
   const openMenu = (e: MouseEvent, item: SeriesItem) => {
     e.preventDefault();
     const button = (e.target as HTMLElement).closest('[data-menu]');
@@ -177,7 +191,7 @@ export default function Library() {
     setMenu({
       item,
       at: box
-        ? { x: box.left, y: box.bottom + 4 }
+        ? { x: box.left, y: box.bottom + 8 }
         : { x: e.clientX, y: e.clientY },
     });
   };
@@ -224,7 +238,6 @@ export default function Library() {
             onClick={() => setDeleting(true)}
             className="btn btn-quiet"
           >
-            <RemoveIcon aria-hidden className="h-5 w-5" />
             Delete category
           </button>
         )}
@@ -304,6 +317,8 @@ export default function Library() {
       {menu && (
         <Menu
           at={menu.at}
+          title={menu.item.title}
+          detail={menuPlace ? withNewest(menuPlace) : 'Not started'}
           onClose={closeMenu}
           items={[
             {
@@ -312,7 +327,8 @@ export default function Library() {
             },
             {
               label: 'Remove from library',
-              onSelect: () => setRemoving(menu.item),
+              hold: true,
+              onSelect: () => remove(menu.item),
             },
           ]}
         />
@@ -320,38 +336,7 @@ export default function Library() {
 
       <CategoriesDialog path={editing} onClose={() => setEditing(null)} />
 
-      <Dialog
-        open={!!removing}
-        onClose={() => setRemoving(null)}
-        title="Remove from library"
-      >
-        <p className="mb-6 leading-7 text-muted">
-          <bdi className="text-ink">{removing?.title}</bdi> will leave your
-          library and its categories. Your reading progress is kept.
-        </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              library.update((list) =>
-                list.filter((item) => item.path !== removing?.path),
-              );
-              setRemoving(null);
-            }}
-          >
-            Remove
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={() => setRemoving(null)}
-          >
-            Cancel
-          </button>
-        </div>
-      </Dialog>
-
+      {toast}
       <Dialog
         open={deleting}
         onClose={() => setDeleting(false)}

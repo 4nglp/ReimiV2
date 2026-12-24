@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
-import { CheckIcon, PlayIcon } from '../ui/icons';
 import { Opening } from '../../types';
 
 type EpisodeCardProps = {
@@ -41,14 +40,6 @@ export default function EpisodeCard({
           title={title}
           className={`${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full [&>img]:group-hover:scale-105 ${watched ? 'opacity-50' : ''}`}
         />
-        {wide && (
-          <span
-            aria-hidden
-            className="absolute bottom-3 start-3 flex h-10 w-10 items-center justify-center rounded-full bg-ink text-paper opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-          >
-            <PlayIcon className="h-5 w-5" />
-          </span>
-        )}
         {badge && (
           <span className="absolute start-2 top-2 rounded bg-ink px-2 py-0.5 text-[13px] font-semibold text-paper">
             {badge}
@@ -71,11 +62,7 @@ export default function EpisodeCard({
       >
         <bdi className="line-clamp-2">{title}</bdi>
         {watched && (
-          <CheckIcon
-            role="img"
-            aria-label="Watched"
-            className="mt-1 h-4 w-4 shrink-0"
-          />
+          <span className="ms-auto shrink-0 text-sm font-normal">Watched</span>
         )}
       </h3>
       {(episode || note) && (
