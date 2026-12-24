@@ -7,6 +7,7 @@ import { say, sayUndo } from './ui/Toast';
 import useDiscord from '../lib/discord';
 import { fallbackOf } from '../lib/pictures';
 import { SeriesItem, library } from '../lib/store';
+import { animeSources, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 function LibraryButtons({
@@ -136,7 +137,7 @@ export default function TitlePage({
     label:
       kind === 'manga'
         ? `Manga on ${mangaSources[source]?.name ?? source}`
-        : `${type} on Animerco`,
+        : `${type} on ${isAnimeSource(source) ? animeSources[source] : source}`,
     coverURL: item.posterURL,
   });
   // Going back should feel like the page never left.

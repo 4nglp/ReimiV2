@@ -6,18 +6,14 @@ import { BarButton } from './ui/Bar';
 import { BackIcon, ForwardIcon } from './ui/icons';
 import { SearchField, useSlash } from './ui/SearchField';
 import { useLoad } from '../lib/load';
-import { findAnime } from '../sources/anime';
+import { animeSources, findAnime, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
-const animeSources: Record<string, string> = {
-  animerco: 'Animerco',
-};
-
 const sourceName = (source: string) =>
-  mangaSources[source]?.name ?? animeSources[source];
+  isAnimeSource(source) ? animeSources[source] : mangaSources[source]?.name;
 
 const canSearch = (source: string) =>
-  source in animeSources || !!mangaSources[source]?.search;
+  isAnimeSource(source) || !!mangaSources[source]?.search;
 
 type Suggestion = {
   to: string;
@@ -28,7 +24,7 @@ type Suggestion = {
 };
 
 async function suggest(source: string, term: string): Promise<Suggestion[]> {
-  if (source in animeSources) return findAnime(term);
+  if (isAnimeSource(source)) return findAnime(source, term);
   const found = (await mangaSources[source].search?.(term)) ?? [];
   return found.map(({ path, title, posterUrl, author }) => ({
     to: `/${source}/manga/${path}`,

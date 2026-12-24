@@ -3,16 +3,19 @@ import EpisodeCard from './EpisodeCard';
 import EpisodeCardSkeleton from './EpisodeCardSkeleton';
 import { LoadError } from '../ui/States';
 import { peek, remember } from '../../lib/load';
-import { getLatestEpisodes } from '../../ext/animerco';
+import * as animerco from '../../ext/animerco';
 import { Episode } from '../../ext/animerco/types';
+import * as shahiid from '../../ext/shahiid';
 import { englishSeason, episodeLabel, safeDecode } from '../../lib/text';
 import { watchPath } from '../../lib/watching';
+import { AnimeSource, animeSources } from '../../sources/anime';
 
-type Feed = { entries: Episode[]; page: number; done: boolean };
+type Latest = Pick<Episode, 'title' | 'path' | 'coverURL'> & {
+  caption: string;
+};
+type Feed = { entries: Latest[]; page: number; done: boolean };
 
 const emptyFeed: Feed = { entries: [], page: 0, done: false };
-
-const cacheKey = 'latest:animerco';
 
 /** The first season goes without saying */
 const captionOf = ({ season, episode }: Episode) =>
@@ -20,7 +23,21 @@ const captionOf = ({ season, episode }: Episode) =>
     .filter(Boolean)
     .join(', ');
 
-export default function LatestEpisodes() {
+const latest: Record<AnimeSource, (page: number) => Promise<Latest[]>> = {
+  animerco: async (page) =>
+    (await animerco.getLatestEpisodes(page)).map((episode) => ({
+      ...episode,
+      caption: captionOf(episode),
+    })),
+  shahiid: async (page) =>
+    (await shahiid.getLatestEpisodes(page)).map((episode) => ({
+      ...episode,
+      caption: episode.label,
+    })),
+};
+
+export default function LatestEpisodes({ source }: { source: AnimeSource }) {
+  const cacheKey = `latest:${source}`;
   const [feed, setFeed] = useState<Feed>(
     () => peek<Feed>(cacheKey) ?? emptyFeed,
   );
@@ -42,7 +59,7 @@ export default function LatestEpisodes() {
     setFailed(false);
     try {
       const page = feed.page + 1;
-      const batch = await getLatestEpisodes(page);
+      const batch = await latest[source](page);
       // Episodes move between pages when the site updates while scrolling.
       const seen = new Set(feed.entries.map((entry) => entry.path));
       const fresh = batch.filter((entry) => !seen.has(entry.path));
@@ -59,7 +76,7 @@ export default function LatestEpisodes() {
     } finally {
       busy.current = false;
     }
-  }, [feed]);
+  }, [feed, cacheKey, source]);
 
   useEffect(() => {
     if (!sentinel.current || feed.done || failed) return undefined;
@@ -87,10 +104,15 @@ export default function LatestEpisodes() {
           <EpisodeCard
             key={entry.path}
             to={watchPath('', safeDecode(entry.path))}
-            opening={{ title: entry.title, pictureURL: entry.coverURL }}
+            opening={{
+              title: entry.title,
+              // Shahiid's are covers; the card finds the picture.
+              [source === 'shahiid' ? 'coverURL' : 'pictureURL']:
+                entry.coverURL,
+            }}
             title={entry.title}
             posterURL={entry.coverURL}
-            episode={captionOf(entry)}
+            episode={entry.caption}
             wide
           />
         ))}
@@ -100,7 +122,7 @@ export default function LatestEpisodes() {
             <EpisodeCardSkeleton key={i} wide />
           ))}
       </div>
-      {failed && <LoadError source="Animerco" retry={loadMore} />}
+      {failed && <LoadError source={animeSources[source]} retry={loadMore} />}
       <div ref={sentinel} />
     </section>
   );

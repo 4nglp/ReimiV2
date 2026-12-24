@@ -1,12 +1,32 @@
 import * as animerco from '../ext/animerco';
-import { Ep, Season } from '../ext/animerco/types';
+import { Copy, Ep, Season } from '../ext/animerco/types';
+import * as shahiid from '../ext/shahiid';
 import { AniListAnime, findMovie, findSeasons } from '../lib/anilistAnime';
 import { normalize } from '../lib/anilist';
+import { Artwork, findArtwork } from '../lib/artwork';
 import { englishGenre, englishStatus, latin } from '../lib/english';
 import { load, markIncomplete } from '../lib/load';
 import { safeDecode } from '../lib/text';
+import {
+  lulustreamVideo,
+  mp4uploadVideo,
+  okVideo,
+  vidmolyVideo,
+} from '../lib/videoHosts';
 
-/** Animerco for the titles, episodes and covers; AniList for the rest */
+/**
+ * The sites for the titles, episodes and covers; AniList for the rest. An
+ * episode's path tells which site it is from, so only this file has to know.
+ */
+
+export type AnimeSource = 'animerco' | 'shahiid';
+/** By the first part of their pages' addresses */
+export const animeSources: Record<AnimeSource, string> = {
+  animerco: 'Animerco',
+  shahiid: 'Shahiid',
+};
+export const isAnimeSource = (source: string): source is AnimeSource =>
+  source in animeSources;
 
 export type AnimeInfo = Partial<AniListAnime> & {
   title: string;
@@ -18,8 +38,8 @@ export type AnimeInfo = Partial<AniListAnime> & {
 };
 export type AnimeSeason = AnimeInfo & {
   path: string;
-  /** The page of all its seasons, and what its progress is kept under */
-  series: string;
+  /** What its progress is kept under, in `watching` */
+  key: string;
   eps: Ep[];
   /** Its number on MyAnimeList */
   malId?: number | null;
@@ -85,7 +105,7 @@ export async function getSeason(path: string): Promise<AnimeSeason> {
     {
       ...withAniList(season, found[0]),
       path,
-      series: season.series,
+      key: `animes/${season.series}`,
       eps: season.eps,
       malId: season.malId,
     },
@@ -93,8 +113,65 @@ export async function getSeason(path: string): Promise<AnimeSeason> {
   );
 }
 
+const scrapeShahiid = (path: string, kind: shahiid.Kind) =>
+  load(`scraped:shahiid/${kind}/${path}`, () => shahiid.getAnime(path, kind));
+
+/** The site has no pictures or names of episodes, so those are ani.zip's */
+function withEpisodes(eps: Ep[], { episodes = {} }: Artwork) {
+  return eps.map((ep) => ({
+    ...ep,
+    coverURL: episodes[ep.path.split(':')[1]]?.pictureURL || ep.coverURL,
+  }));
+}
+
+function fromShahiid(
+  path: string,
+  kind: shahiid.Kind,
+  anime: shahiid.ShahiidAnime,
+  media: AniListAnime | null,
+  art: Artwork = {},
+): AnimeSeason {
+  const names = Object.entries(art.episodes ?? {}).flatMap(
+    // "Episode 12" stands for a name that isn't known yet.
+    ([number, { name }]) =>
+      name && !/^Episode \d+$/.test(name) ? [[number, name]] : [],
+  );
+  return {
+    ...withAniList({ ...anime, bannerURL: '' }, media),
+    ...(kind === 'movies' && { type: 'Movie' }),
+    names: { ...Object.fromEntries(names), ...media?.names },
+    path,
+    key: `shahiid/${kind}/${path}`,
+    eps: withEpisodes(anime.eps, art),
+    malId: anime.malId,
+  };
+}
+
+/** Each season is a title of its own there, and so is a movie */
+export async function getShahiid(
+  path: string,
+  kind: shahiid.Kind,
+): Promise<AnimeSeason> {
+  const anime = await scrapeShahiid(path, kind);
+  const [{ found, complete }, art] = await Promise.all([
+    findSeasons([anime.malId]),
+    anime.malId ? findArtwork(anime.malId).catch(() => null) : {},
+  ]);
+  return whole(
+    fromShahiid(path, kind, anime, found[0], art ?? {}),
+    complete && !!art,
+  );
+}
+
+const shahiidHome = (episode: string) =>
+  load(`home of:${episode}`, () => shahiid.homeOf(episode));
+
 /** The season an episode is in, which its own page doesn't say */
 export async function getSeasonOf(series: string, episode: string) {
+  if (shahiid.isShahiid(episode)) {
+    const { path, kind } = await shahiidHome(episode);
+    return getShahiid(path, kind);
+  }
   const { seasons } = await load(`scraped:animerco/animes/${series}`, () =>
     animerco.getAnimes(series),
   );
@@ -132,7 +209,7 @@ export async function getFeatured(): Promise<AnimeSeason[]> {
     seasons.map((season, i) => ({
       ...withAniList(season, found[i]),
       path: season.path,
-      series: season.series,
+      key: `animes/${season.series}`,
       eps: season.eps,
       malId: season.malId,
     })),
@@ -187,6 +264,28 @@ export async function getMovie(path: string): Promise<AnimeInfo> {
   return whole(withAniList(movie, found[0]), complete);
 }
 
+/** What Shahiid puts forward */
+export async function getShahiidFeatured(): Promise<AnimeSeason[]> {
+  const entries = (await shahiid.getFeatured())
+    .filter(({ kind }) => kind === 'seasons')
+    .slice(0, MAX_FEATURED);
+  const pages = await Promise.allSettled(
+    entries.map(({ path, kind }) => scrapeShahiid(path, kind)),
+  );
+  const list = pages.flatMap((page, i) =>
+    page.status === 'fulfilled' ? { ...entries[i], anime: page.value } : [],
+  );
+  const { found, complete } = await findSeasons(
+    list.map(({ anime }) => anime.malId),
+  );
+  return whole(
+    list.map(({ path, kind, anime }, i) =>
+      fromShahiid(path, kind, anime, found[i]),
+    ),
+    complete && list.length === entries.length,
+  );
+}
+
 export type AnimeResult = {
   to: string;
   title: string;
@@ -195,14 +294,30 @@ export type AnimeResult = {
   note: string;
 };
 
-export const findAnime = (query: string): Promise<AnimeResult[]> =>
-  load(`search:animerco:${query}`, async () => {
+export const findAnime = (
+  source: AnimeSource,
+  query: string,
+): Promise<AnimeResult[]> =>
+  load(`search:${source}:${query}`, async () => {
     const wanted = normalize(query);
     // The site lists every film before the series they belong to.
     const rank = ({ title, note }: AnimeResult) => {
       if (normalize(title) === wanted) return 0;
       return note.startsWith('Movie') ? 2 : 1;
     };
+    if (source === 'shahiid') {
+      const entries = await shahiid.getResults(query);
+      return entries
+        .map(({ kind, path, title, posterURL, dubbed }) => ({
+          to: `/shahiid/${kind}/${encodeURIComponent(path)}`,
+          title,
+          posterURL,
+          note: [kind === 'movies' ? 'Movie' : 'Series', dubbed && 'Arabic dub']
+            .filter(Boolean)
+            .join(', '),
+        }))
+        .sort((a, b) => rank(a) - rank(b));
+    }
     const found = await animerco.getResults(encodeURIComponent(query));
     const results = found.map((anime) => {
       const type = anime.type.trim();
@@ -216,3 +331,55 @@ export const findAnime = (query: string): Promise<AnimeResult[]> =>
     });
     return results.sort((a, b) => rank(a) - rank(b));
   });
+
+/** A picture of an episode of Shahiid, which has none: ani.zip's, or a frame */
+export async function findStill(episode: string) {
+  const malId = await shahiid.malIdOf(episode);
+  const { episodes = {} } = malId
+    ? await findArtwork(malId).catch((): Artwork => ({}))
+    : {};
+  return (
+    episodes[episode.split(':')[1]]?.pictureURL || shahiid.frameOf(episode)
+  );
+}
+
+/* For the player */
+
+type Kind = 'episodes' | 'movies';
+
+/** What the progress of an episode's series is kept under */
+export const keyOf = (episode: string, series: string) =>
+  shahiid.isShahiid(episode) ? `shahiid/${series}` : `animes/${series}`;
+
+/** The page of what `watching` keeps under a key */
+export const pageOf = (key: string) =>
+  key.startsWith('shahiid/') ? `/${key}` : `/animerco/${key}`;
+
+export const getCopies = (episode: string, kind: Kind) =>
+  shahiid.isShahiid(episode)
+    ? shahiid.getCopies(episode)
+    : animerco.getCopies(episode, kind);
+
+export async function getControls(episode: string) {
+  if (!shahiid.isShahiid(episode)) return animerco.getEpisodeControls(episode);
+  const { path, kind } = await shahiidHome(episode);
+  const controls = shahiid.controlsFrom(await getShahiid(path, kind), episode);
+  return { ...controls, backToDetails: `${kind}/${path}` };
+}
+
+const videos: Record<string, (embedURL: string) => Promise<string>> = {
+  mp4upload: mp4uploadVideo,
+  ok: okVideo,
+  lulustream: lulustreamVideo,
+  vidmoly: vidmolyVideo,
+};
+
+/** Fails when the copy was removed, which is common for older ones */
+export const getVideo = (copy: Copy) =>
+  copy.direct ? videos[copy.host](copy.page) : animerco.getVideo(copy);
+
+/** Where it can be watched on the site itself */
+export const siteOf = (episode: string, kind: Kind) =>
+  shahiid.isShahiid(episode)
+    ? { name: animeSources.shahiid, url: shahiid.pageURL(episode) }
+    : { name: animeSources.animerco, url: animerco.pageURL(episode, kind) };

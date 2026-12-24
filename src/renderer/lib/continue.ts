@@ -11,6 +11,7 @@ import {
 } from './store';
 import { chapterLabel, safeDecode, splitChapterTitle } from './text';
 import { episodeOf, isFinished, playTime, upNext, watchPath } from './watching';
+import { isAnimeSource, pageOf } from '../sources/anime';
 import { Opening } from '../types';
 
 /** A series left in the middle, manga or anime */
@@ -101,7 +102,7 @@ function watchingOn([key, item]: [string, Watching]): Going {
       coverURL: item.coverURL,
       pictureURL: picture,
     },
-    about: `/animerco/${key}`,
+    about: pageOf(key),
     title: item.title,
     coverURL: item.coverURL || picture,
     wide: !item.coverURL,
@@ -134,7 +135,8 @@ export function useGoing() {
   return [...reading, ...seen].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export const isAnime = ({ path }: SeriesItem) => path.startsWith('/animerco/');
+export const isAnime = ({ path }: SeriesItem) =>
+  isAnimeSource(path.split('/')[1]);
 
 /** How far each title in the library is, also those taken off the lists */
 export function usePlaces() {
@@ -146,6 +148,10 @@ export function usePlaces() {
     if (!isAnime(item)) {
       const key = `${source}/${slug}`;
       return read[key] && readingOn([key, read[key]]);
+    }
+    if (source === 'shahiid') {
+      const key = `${source}/${kind}/${slug}`;
+      return seen[key] && watchingOn([key, seen[key]]);
     }
     if (kind !== 'seasons') {
       const key = `${kind}/${slug}`;

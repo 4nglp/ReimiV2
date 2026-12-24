@@ -6,13 +6,7 @@ import {
   useState,
 } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import {
-  getCopies,
-  getEpisodeControls,
-  getMovie,
-  getVideo,
-  pageURL,
-} from '../../ext/animerco';
+import { getMovie } from '../../ext/animerco';
 import { Copy, EpisodeControls } from '../../ext/animerco/types';
 import ChapterCard from '../../components/reader/ChapterCard';
 import EpisodeDrawer from '../../components/player/EpisodeDrawer';
@@ -44,6 +38,7 @@ import useDiscord from '../../lib/discord';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
 import { getSkips } from '../../lib/skipTimes';
+import { useStill } from '../../lib/stills';
 import { prefs, watching } from '../../lib/store';
 import { episodeLabel, safeDecode, seasonTitle } from '../../lib/text';
 import {
@@ -53,7 +48,15 @@ import {
   saveWatching,
   watchPath,
 } from '../../lib/watching';
-import { getSeasonOf } from '../../sources/anime';
+import {
+  getControls,
+  getCopies,
+  getSeasonOf,
+  getVideo,
+  keyOf,
+  pageOf,
+  siteOf,
+} from '../../sources/anime';
 import { Opening } from '../../types';
 
 /** How often the position is saved while playing, in milliseconds */
@@ -149,6 +152,7 @@ export default function Mp4() {
     () => getSkips(season!.malId!, number, duration),
   );
 
+  const site = siteOf(t, kind);
   const next = safeDecode(ep?.nextEp ?? '');
   const previous = safeDecode(ep?.previousEp ?? '');
   const nextEp = season?.eps.find(({ path }) => safeDecode(path) === next);
@@ -156,7 +160,12 @@ export default function Mp4() {
   // What it was opened with comes first, so it doesn't change while loading.
   const cover = opening?.coverURL || season?.posterURL || about?.coverURL || '';
   const shownTitle = opening?.title || about?.title;
-  const picture = opening?.pictureURL || about?.posterURL;
+  const still = useStill(
+    t,
+    opening?.pictureURL || (about && !movie ? about.posterURL : ''),
+  );
+  const picture =
+    still.src || opening?.pictureURL || about?.posterURL || opening?.coverURL;
   coverNow.current = cover;
   const label = movie
     ? 'Movie'
@@ -324,11 +333,11 @@ export default function Mp4() {
           coverURL: posterURL,
         };
       } else {
-        const controls = await getEpisodeControls(t);
+        const controls = await getControls(t);
         if (latest.current !== t) return;
         setEp(controls);
         found = {
-          key: `animes/${safeDecode(controls.backToDetails)}`,
+          key: keyOf(t, safeDecode(controls.backToDetails)),
           title: seasonTitle(controls.epTitle.replace(/\s*الحلقة.*$/, '')),
           posterURL: controls.posterURL,
           next: safeDecode(controls.nextEp) || undefined,
@@ -466,7 +475,7 @@ export default function Mp4() {
     KeyV: () => previous && open(previous),
     KeyB: () =>
       ep?.backToDetails &&
-      navigate(`/animerco/animes/${ep.backToDetails}`, { replace: true }),
+      navigate(pageOf(keyOf(t, ep.backToDetails)), { replace: true }),
     KeyE: () => season && setListing(!listing),
     KeyF: toggleFullscreen,
     ...(vid.current && {
@@ -575,12 +584,12 @@ export default function Mp4() {
             action={
               <div className="flex gap-3">
                 <a
-                  href={pageURL(t, kind)}
+                  href={site.url}
                   target="_blank"
                   rel="noreferrer"
                   className="btn btn-primary"
                 >
-                  Watch on Animerco
+                  Watch on {site.name}
                 </a>
                 {next && (
                   <button
@@ -597,7 +606,7 @@ export default function Mp4() {
               </div>
             }
           >
-            Its videos were removed from the servers Reimi can play. Animerco
+            Its videos were removed from the servers Reimi can play. {site.name}{' '}
             may still have it on another one, which opens in your browser.
           </Message>
         </div>
@@ -711,6 +720,7 @@ export default function Mp4() {
         >
           {picture && (
             <img
+              key={picture}
               src={picture}
               alt=""
               referrerPolicy="no-referrer"
@@ -803,6 +813,7 @@ export default function Mp4() {
         >
           {offerNext && (
             <NextUp
+              path={next}
               label={nextEp ? episodeLabel(nextEp.title) : episodeOf(next)}
               name={season?.names?.[numberOf(nextEp?.title)]}
               posterURL={nextEp?.coverURL ?? about?.posterURL ?? ''}
@@ -929,7 +940,7 @@ export default function Mp4() {
           names={season.names ?? {}}
           current={t}
           share={duration ? time / duration : 0}
-          watched={progress[`animes/${series}`]?.watched ?? []}
+          watched={progress[keyOf(t, series)]?.watched ?? []}
           onSelect={open}
           onClose={() => setListing(false)}
         />

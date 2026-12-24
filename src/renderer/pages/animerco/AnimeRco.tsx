@@ -4,14 +4,20 @@ import { BannerSkeleton } from '../../components/banner/Banner';
 import Featured, { Feature } from '../../components/banner/Featured';
 import { useLoad } from '../../lib/load';
 import { episodeOf, watchPath } from '../../lib/watching';
-import { AnimeSeason, getFeatured } from '../../sources/anime';
+import {
+  AnimeSeason,
+  AnimeSource,
+  animeSources,
+  getFeatured,
+  getShahiidFeatured,
+} from '../../sources/anime';
 
-function toFeature(season: AnimeSeason): Feature {
+function toFeature(season: AnimeSeason, about: string): Feature {
   const newest = season.eps[season.eps.length - 1];
   return {
     key: season.path,
     title: season.title,
-    about: `/animerco/seasons/${season.path}`,
+    about,
     aboutLabel: 'all episodes',
     coverURL: season.posterURL,
     bannerURL: season.bannerURL,
@@ -26,23 +32,39 @@ function toFeature(season: AnimeSeason): Feature {
   };
 }
 
-export default function AnimeRco() {
-  const { data, error } = useLoad('featured:animerco', getFeatured);
+const sources: Record<
+  AnimeSource,
+  { featured: () => Promise<AnimeSeason[]>; about: (path: string) => string }
+> = {
+  animerco: {
+    featured: getFeatured,
+    about: (path) => `/animerco/seasons/${path}`,
+  },
+  shahiid: {
+    featured: getShahiidFeatured,
+    about: (path) => `/shahiid/seasons/${encodeURIComponent(path)}`,
+  },
+};
+
+/** Mount with a `key` per source */
+export default function AnimeHome({ source }: { source: AnimeSource }) {
+  const { featured, about } = sources[source];
+  const { data, error } = useLoad(`featured:${source}`, featured);
 
   return (
     <div className="px-8 pb-16 pt-6">
       {data && data.length > 0 && (
         <Featured
-          heading="Featured on Animerco"
-          items={data.map(toFeature)}
+          heading={`Featured on ${animeSources[source]}`}
+          items={data.map((season) => toFeature(season, about(season.path)))}
           kind="anime"
           verb="Watch"
         />
       )}
       {/* If this fails the episodes below fail too, and say so once. */}
       {!data && !error && <BannerSkeleton />}
-      <ContinueWatching />
-      <LatestEpisodes />
+      <ContinueWatching source={source} />
+      <LatestEpisodes source={source} />
     </div>
   );
 }

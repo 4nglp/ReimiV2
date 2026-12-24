@@ -7,9 +7,14 @@ export type Artwork = {
   fanart?: string;
   /** The title as it is drawn, on a transparent background */
   logo?: string;
+  /** What is known of each episode, by number */
+  episodes?: Record<string, { name?: string; pictureURL?: string }>;
 };
 
-type Answer = { images?: { coverType: string; url: string }[] };
+type Answer = {
+  images?: { coverType: string; url: string }[];
+  episodes?: Record<string, { title?: { en?: string }; image?: string }>;
+};
 
 /** By its number on MyAnimeList. Rejects when it can't be reached. */
 export const findArtwork = (malId: number): Promise<Artwork> =>
@@ -21,7 +26,7 @@ export const findArtwork = (malId: number): Promise<Artwork> =>
     // It doesn't know every anime.
     if (response.status === 404) return {};
     if (!response.ok) throw new Error(`ani.zip answered ${response.status}`);
-    const { images = [] } = (await response.json()) as Answer;
+    const { images = [], episodes = {} } = (await response.json()) as Answer;
     const find = (type: string) =>
       images.find(({ coverType }) => coverType === type)?.url;
     const logo = find('Clearlogo');
@@ -29,5 +34,11 @@ export const findArtwork = (malId: number): Promise<Artwork> =>
       fanart: find('Fanart'),
       // Some are icons, which have a background.
       logo: logo?.endsWith('.png') ? logo : undefined,
+      episodes: Object.fromEntries(
+        Object.entries(episodes).map(([number, { title, image }]) => [
+          number,
+          { name: title?.en, pictureURL: image },
+        ]),
+      ),
     };
   });

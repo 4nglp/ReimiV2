@@ -13,7 +13,7 @@ import Library from './pages/Library';
 import Watch from './pages/animerco/Watch';
 import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
-import AnimeRco from './pages/animerco/AnimeRco';
+import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
@@ -24,7 +24,7 @@ import TopBar from './components/TopBar';
 import SearchPage from './pages/animerco/AnimeRcoSearchResults';
 import Animes from './pages/animerco/Animes';
 import Movies from './pages/animerco/Movies';
-import Seasons from './pages/animerco/Season';
+import Seasons, { ShahiidPage } from './pages/animerco/Season';
 import Mp4 from './pages/animerco/Mp4';
 import Home from './pages/manga/Home';
 import Details from './pages/manga/Details';
@@ -102,14 +102,37 @@ function AppRoutes() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/testing" element={<Testing />} />
             {/* Animerco */}
-            <Route path="/animerco" element={<AnimeRco />} />
-            <Route path="/animerco/search" element={<SearchPage />} />
+            <Route
+              path="/animerco"
+              element={<AnimeHome key="animerco" source="animerco" />}
+            />
+            <Route
+              path="/animerco/search"
+              element={<SearchPage source="animerco" />}
+            />
             <Route path="/animerco/episodes/:t" element={<Watch />} />
             <Route path="/animerco/movies/:a" element={<Movies />} />
             <Route path="/animerco/animes/:a" element={<Animes />} />
             <Route path="/animerco/seasons/:s" element={<Seasons />} />
             <Route path="/es/:t" element={<Mp4 />} />
             <Route path="/es/movies/:t" element={<Mp4 />} />
+            {/* Shahiid */}
+            <Route
+              path="/shahiid"
+              element={<AnimeHome key="shahiid" source="shahiid" />}
+            />
+            <Route
+              path="/shahiid/search"
+              element={<SearchPage source="shahiid" />}
+            />
+            <Route
+              path="/shahiid/seasons/:a"
+              element={<ShahiidPage kind="seasons" />}
+            />
+            <Route
+              path="/shahiid/movies/:a"
+              element={<ShahiidPage kind="movies" />}
+            />
             {/* Manga */}
             <Route path="/:s" element={<Home />} />
             <Route path="/:s/manga/:m/" element={<Details />} />

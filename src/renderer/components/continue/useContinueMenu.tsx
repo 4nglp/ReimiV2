@@ -5,7 +5,7 @@ import { Going, withNewest } from '../../lib/continue';
 
 const aboutOf = ({ kind, key }: Going) => {
   if (kind === 'manga') return 'All chapters';
-  return key.startsWith('movies/') ? 'About this movie' : 'All episodes';
+  return /(^|\/)movies\//.test(key) ? 'About this movie' : 'All episodes';
 };
 
 /** Opens from a `data-menu` button, or with a right click on the card */

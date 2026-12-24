@@ -4,6 +4,7 @@ import { isIn } from './categories';
 import createSignal from './signal';
 import { SeriesItem, library, prefs } from './store';
 import { countSeries, safeDecode } from './text';
+import { animeSources, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 /** What the Discord profile says, screen by screen */
@@ -90,8 +91,8 @@ export function screenAt(
   }
   if (first === 'downloads') return browsing('In the downloads');
   if (first === 'settings') return browsing('In the settings');
-  const anime = first === 'animerco';
-  const source = anime ? 'Animerco' : mangaSources[first]?.name;
+  const anime = isAnimeSource(first);
+  const source = anime ? animeSources[first] : mangaSources[first]?.name;
   if (!source) return browsing('Browsing');
   return second === 'search'
     ? browsing(`Searching ${source}`, wanted)

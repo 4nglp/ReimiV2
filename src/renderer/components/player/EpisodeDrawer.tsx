@@ -1,5 +1,5 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
-import Cover from '../ui/Cover';
+import Still from '../anime/Still';
 import { CloseIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { episodeLabel, safeDecode } from '../../lib/text';
@@ -131,7 +131,8 @@ export default function EpisodeDrawer({
                     className={`flex w-full items-center gap-4 rounded-lg p-2 text-start -outline-offset-2 transition-colors duration-150 ${active ? 'bg-surface' : 'hover:bg-surface'}`}
                   >
                     <span className="relative block w-36 shrink-0">
-                      <Cover
+                      <Still
+                        path={key}
                         src={coverURL}
                         title={label}
                         className={`aspect-video w-full ${finished ? 'opacity-50' : ''}`}

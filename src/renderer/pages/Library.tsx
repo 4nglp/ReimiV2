@@ -16,6 +16,7 @@ import { coverOf, isAnime, usePlaces, withNewest } from '../lib/continue';
 import { useRefreshed } from '../lib/marks';
 import { SeriesItem, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
+import { animeSources, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 const kinds = [
@@ -202,13 +203,16 @@ export default function Library() {
       {series.length > 0 && shown.length === 0 && (
         <Message
           title={`Nothing here matches “${query}”`}
-          action={['3asq', 'despair', 'animerco'].map((source) => (
+          action={['3asq', 'despair', 'animerco', 'shahiid'].map((source) => (
             <Link
               key={source}
               to={`/${source}/search?q=${encodeURIComponent(query)}`}
               className="btn btn-quiet"
             >
-              Search {mangaSources[source]?.name ?? 'Animerco'}
+              Search{' '}
+              {isAnimeSource(source)
+                ? animeSources[source]
+                : mangaSources[source].name}
             </Link>
           ))}
         >

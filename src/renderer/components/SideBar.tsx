@@ -263,6 +263,9 @@ export default function SideBar() {
             <Item to="/animerco" note={ARABIC}>
               Animerco
             </Item>
+            <Item to="/shahiid" note={ARABIC}>
+              Shahiid
+            </Item>
           </Section>
 
           <Section

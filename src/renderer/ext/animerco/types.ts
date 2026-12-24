@@ -66,6 +66,8 @@ export type Copy = {
   embed: boolean;
   /** The page holding its embed; stops working after a while */
   page: string;
+  /** `page` is the embed itself */
+  direct?: boolean;
 };
 export type Movie = {
   title: string;

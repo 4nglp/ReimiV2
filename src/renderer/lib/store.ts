@@ -80,6 +80,15 @@ export const art = createStore<
     : {},
 );
 
+/** Pictures of episodes whose site has none, by path; empty when there is none */
+export const stills = createStore<Record<string, { at: number; url: string }>>(
+  'stills',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, { at: number; url: string }>)
+      : {},
+);
+
 export type Progress = {
   title: string;
   posterURL: string;
@@ -127,7 +136,10 @@ export type Watching = {
   hidden?: boolean;
 };
 
-/** Keyed `animes/<series>` or `movies/<movie>`, like their pages */
+/**
+ * Keyed `animes/<series>` or `movies/<movie>` for Animerco, and
+ * `shahiid/seasons/<season>` or `shahiid/movies/<movie>`
+ */
 export const watching = createStore<Record<string, Watching>>(
   'watch progress',
   (value) =>

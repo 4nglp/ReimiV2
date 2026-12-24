@@ -5,7 +5,7 @@ import { isIncomplete, load } from './load';
 import { SeriesItem, art } from './store';
 import { safeDecode } from './text';
 import * as animerco from '../ext/animerco';
-import { getMovie, getSeason } from '../sources/anime';
+import { getMovie, getSeason, getShahiid } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 const KEEP = 7 * 24 * 60 * 60 * 1000;
@@ -23,6 +23,11 @@ async function about(item: SeriesItem): Promise<Known> {
     const known = { bannerURL: manga.bannerURL, malId: manga.animeId };
     if (isIncomplete(manga)) throw new Error('AniList did not answer');
     return known;
+  }
+  if (source === 'shahiid') {
+    const anime = await getShahiid(slug, kind === 'movies' ? kind : 'seasons');
+    if (isIncomplete(anime)) throw new Error('AniList did not answer');
+    return anime;
   }
   if (kind === 'movies') {
     const movie = await load(`details:animerco/movies/${slug}`, () =>

@@ -176,7 +176,7 @@ export function syncChapters(key: string, details: MangaDetails) {
   }));
 }
 
-/* Anime, keyed `animes/<series>`; its seasons share an entry */
+/* Anime, keyed as in `watching`; Animerco's seasons share an entry */
 
 const seasonNumber = (path: string) =>
   Number(path.match(/-season-(\d+)/)?.[1] ?? 1);
@@ -278,7 +278,7 @@ async function refresh(key: string) {
   const [group, ...rest] = key.split('/');
   const path = rest.join('/');
   if (group === 'movies') return;
-  if (group === 'animes') {
+  if (group === 'animes' || group === 'shahiid') {
     const { path: episode } = watching.get()[key];
     const season = await load(`season of:${path}/${episode}`, () =>
       getSeasonOf(path, episode),

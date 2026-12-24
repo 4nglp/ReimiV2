@@ -44,6 +44,37 @@ export async function vidmolyVideo(embedURL: string): Promise<string> {
 }
 
 /**
+ * Some pages spell their player's settings as numbered words, with the list of
+ * words at the end: "0 1" and "file|url" is "file url".
+ */
+function unpacked(html: string) {
+  const digits =
+    '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const blocks = /\}\('([\s\S]*?)',(\d+),(\d+),'([\s\S]*?)'\.split\('\|'\)/g;
+  return [...html.matchAll(blocks)]
+    .map(([, text, base, , list]) => {
+      const words = list.split('|');
+      const valueOf = (word: string) =>
+        [...word].reduce(
+          (sum, digit) => sum * Number(base) + digits.indexOf(digit),
+          0,
+        );
+      return text.replace(/\b\w+\b/g, (word) => words[valueOf(word)] || word);
+    })
+    .join('\n');
+}
+
+/** A stream too */
+export async function lulustreamVideo(embedURL: string): Promise<string> {
+  const res = await fetch(embedURL);
+  const src = unpacked(await res.text()).match(
+    /https?:[^"'\\\s]+\.m3u8[^"'\\\s]*/,
+  )?.[0];
+  if (!src) throw new Error('No video on the Lulustream page');
+  return src;
+}
+
+/**
  * Mega's files are encrypted, so only its own player can open them. This
  * returns that player's address once Mega confirms the file still exists.
  */

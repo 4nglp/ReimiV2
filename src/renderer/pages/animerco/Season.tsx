@@ -10,7 +10,12 @@ import { markEpisodes, syncEpisodes } from '../../lib/marks';
 import { Watching, watching } from '../../lib/store';
 import { episodeLabel, safeDecode } from '../../lib/text';
 import { upNext, watchPath } from '../../lib/watching';
-import { AnimeSeason, getSeason } from '../../sources/anime';
+import {
+  AnimeSeason,
+  animeSources,
+  getSeason,
+  getShahiid,
+} from '../../sources/anime';
 import { Opening } from '../../types';
 
 const factsOf = (season: AnimeSeason): Fact[] => [
@@ -76,15 +81,24 @@ export function WatchButton({
   );
 }
 
-export function SeasonPage({ path }: { path: string }) {
+/** `shahiid` says what kind of page it is there */
+export function SeasonPage({
+  path,
+  shahiid,
+}: {
+  path: string;
+  shahiid?: 'seasons' | 'movies';
+}) {
   const { pathname } = useLocation();
   const all = watching.use();
   const { data, error, retry } = useLoad(
-    `details:animerco/seasons/${path}`,
-    () => getSeason(path),
+    shahiid
+      ? `details:shahiid/${shahiid}/${path}`
+      : `details:animerco/seasons/${path}`,
+    () => (shahiid ? getShahiid(path, shahiid) : getSeason(path)),
   );
 
-  const key = `animes/${data?.series}`;
+  const key = data?.key ?? '';
   // Episodes that came out since, and gaps from before
   useEffect(() => {
     if (data) syncEpisodes(key, data);
@@ -93,7 +107,10 @@ export function SeasonPage({ path }: { path: string }) {
   if (error) {
     return (
       <div className="px-8">
-        <LoadError source="Animerco" retry={retry} />
+        <LoadError
+          source={animeSources[shahiid ? 'shahiid' : 'animerco']}
+          retry={retry}
+        />
       </div>
     );
   }
@@ -125,17 +142,24 @@ export function SeasonPage({ path }: { path: string }) {
         )
       }
     >
-      <Episodes
-        key={path}
-        eps={data.eps}
-        title={data.title}
-        coverURL={data.posterURL}
-        names={data.names}
-        saved={saved}
-        onMark={(picked, on) => markEpisodes(key, data, picked, on)}
-      />
+      {shahiid === 'movies' ? null : (
+        <Episodes
+          key={path}
+          eps={data.eps}
+          title={data.title}
+          coverURL={data.posterURL}
+          names={data.names}
+          saved={saved}
+          onMark={(picked, on) => markEpisodes(key, data, picked, on)}
+        />
+      )}
     </TitlePage>
   );
+}
+
+export function ShahiidPage({ kind }: { kind: 'seasons' | 'movies' }) {
+  const { a = '' } = useParams();
+  return <SeasonPage key={a} path={a} shahiid={kind} />;
 }
 
 export default function Seasons() {

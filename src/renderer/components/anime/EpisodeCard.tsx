@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
+import Still from './Still';
 import Cover from '../ui/Cover';
+import { safeDecode } from '../../lib/text';
 import { Opening } from '../../types';
 
 type EpisodeCardProps = {
@@ -32,14 +34,21 @@ export default function EpisodeCard({
   watched = false,
   share = 0,
 }: EpisodeCardProps) {
+  const shape = `${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full [&_img]:group-hover:scale-105 ${watched ? 'opacity-50' : ''}`;
+
   return (
     <Link to={to} state={opening} className="group block rounded-md">
       <span className="relative block">
-        <Cover
-          src={posterURL}
-          title={title}
-          className={`${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full [&>img]:group-hover:scale-105 ${watched ? 'opacity-50' : ''}`}
-        />
+        {wide ? (
+          <Still
+            path={safeDecode(to.split('/').pop() ?? '')}
+            src={posterURL}
+            title={title}
+            className={shape}
+          />
+        ) : (
+          <Cover src={posterURL} title={title} className={shape} />
+        )}
         {badge && (
           <span className="absolute start-2 top-2 rounded bg-ink px-2 py-0.5 text-[13px] font-semibold text-paper">
             {badge}

@@ -3,14 +3,14 @@ import EpisodeCard from '../../components/anime/EpisodeCard';
 import EpisodeCardSkeleton from '../../components/anime/EpisodeCardSkeleton';
 import { LoadError, Message } from '../../components/ui/States';
 import { useLoad } from '../../lib/load';
-import { findAnime } from '../../sources/anime';
+import { AnimeSource, animeSources, findAnime } from '../../sources/anime';
 
-export default function SearchPage() {
+export default function SearchPage({ source }: { source: AnimeSource }) {
   const { search } = useLocation();
   const query = new URLSearchParams(search).get('q')?.trim() ?? '';
   const { data, error, retry } = useLoad(
-    query ? `results:animerco:${query}` : null,
-    () => findAnime(query),
+    query ? `results:${source}:${query}` : null,
+    () => findAnime(source, query),
   );
 
   return (
@@ -18,7 +18,7 @@ export default function SearchPage() {
       <h1 className="mb-8 font-heading text-3xl font-semibold">
         Results for “<bdi>{query}</bdi>”
       </h1>
-      {error && <LoadError source="Animerco" retry={retry} />}
+      {error && <LoadError source={animeSources[source]} retry={retry} />}
       {data?.length === 0 && (
         <Message title="No results">Try a single word from the title.</Message>
       )}
