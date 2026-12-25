@@ -219,7 +219,7 @@ export default function Mp4() {
       path: t,
       time: at,
       duration: length,
-      ...(season && watchedIn(season.eps)),
+      ...(season && watchedIn(season)),
     });
   };
 

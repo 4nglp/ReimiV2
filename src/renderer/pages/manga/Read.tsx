@@ -114,6 +114,7 @@ function Reader({
           total,
           next: next && { path: safeDecode(next.path), title: next.title },
           newest: all[progressKey]?.newest,
+          ended: all[progressKey]?.ended,
           updatedAt: Date.now(),
           read: finished ? readUpTo(details, read, path) : read,
         },

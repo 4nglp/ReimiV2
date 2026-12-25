@@ -44,6 +44,8 @@ export type Going = {
   share: number;
   /** Nothing left until a new one comes out */
   caughtUp: boolean;
+  /** All of it is done, and no more is coming */
+  completed: boolean;
   /** How many pages it has, where it has any */
   pages: number;
   updatedAt: number;
@@ -64,6 +66,13 @@ export function readNext(item: Progress) {
       }
     : { chapterPath, chapterTitle, page, total, caughtUp: finished };
 }
+
+/** Gaps count as not done. `done` is only of the season one is in. */
+const allDone = (caughtUp: boolean, done: string[], ended?: number) =>
+  caughtUp && !!ended && new Set(done).size >= ended;
+
+/** Animerco's seasons share an entry: "bleach-season-2-الحلقة-5" */
+const seasonOf = (path: string) => path.replace(/-الحلقة-.*$/, '');
 
 type PosterOf = ReturnType<typeof usePosters>;
 
@@ -90,6 +99,7 @@ function readingOn([key, item]: [string, Progress], posterOf: PosterOf): Going {
     name: splitChapterTitle(chapterTitle).name,
     position: total && !caughtUp ? place : '',
     caughtUp,
+    completed: allDone(caughtUp, item.read, item.ended),
     share: total ? page / total : 0,
     pages: novel ? 0 : total,
     updatedAt: item.updatedAt,
@@ -130,6 +140,13 @@ function watchingOn(
     position:
       duration && !caughtUp ? `${playTime(time)} / ${playTime(duration)}` : '',
     caughtUp,
+    completed: allDone(
+      caughtUp,
+      key.startsWith('animes/')
+        ? item.watched.filter((done) => seasonOf(done) === seasonOf(path))
+        : item.watched,
+      item.ended,
+    ),
     share: duration ? time / duration : 0,
     pages: 0,
     updatedAt: item.updatedAt,
@@ -148,10 +165,20 @@ export function useWatching() {
   return inProgress(watching.use()).map((item) => watchingOn(item, posterOf));
 }
 
+/** What the cover of one that isn't in the middle of something says */
+export function stateOf({ label, caughtUp, completed }: Going) {
+  if (!caughtUp) return 'Up next';
+  if (label === 'Movie') return 'Watched';
+  return completed ? 'Completed' : 'Caught up';
+}
+
 /** "Ch. 12 / 40"; with both numbers the whole word doesn't fit under a cover */
 export const withNewest = ({ label, newest }: Going) =>
-  newest && /\d$/.test(label)
-    ? `${label.replace('Chapter', 'Ch.').replace('Episode', 'Ep.')} / ${newest}`
+  newest && /\d(?: \(\w+\))?$/.test(label)
+    ? `${label
+        .replace(/ \(\w+\)$/, '')
+        .replace('Chapter', 'Ch.')
+        .replace('Episode', 'Ep.')} / ${newest}`
     : label;
 
 export function useGoing() {

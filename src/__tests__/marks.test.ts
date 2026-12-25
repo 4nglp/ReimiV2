@@ -1,3 +1,4 @@
+import { renderHook } from '@testing-library/react';
 import {
   markChapters,
   markEpisodes,
@@ -5,7 +6,7 @@ import {
   syncChapters,
   syncEpisodes,
 } from '../renderer/lib/marks';
-import { readNext } from '../renderer/lib/continue';
+import { readNext, usePlaces, withNewest } from '../renderer/lib/continue';
 import {
   Progress,
   Watching,
@@ -269,5 +270,68 @@ describe('episodes', () => {
       duration: 100,
     });
     expect(watching.get()['movies/x'].watched).toEqual(['x']);
+  });
+});
+
+describe('completed', () => {
+  const placeAt = (path: string) =>
+    renderHook(() => usePlaces()).result.current({
+      title: '',
+      posterURL: '',
+      path,
+    });
+  const key = 'shahiid/seasons/x';
+  const anime = (count: number, status = 'Completed', episodes = '') => ({
+    ...season(1, count),
+    status,
+    episodes,
+    eps: Array.from({ length: count }, (_, i) => ({
+      title: `Episode ${i + 1}`,
+      coverURL: '',
+      path: `shahiid:${i + 1}:x`,
+    })),
+  });
+  const all = (count: number) =>
+    Array.from({ length: count }, (_, i) => `shahiid:${i + 1}:x`);
+  const watched = (what: ReturnType<typeof anime>, picked: string[]) => {
+    markEpisodes(key, what, picked, true);
+    return placeAt(`/${key}`);
+  };
+
+  test('once every episode is watched and no more are coming', () => {
+    expect(watched(anime(13), all(13))?.completed).toBe(true);
+  });
+
+  test('not while it goes on, or while the site is missing some', () => {
+    const going = watched(anime(5, 'Ongoing'), all(5));
+    expect(going).toMatchObject({ caughtUp: true, completed: false });
+    localStorage.clear();
+    expect(watched(anime(5, 'Completed', '13'), all(5))?.completed).toBe(false);
+  });
+
+  test('not with a gap, until that is watched too', () => {
+    expect(watched(anime(5), all(5).slice(1))?.completed).toBe(false);
+    expect(watched(anime(5), all(5))?.completed).toBe(true);
+  });
+
+  test('what was watched before gets it from its page', () => {
+    watched(anime(5, 'Ongoing'), all(5));
+    syncEpisodes(key, anime(5));
+    expect(placeAt(`/${key}`)?.completed).toBe(true);
+  });
+
+  test('chapters too', () => {
+    const details = { ...manga(20), status: 'Completed' } as MangaDetails;
+    markChapters(KEY, details, range(1, 20), true);
+    expect(placeAt('/3asq/manga/kingdom')?.completed).toBe(true);
+    syncChapters(KEY, { ...details, totalChapters: '40' });
+    expect(placeAt('/3asq/manga/kingdom')?.completed).toBe(false);
+  });
+
+  test('the last episode shows both numbers', () => {
+    const last = { label: 'Episode 13 (final)', newest: '13' };
+    expect(withNewest(last as Parameters<typeof withNewest>[0])).toBe(
+      'Ep. 13 / 13',
+    );
   });
 });

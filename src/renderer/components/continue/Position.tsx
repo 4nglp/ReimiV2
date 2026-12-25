@@ -1,5 +1,5 @@
 import { segmentGap } from '../reader/Scrubber';
-import { Going } from '../../lib/continue';
+import { Going, stateOf } from '../../lib/continue';
 import { prefs } from '../../lib/store';
 
 /** More than this and the pages are too thin to tell apart */
@@ -58,11 +58,7 @@ function Line({ share }: { share: number }) {
 /** Mount it with a `key` per series, so it plays for each */
 export default function Position({ item }: { item: Going }) {
   if (!item.position) {
-    return (
-      <p className="text-sm text-ink/75">
-        {item.caughtUp ? 'Caught up' : 'Up next'}
-      </p>
-    );
+    return <p className="text-sm text-ink/75">{stateOf(item)}</p>;
   }
   return (
     <div className="flex items-center gap-4">

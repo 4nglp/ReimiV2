@@ -154,6 +154,8 @@ export const isRead = ({ page, total, read, chapterPath }: Progress) =>
 /** Keyed by `<source>/<manga>` */
 export const progress = createStore<Record<string, Progress>>(
   'reading progress',
+  /** How many chapters there are, once no more are coming */
+  ended?: number;
   (value) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, Progress>)
@@ -190,6 +192,8 @@ export const watching = createStore<Record<string, Watching>>(
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, Watching>)
       : {},
+  /** How many episodes its season has, once no more are coming */
+  ended?: number;
 );
 
 export type Prefs = {

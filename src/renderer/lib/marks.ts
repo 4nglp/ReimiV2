@@ -27,7 +27,10 @@ import { MangaDetails } from '../types';
  */
 
 type Item = { path: string; title: string };
-type Season = Pick<AnimeSeason, 'title' | 'posterURL' | 'eps'>;
+type Season = Pick<
+  AnimeSeason,
+  'title' | 'posterURL' | 'eps' | 'status' | 'episodes'
+>;
 
 /** Puts everything back as it was before a mark */
 export type Undo = () => void;
@@ -93,6 +96,23 @@ const numberOf = (item?: Item) =>
 
 const last = <T>(items: T[]): T | undefined => items[items.length - 1];
 
+/**
+ * How many there are, if that is all there will be. A finished series may not
+ * be on the site as a whole: `total` is what AniList says it has.
+ */
+function endedAt(
+  items: Item[],
+  newest: string | undefined,
+  status?: string,
+  total?: string,
+) {
+  if (status !== 'Completed') return undefined;
+  const all = parseFloat(total ?? '') || 0;
+  // Later seasons may be numbered on from the one before.
+  const here = Math.max(items.length, parseFloat(newest ?? '') || 0);
+  return here >= all ? items.length : undefined;
+}
+
 function restore<T>(
   store: {
     update: (change: (all: Record<string, T>) => Record<string, T>) => void;
@@ -111,6 +131,14 @@ const chapterAfter = (items: Item[], index: number) => {
   const next = index >= 0 ? items[index + 1] : undefined;
   return next && { path: next.path, title: next.title };
 };
+
+const chaptersEnd = (details: MangaDetails, items: Item[]) =>
+  endedAt(
+    items,
+    chapterNumber(last(items)),
+    details.status,
+    details.totalChapters,
+  );
 
 export function markChapters(
   key: string,
@@ -149,6 +177,7 @@ export function markChapters(
           next: chapterAfter(items, move.index),
         }),
         newest: chapterNumber(last(items)),
+        ended: chaptersEnd(details, items),
         updatedAt: Date.now(),
         hidden: false,
         read,
@@ -201,12 +230,17 @@ export function syncChapters(key: string, details: MangaDetails) {
   const index = indexOf(items, saved.chapterPath);
   const next = index < 0 ? saved.next : chapterAfter(items, index);
   const newest = chapterNumber(last(items));
-  if (next?.path === saved.next?.path && newest === saved.newest) {
+  const ended = chaptersEnd(details, items);
+  if (
+    next?.path === saved.next?.path &&
+    newest === saved.newest &&
+    ended === saved.ended
+  ) {
     return;
   }
   progress.update((all) => ({
     ...all,
-    [key]: { ...all[key], next, newest },
+    [key]: { ...all[key], next, newest, ended },
   }));
 }
 
@@ -214,6 +248,9 @@ export function syncChapters(key: string, details: MangaDetails) {
 
 const seasonNumber = (path: string) =>
   Number(path.match(/-season-(\d+)/)?.[1] ?? 1);
+
+const episodesEnd = ({ status, episodes }: Partial<Season>, items: Item[]) =>
+  endedAt(items, numberOf(last(items)), status, episodes);
 
 export function markEpisodes(
   key: string,
@@ -262,6 +299,7 @@ export function markEpisodes(
           duration: move.finished ? 1 : 0,
           next,
           newest: numberOf(last(items)),
+          ended: episodesEnd(season, items),
           hidden: move.finished && !next,
         }),
         updatedAt: Date.now(),
@@ -273,15 +311,20 @@ export function markEpisodes(
 }
 
 /** What the player adds about the season when it saves */
-export const watchedIn = (eps: Ep[]) => {
-  const items = decoded(eps);
+export const watchedIn = (season: Omit<Season, 'title' | 'posterURL'>) => {
+  const items = decoded(season.eps);
   return {
     season: items.map((ep) => ep.path),
     newest: numberOf(last(items)),
+    ended: episodesEnd(season, items),
   };
 };
 
-export function syncEpisodes(key: string, { eps }: Pick<Season, 'eps'>) {
+export function syncEpisodes(
+  key: string,
+  season: Omit<Season, 'title' | 'posterURL'>,
+) {
+  const { eps } = season;
   const saved = watching.get()[key] as Watching | undefined;
   if (!saved || eps.length === 0) return;
   const items = decoded(eps);
@@ -289,7 +332,8 @@ export function syncEpisodes(key: string, { eps }: Pick<Season, 'eps'>) {
   const here = index >= 0;
   const next = here ? items[index + 1]?.path : saved.next;
   const newest = here ? numberOf(last(items)) : saved.newest;
-  if (next === saved.next && newest === saved.newest) {
+  const ended = here ? episodesEnd(season, items) : saved.ended;
+  if (next === saved.next && newest === saved.newest && ended === saved.ended) {
     return;
   }
   watching.update((all) => ({
@@ -298,6 +342,7 @@ export function syncEpisodes(key: string, { eps }: Pick<Season, 'eps'>) {
       ...all[key],
       next,
       newest,
+      ended,
       // It left the list when there was nothing more to watch.
       hidden: saved.hidden && !(next && !saved.next),
     },

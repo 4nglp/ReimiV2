@@ -82,6 +82,8 @@ export function saveWatching(
         ...known,
         coverURL: item.coverURL || before?.coverURL,
         newest: item.newest || before?.newest,
+        // Says nothing where the season isn't known
+        ended: item.newest ? item.ended : before?.ended,
         watched: finished ? finish(paths, watched, Math.max(0, at)) : watched,
         updatedAt: Date.now(),
         // Nothing left to continue

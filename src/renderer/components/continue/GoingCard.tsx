@@ -2,7 +2,7 @@ import { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
 import { MoreIcon } from '../ui/icons';
-import { Going, withNewest } from '../../lib/continue';
+import { Going, stateOf, withNewest } from '../../lib/continue';
 import { ago } from '../../lib/text';
 import { Opening } from '../../types';
 
@@ -48,10 +48,9 @@ function Ring({ share, position }: { share: number; position: string }) {
 function Badge({ item }: { item: Going }) {
   if (item.position)
     return <Ring share={item.share} position={item.position} />;
-  const finished = item.label === 'Movie' ? 'Watched' : 'Caught up';
   return (
     <span className="block rounded-md bg-ink px-2 py-1 text-[13px] font-semibold leading-5 text-paper">
-      {item.caughtUp ? finished : 'Up next'}
+      {stateOf(item)}
     </span>
   );
 }

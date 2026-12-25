@@ -31,7 +31,14 @@ function useIdeas(series: SeriesItem[]) {
         return !!place && !place.caughtUp;
       }),
     },
-    { name: 'Caught up', paths: where((item) => !!placeOf(item)?.caughtUp) },
+    {
+      name: 'Caught up',
+      paths: where((item) => {
+        const place = placeOf(item);
+        return !!place?.caughtUp && !place.completed;
+      }),
+    },
+    { name: 'Completed', paths: where((item) => !!placeOf(item)?.completed) },
     { name: 'Not started', paths: where((item) => !placeOf(item)) },
     { name: 'Manga', paths: where((item) => kindOf(item) === 'manga') },
     { name: 'Novels', paths: where((item) => kindOf(item) === 'novels') },
