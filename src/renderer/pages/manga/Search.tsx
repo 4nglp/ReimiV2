@@ -9,7 +9,7 @@ import { mangaSources } from '../../sources/manga';
 const HINTS = {
   manga:
     'Try a single word from the title, or its Japanese name in English letters.',
-  novels: 'Most novels are listed under their Arabic title. Try a word of it.',
+  novels: 'Try a single word from the title, in English or Arabic.',
 };
 
 export default function SearchPageManga() {

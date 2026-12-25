@@ -39,17 +39,26 @@ function Loaded({
   const base = `/${source}/read/${encodeURIComponent(manga)}`;
   const path = `/${source}/manga/${manga}`;
 
-  // Covers move on the site, so a saved series keeps up with its page.
+  // Covers and names change, so a saved series keeps up with its page.
   useEffect(() => {
-    const kept = library.get().find((item) => item.path === path);
-    if (kept && details.posterURL && kept.posterURL !== details.posterURL) {
+    const { title, posterURL } = details;
+    const old = (kept?: { title: string; posterURL: string }) =>
+      !!kept && (kept.title !== title || kept.posterURL !== posterURL);
+    if (!posterURL) return;
+    if (old(library.get().find((item) => item.path === path))) {
       library.update((list) =>
         list.map((item) =>
-          item.path === path ? { ...item, posterURL: details.posterURL } : item,
+          item.path === path ? { ...item, title, posterURL } : item,
         ),
       );
     }
-  }, [path, details.posterURL]);
+    if (old(progress.get()[key])) {
+      progress.update((all) => ({
+        ...all,
+        [key]: { ...all[key], title, posterURL },
+      }));
+    }
+  }, [path, key, details]);
 
   // Chapters that came out since, and gaps from before
   useEffect(() => syncChapters(key, details), [key, details]);

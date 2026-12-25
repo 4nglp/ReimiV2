@@ -2,13 +2,15 @@ import { ChapterPages, MangaDetails, MangaEntry } from '../types';
 import * as asq from '../ext/3asq';
 import * as despair from '../ext/despair-manga';
 import * as lekmanga from '../ext/lekmanga';
-import { anilistTitle, findOnAniList } from '../lib/anilist';
+import { anilistTitle, findOnAniList, getFromAniList } from '../lib/anilist';
+import { Artwork, findArtwork } from '../lib/artwork';
 import { markIncomplete } from '../lib/load';
 import {
   englishDetails,
   englishEntry,
   withAniListDetails,
   withAniListEntry,
+  withNovelInfo,
 } from '../lib/english';
 
 /** Adding a manga site to the app means adding an entry to `sites`. */
@@ -121,11 +123,38 @@ const withAniList = (site: MangaSource): MangaSource => ({
       )),
 });
 
+/** Novels say themselves which one they are there, if they are known. */
+const withNovels = (site: MangaSource): MangaSource => ({
+  ...site,
+  pinned: async () => {
+    const entries = await site.pinned();
+    const { found, complete } = await getFromAniList(
+      entries.map(({ anilistId }) => anilistId),
+    );
+    const result = entries.map((entry, i) => withNovelInfo(entry, found[i]));
+    return complete ? result : markIncomplete(result);
+  },
+  details: async (novel) => {
+    const details = await site.details(novel);
+    const { animeId } = details;
+    const [{ found, complete }, art] = await Promise.all([
+      getFromAniList([details.anilistId]),
+      // Without it the page still has everything but its banner.
+      animeId ? findArtwork(animeId).catch(() => null) : ({} as Artwork),
+    ]);
+    const result = withNovelInfo(details, found[0]);
+    result.bannerURL ||= art?.fanart;
+    return complete && art ? result : markIncomplete(result);
+  },
+});
+
+const complete = (site: MangaSource) => {
+  if (site.novel) return withNovels(inEnglish(site));
+  return site.anilist ? withAniList(inEnglish(site)) : inEnglish(site);
+};
+
 export const mangaSources: Record<string, MangaSource> = Object.fromEntries(
-  Object.entries(sites).map(([id, site]) => [
-    id,
-    site.anilist ? withAniList(inEnglish(site)) : inEnglish(site),
-  ]),
+  Object.entries(sites).map(([id, site]) => [id, complete(site)]),
 );
 
 /** Of a source, or of a key or a route that begins with one */

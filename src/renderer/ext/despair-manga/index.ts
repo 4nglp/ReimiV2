@@ -5,6 +5,7 @@ import {
   MangaEntry,
 } from '../../types';
 import { readable } from '../../lib/novelText';
+import { KnownNovel, knownNovel } from './novels';
 
 const baseURL = 'https://despair-world.com';
 /** Not a secret: the site gives it to every visitor who isn't logged in */
@@ -53,6 +54,7 @@ type Series = Work & {
   /** Newest first */
   chapters: Chapter[];
   updatedAt: number;
+  known?: KnownNovel;
 };
 
 const rowsOf = <T>({ c, r }: Table) =>
@@ -88,6 +90,7 @@ function seriesOf(works: Table, all: Table): Series[] {
       );
       return {
         ...work,
+        known: work.type ? undefined : knownNovel(work),
         path: work.slug || work.id,
         chapters,
         updatedAt: Math.max(...chapters.map((c) => Date.parse(c.created_at))),
@@ -163,26 +166,38 @@ function toLink(chapter: Chapter) {
  * Originals are up to 4 MB, so ask for a smaller copy. The site makes them 256,
  * 384, 512 or 768 wide.
  */
-const coverOf = ({ cover_url: url }: Series, width: 384 | 512 | 768) =>
-  url.includes('/storage/v1/object/public/')
+const coverOf = ({ cover_url: url, known }: Series, width: 384 | 512 | 768) => {
+  const own = url.includes('/storage/v1/object/public/')
     ? `${url}${url.includes('?') ? '&' : '?'}width=${width}`
     : url;
+  // `Cover` falls back to what is after the `#`.
+  return known?.coverURL ? `${known.coverURL}#${own}` : own;
+};
 
 const typeOf = ({ type }: Series) => {
   if (!type) return 'Novel';
   return type === 'manhwa' ? 'Manhwa' : 'Manga';
 };
 
-const titleOf = (series: Series) => series.title_en || series.title_ar;
+const titleOf = (series: Series) =>
+  series.known?.title || series.title_en || series.title_ar;
+
+/** Many novels have a text of the site's own there: "the translators" */
+const authorOf = ({ known, author_or_studio: author }: Series) =>
+  known?.author ||
+  (author?.startsWith('فرق الترجمة') ? '' : author) ||
+  undefined;
 
 const toEntry = (series: Series): MangaEntry => ({
   title: titleOf(series),
   path: series.path,
   posterUrl: coverOf(series, 384),
   chapters: series.chapters.slice(0, 2).map(toLink),
-  author: series.author_or_studio || undefined,
+  author: authorOf(series),
   status: series.status || undefined,
   type: typeOf(series),
+  anilistId: series.known?.anilistId,
+  animeId: series.known?.animeId,
 });
 
 async function popular(shelf: Shelf): Promise<MangaEntry[]> {
@@ -207,14 +222,21 @@ async function details(shelf: Shelf, path: string): Promise<MangaDetails> {
   const series = await getSeries(shelf, path);
   return {
     title: titleOf(series),
+    // Under the English one, the title it has on its cover
+    altTitle:
+      shelf === 'novels' && titleOf(series) !== series.title_ar
+        ? series.title_ar
+        : undefined,
     posterURL: coverOf(series, 512),
     largeCoverURL: coverOf(series, 768),
     description: series.synopsis || '',
     genres: series.genres ?? [],
     type: typeOf(series),
-    author: series.author_or_studio || undefined,
+    author: authorOf(series),
     status: series.status || undefined,
     pubYear: series.release_year ? String(series.release_year) : undefined,
+    anilistId: series.known?.anilistId,
+    animeId: series.known?.animeId,
     chapters: series.chapters.map(toLink),
   };
 }
@@ -291,6 +313,7 @@ async function search(shelf: Shelf, query: string): Promise<MangaEntry[]> {
     .filter((series) => {
       const text = plain(
         [
+          titleOf(series),
           series.title_en,
           series.title_ar,
           series.path.replace(/-/g, ' '),

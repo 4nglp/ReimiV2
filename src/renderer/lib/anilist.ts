@@ -16,7 +16,7 @@ export type AniListMedia = {
   status: string;
   /** "1989", or "2018 – 2024" once it has ended */
   year: string;
-  /** Manga, Manhwa, Manhua or One-shot */
+  /** Manga, Manhwa, Manhua, One-shot or Novel */
   type: string;
   /** Readers' average, e.g. "9.2 / 10" */
   score: string;
@@ -81,6 +81,11 @@ const types: Record<string, string> = {
   KR: 'Manhwa',
   CN: 'Manhua',
   TW: 'Manhua',
+};
+
+const formats: Record<string, string> = {
+  ONE_SHOT: 'One-shot',
+  NOVEL: 'Novel',
 };
 
 function published({ startDate, endDate }: Media) {
@@ -212,9 +217,7 @@ function toMedia(media: Media): AniListMedia {
     status: statuses[media.status] ?? '',
     year: published(media),
     type:
-      media.format === 'ONE_SHOT'
-        ? 'One-shot'
-        : (types[media.countryOfOrigin ?? ''] ?? ''),
+      formats[media.format ?? ''] ?? types[media.countryOfOrigin ?? ''] ?? '',
     score: media.averageScore
       ? `${(media.averageScore / 10).toFixed(1)} / 10`
       : '',
@@ -296,6 +299,21 @@ const beforeSubtitle = (title: string) =>
 const firstWords = (title: string) =>
   searchTitle(title).split(/\s+/).slice(0, 4).join(' ');
 
+function keep(found: Map<string, AniListMedia | null>) {
+  const now = Date.now();
+  anilistMatches.update((all) => ({
+    ...Object.fromEntries(
+      Object.entries(all).filter(([, { at }]) => now - at < KEEP_MATCH),
+    ),
+    ...Object.fromEntries(
+      [...found].map(([title, media]) => [
+        title,
+        { at: now, media, words: true },
+      ]),
+    ),
+  }));
+}
+
 /**
  * Looks titles up together, in the order given. Never rejects: when AniList
  * can't be reached, `complete` is false and the gaps may not be real.
@@ -342,21 +360,46 @@ export async function findOnAniList(
       console.error(err);
       found.forEach((media, title) => media || found.delete(title));
     }
-    anilistMatches.update((all) => ({
-      ...Object.fromEntries(
-        Object.entries(all).filter(([, { at }]) => now - at < KEEP_MATCH),
-      ),
-      ...Object.fromEntries(
-        [...found].map(([title, media]) => [
-          title,
-          { at: now, media, words: true },
-        ]),
-      ),
-    }));
+    keep(found);
   }
   return {
     found: titles.map(
       (title) => found.get(title) ?? saved[title]?.media ?? null,
+    ),
+    complete,
+  };
+}
+
+/** The same for what is known by its number, manga and anime alike */
+export async function getFromAniList(
+  ids: (number | undefined)[],
+): Promise<{ found: (AniListMedia | null)[]; complete: boolean }> {
+  const nameOf = (id: number) => `#${id}`;
+  const saved = anilistMatches.get();
+  const unknown = [...new Set(ids)].filter((id): id is number => {
+    const hit = id && saved[nameOf(id)];
+    return !!id && (!hit || Date.now() - hit.at > KEEP_MATCH);
+  });
+  const found = new Map<string, AniListMedia | null>();
+  let complete = true;
+  if (unknown.length > 0) {
+    try {
+      const { Page } = await askAniList<{ Page: { media: Media[] } }>(
+        `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { ${FIELDS} } } }`,
+        { ids: unknown },
+      );
+      Page.media.forEach((media) =>
+        found.set(nameOf(media.id), toMedia(media)),
+      );
+      keep(found);
+    } catch (err) {
+      complete = false;
+      console.error(err);
+    }
+  }
+  return {
+    found: ids.map((id) =>
+      id ? (found.get(nameOf(id)) ?? saved[nameOf(id)]?.media ?? null) : null,
     ),
     complete,
   };

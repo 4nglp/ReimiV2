@@ -13,7 +13,7 @@ const KEEP = 7 * DAY;
 /** When AniList didn't answer */
 const KEEP_INCOMPLETE = 10 * 60 * 1000;
 const MAX_KEPT = 40;
-const VERSION = 6;
+const VERSION = 7;
 
 const filled = (values: (string | undefined | false)[]) =>
   values.filter((value): value is string => !!value);

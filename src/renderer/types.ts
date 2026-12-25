@@ -50,6 +50,8 @@ export type MangaEntry = {
   pubYear?: string;
   /** The anime made from it, by its number on MyAnimeList */
   animeId?: number;
+  /** Only where the source knows it itself */
+  anilistId?: number;
 };
 export type MangaInfo = {
   title: string;

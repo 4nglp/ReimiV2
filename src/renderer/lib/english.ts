@@ -249,3 +249,25 @@ export const withAniListDetails = (
     animeId: media?.animeId || undefined,
   };
 };
+
+/**
+ * For novels, which keep their own status and chapters. Often only the manga or
+ * the anime is on AniList, whose score, year and author are not the novel's.
+ */
+export function withNovelInfo<T extends MangaEntry | MangaDetails>(
+  novel: T,
+  media: AniListMedia | null,
+): T {
+  const same = media?.type === 'Novel' ? media : null;
+  return {
+    ...novel,
+    // Nothing of a novel goes to AniList, so nothing else has to know it.
+    anilistId: undefined,
+    bannerURL: media?.banner,
+    description: media?.description || novel.description,
+    genres: media?.genres.length ? media.genres : novel.genres,
+    author: same?.author || novel.author,
+    score: same?.score,
+    pubYear: same?.year || novel.pubYear,
+  };
+}
