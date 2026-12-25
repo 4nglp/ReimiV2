@@ -2,6 +2,7 @@ import {
   ListMedia,
   changeFor,
   divide,
+  inOne,
   reached,
 } from '../renderer/lib/tracking';
 
@@ -115,4 +116,10 @@ describe('what changes on AniList', () => {
     expect(changeFor(dropped, 5, { old: true })?.status).toBe('DROPPED');
     expect(changeFor(dropped, 5, {})?.status).toBe('CURRENT');
   });
+});
+
+test('a film in parts is seen once all of them are', () => {
+  expect(inOne(range(1, 4, 3), '1')).toEqual([{ number: 1, done: false }]);
+  expect(inOne(range(1, 4, 4), '1')).toEqual([{ number: 1, done: true }]);
+  expect(inOne(range(1, 4, 3), '4')).toHaveLength(4);
 });

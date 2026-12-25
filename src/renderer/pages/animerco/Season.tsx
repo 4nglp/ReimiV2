@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import EpisodeCardSkeleton from '../../components/anime/EpisodeCardSkeleton';
 import Episodes from '../../components/anime/Episodes';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
@@ -21,6 +21,7 @@ import {
   getSeason,
   getTitle,
   getTitleAbout,
+  pageOf,
 } from '../../sources/anime';
 import { Opening } from '../../types';
 
@@ -160,6 +161,10 @@ export function SeasonPage({
         <LoadError source={animeSources[source ?? 'animerco']} retry={retry} />
       </div>
     );
+  }
+  // A film in parts has a list of them, which search can't know.
+  if (source && data && !key.startsWith(`${source}/${kind}/`)) {
+    return <Navigate to={pageOf(key)} replace />;
   }
   const shown = data ?? about.data;
   if (!shown) return <TitlePageSkeleton />;

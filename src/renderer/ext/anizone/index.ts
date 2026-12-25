@@ -199,9 +199,11 @@ async function partsFrom<T>(
 
 /* Episodes */
 
-/** "7" -> "Episode 7", "s1" -> "Special 1" */
-export const labelOf = (number: string) =>
-  /^s\d/i.test(number) ? `Special ${number.slice(1)}` : `Episode ${number}`;
+/** "7" -> "Episode 7", "s1" -> "Special 1", "o1" -> "Part 1" */
+export function labelOf(number: string) {
+  const name = { s: 'Special', o: 'Part' }[number[0]];
+  return name ? `${name} ${number.slice(1)}` : `Episode ${number}`;
+}
 
 const PER_PART = 24;
 /** One fewer, so that two parts share an episode and nothing is left out */
@@ -272,16 +274,24 @@ async function restOf(html: string, count: number) {
   return found;
 }
 
-/** In order: a special comes after what was out by then. No trailers. */
+/**
+ * In order: a special comes after what was out by then. No trailers. "Other" is
+ * most often a film in the parts it was on television in: only those are there
+ * for some, and for the rest they would be a second copy.
+ */
 export function inOrder(episodes: RawEpisode[]) {
   const seen = new Set<string>();
-  const usable = episodes.filter(({ slug, type, videos_count: videos }) => {
-    if (!videos || seen.has(slug) || !/^s?\d+(?:\.\d+)?$/.test(slug)) {
+  const playable = episodes.filter(({ slug, videos_count: videos }) => {
+    if (!videos || seen.has(slug) || !/^[so]?\d+(?:\.\d+)?$/.test(slug)) {
       return false;
     }
     seen.add(slug);
-    return type === 'Regular Episode' || type === 'Special';
+    return true;
   });
+  const usable = playable.filter(
+    ({ type }) => type === 'Regular Episode' || type === 'Special',
+  );
+  if (!usable.length) return playable.filter(({ type }) => type === 'Other');
   const list = usable.filter(({ slug }) => /^\d/.test(slug));
   usable
     .filter(({ slug }) => !/^\d/.test(slug))
@@ -343,6 +353,12 @@ function readTitle(html: string) {
     html.match(/getTitle\(this\.anmTitles, '((?:[^'\\]|\\.)*)'/)?.[1] ?? '';
   const type = facts[0] ?? '';
   const count = parseInt(factLike(/^\d+ Episodes?$/), 10) || 0;
+  // Counted as one, but it can be there in parts.
+  const [first = []] = dataIn<RawEpisode[]>(html, 'items:');
+  const parts = Math.max(
+    count,
+    inOrder(first).filter(({ slug }) => slug.startsWith('o')).length,
+  );
   return {
     title: titleIn(names, main),
     // Japanese in Latin letters
@@ -358,7 +374,7 @@ function readTitle(html: string) {
     type: type === 'TV Series' ? 'TV' : type,
     status: factLike(/^(?:Completed|Ongoing|Upcoming)$/),
     year: Number(factLike(/^\d{4}$/)) || undefined,
-    kind: (isFilm(type, count) ? 'movies' : 'seasons') as Kind,
+    kind: (isFilm(type, parts) ? 'movies' : 'seasons') as Kind,
     count,
   };
 }
@@ -384,7 +400,8 @@ export async function getAnime(
     names: Object.fromEntries(
       episodes.flatMap((episode) => {
         const name = nameOf(episode);
-        return name && /^\d/.test(episode.slug) ? [[episode.slug, name]] : [];
+        const number = episode.slug.replace(/^o/, '');
+        return name && /^\d/.test(number) ? [[number, name]] : [];
       }),
     ),
   };

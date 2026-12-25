@@ -75,6 +75,14 @@ describe('the order of episodes', () => {
     ).toEqual(['1', '2', 's1', '3', 's2']);
   });
 
+  test('a film in parts is kept, unless it is there as a whole', () => {
+    const other = { type: 'Other' };
+    const parts = [episode('o1', null, other), episode('o2', null, other)];
+    expect(slugs(parts)).toEqual(['o1', 'o2']);
+    expect(slugs([episode('1'), ...parts])).toEqual(['1']);
+    expect(labelOf('o2')).toBe('Part 2');
+  });
+
   test('trailers, repeats and those without a video are left out', () => {
     expect(
       slugs([

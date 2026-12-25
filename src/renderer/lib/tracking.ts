@@ -208,6 +208,14 @@ async function findManga(key: string): Promise<Found[]> {
   ];
 }
 
+/** A film that is here in parts is one episode there: seen once all are. */
+export function inOne(items: Numbered[], total?: string): Numbered[] {
+  const parts = items.filter(({ number }) => !Number.isNaN(number));
+  return total === '1' && parts.length > 1
+    ? [{ number: 1, done: parts.every(({ done }) => done) }]
+    : items;
+}
+
 async function findAnime(key: string, episodes: string[]): Promise<Found[]> {
   const [group, ...rest] = key.split('/');
   const watched = new Set(watching.get()[key]?.watched);
@@ -245,13 +253,14 @@ async function findAnime(key: string, episodes: string[]): Promise<Found[]> {
     if (season && !seen.has(season.path)) {
       seen.add(season.path);
       if (season.malId) {
+        const items = episodeItems(season).map(({ number, path }) => ({
+          number,
+          done: watched.has(path),
+        }));
         found.push({
           where: { malIds: [season.malId] },
           kind: 'ANIME',
-          items: episodeItems(season).map(({ number, path }) => ({
-            number,
-            done: watched.has(path),
-          })),
+          items: inOne(items, season.episodes),
         });
       }
     }
