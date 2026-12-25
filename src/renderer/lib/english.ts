@@ -295,10 +295,10 @@ export const withAniListEntry = (
   status: media?.status || latin(entry.status),
   description: media?.description || latin(entry.description),
   type: media?.type || entry.type,
-  bannerURL: media?.banner,
-  genres: media?.genres,
+  bannerURL: media?.banner || entry.bannerURL,
+  genres: media?.genres ?? entry.genres?.filter((genre) => latin(genre)),
   score: media?.score,
-  pubYear: media?.year,
+  pubYear: media?.year || entry.pubYear,
   animeId: media?.animeId || undefined,
 });
 
@@ -313,7 +313,7 @@ export const withAniListDetails = (
     .find((name) => !sameAsTitle(name));
   return {
     ...details,
-    bannerURL: media?.banner,
+    bannerURL: media?.banner || details.bannerURL,
     altTitle: otherName,
     description: media?.description || latin(details.description) || '',
     genres: media?.genres.length
@@ -326,8 +326,8 @@ export const withAniListDetails = (
     type: media?.type || details.type,
     score: media?.score,
     totalChapters: media?.totalChapters,
-    anilistId: media?.id,
-    anilistURL: anilistPage('manga', media?.id),
+    anilistId: media?.id ?? details.anilistId,
+    anilistURL: anilistPage('manga', media?.id ?? details.anilistId),
     animeId: media?.animeId || undefined,
   };
 };

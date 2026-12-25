@@ -10,7 +10,7 @@ import { say, sayUndo } from './ui/Toast';
 import useDiscord from '../lib/discord';
 import { syncFavorite } from '../lib/favorites';
 import { adopt } from '../lib/given';
-import { fallbackOf } from '../lib/pictures';
+import { crossOriginOf, fallbackOf } from '../lib/pictures';
 import { usePosters } from '../lib/posters';
 import { SeriesItem, given, library } from '../lib/store';
 import { animeSources, isAnimeSource } from '../sources/anime';
@@ -121,6 +121,7 @@ export function Banner({
     >
       {(src || poster) && (
         <img
+          crossOrigin={crossOriginOf(src || poster)}
           src={src || poster}
           alt=""
           referrerPolicy="no-referrer"

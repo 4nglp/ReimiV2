@@ -20,6 +20,12 @@ const ARABIC = (
   </abbr>
 );
 
+const ENGLISH = (
+  <abbr title="English" className="no-underline">
+    EN
+  </abbr>
+);
+
 function Item({
   to,
   children,
@@ -156,6 +162,9 @@ export default function SideBar() {
             </Item>
             <Item to="/3asq" note={ARABIC}>
               {mangaSources['3asq'].name}
+            </Item>
+            <Item to="/atsumaru" note={ENGLISH}>
+              {mangaSources.atsumaru.name}
             </Item>
           </Section>
 

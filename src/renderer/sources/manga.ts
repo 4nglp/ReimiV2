@@ -1,5 +1,6 @@
 import { ChapterLink, ChapterPages, MangaDetails, MangaEntry } from '../types';
 import * as asq from '../ext/3asq';
+import * as atsumaru from '../ext/atsumaru';
 import * as despair from '../ext/despair-manga';
 import * as kolnovel from '../ext/kolnovel';
 import * as lekmanga from '../ext/lekmanga';
@@ -75,6 +76,15 @@ const sites: Record<string, MangaSource> = {
     chapter: despair.getChapter,
     search: despair.getSearchResults,
   },
+  atsumaru: {
+    name: 'Atsumaru',
+    anilist: true,
+    pinned: atsumaru.getPopular,
+    latest: atsumaru.getLatest,
+    details: atsumaru.getDetails,
+    chapter: atsumaru.getChapter,
+    search: atsumaru.search,
+  },
   'despair-novels': {
     name: 'Despair novels',
     novel: true,
@@ -117,14 +127,29 @@ const inEnglish = (site: MangaSource): MangaSource => ({
     (async (query) => (await site.search!(query)).map(englishEntry)),
 });
 
+/** By their number where the source knows it, and by their name otherwise */
+async function findEach(
+  list: Pick<MangaEntry, 'title' | 'type' | 'anilistId'>[],
+) {
+  const byId = await getFromAniList(list.map(({ anilistId }) => anilistId));
+  const others = list.filter(({ anilistId }) => !anilistId);
+  const byName = await findOnAniList(
+    others.map(({ title, type }) => anilistTitle(title, type)),
+  );
+  return {
+    found: list.map((item, i) =>
+      item.anilistId ? byId.found[i] : byName.found[others.indexOf(item)],
+    ),
+    complete: byId.complete && byName.complete,
+  };
+}
+
 /** Goes over a source that is already in English. */
 const withAniList = (site: MangaSource): MangaSource => ({
   ...site,
   pinned: async () => {
     const entries = (await site.pinned()).slice(0, MAX_PINNED);
-    const { found, complete } = await findOnAniList(
-      entries.map(({ title, type }) => anilistTitle(title, type)),
-    );
+    const { found, complete } = await findEach(entries);
     const result = entries.map((entry, i) => withAniListEntry(entry, found[i]));
     return complete ? result : markIncomplete(result);
   },
@@ -132,9 +157,7 @@ const withAniList = (site: MangaSource): MangaSource => ({
     (await site.latest(page)).map((entry) => withAniListEntry(entry, null)),
   details: async (manga) => {
     const details = await site.details(manga);
-    const { found, complete } = await findOnAniList([
-      anilistTitle(details.title, details.type),
-    ]);
+    const { found, complete } = await findEach([details]);
     const result = withAniListDetails(details, found[0]);
     return complete ? result : markIncomplete(result);
   },

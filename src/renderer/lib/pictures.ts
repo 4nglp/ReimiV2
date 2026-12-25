@@ -17,3 +17,16 @@ export function sharp(url: string, size: 'w780' | 'w1280' = 'w780') {
 }
 
 export const fallbackOf = (url: string) => url.split('#')[1];
+
+/** Atsumaru's host refuses pictures that aren't asked for the way `fetch` does */
+const ASKS_FOR_CORS = /^https:\/\/cdn\.atsu\.moe\//;
+
+/** For an `img`, given before its `src` so that it isn't asked for twice */
+export const crossOriginOf = (url?: string) =>
+  ASKS_FOR_CORS.test(url ?? '') ? 'anonymous' : undefined;
+
+export function preload(url: string) {
+  const image = new Image();
+  image.crossOrigin = crossOriginOf(url) ?? null;
+  image.src = url;
+}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Banner, { Slide } from './Banner';
 import { Artwork, findArtwork, widePictures } from '../../lib/artwork';
 import { usePlaces } from '../../lib/continue';
+import { preload } from '../../lib/pictures';
 import { usePosters } from '../../lib/posters';
 import { Opening } from '../../types';
 
@@ -45,7 +46,7 @@ function useArtwork(items: Feature[], kind: 'manga' | 'anime') {
           ? [banner, art.fanart].filter(isFilled)
           : await widePictures(art, banner);
       if (!active) return;
-      if (pictures[0]) new Image().src = pictures[0];
+      if (pictures[0]) preload(pictures[0]);
       setFound((all) =>
         all[id] ? all : { ...all, [id]: { logo: art.logo, pictures } },
       );
@@ -90,7 +91,7 @@ export default function Featured({
   const art = item.animeId ? found[item.animeId] : own;
 
   useEffect(() => {
-    if (next.bannerURL) new Image().src = next.bannerURL;
+    if (next.bannerURL) preload(next.bannerURL);
   }, [next.bannerURL]);
 
   const settled = !!art;

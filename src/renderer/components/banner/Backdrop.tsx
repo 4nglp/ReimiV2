@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { crossOriginOf } from '../../lib/pictures';
 
 type Picture = {
   src: string;
@@ -22,6 +23,7 @@ function Wide({ src, onError }: { src: string; onError: () => void }) {
   return (
     <div className={`absolute inset-0 bg-black ${FADE} ${shape ? '' : HIDDEN}`}>
       <img
+        crossOrigin={crossOriginOf(src)}
         src={src}
         alt=""
         referrerPolicy="no-referrer"
@@ -52,6 +54,7 @@ function FromCover({ src, cover, glow }: Picture & { glow: boolean }) {
     >
       {glow && (
         <img
+          crossOrigin={crossOriginOf(src)}
           src={src}
           alt=""
           referrerPolicy="no-referrer"
@@ -65,6 +68,7 @@ function FromCover({ src, cover, glow }: Picture & { glow: boolean }) {
           className={`absolute inset-y-0 right-0 w-[56%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_55%)] ${FADE} ${loaded ? '' : HIDDEN}`}
         >
           <img
+            crossOrigin={crossOriginOf(cover)}
             src={cover}
             alt=""
             referrerPolicy="no-referrer"

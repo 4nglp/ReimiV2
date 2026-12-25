@@ -36,6 +36,7 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 - `path` in returned objects is the last URL segment (slug), not a full URL. It is used as the route param and passed back to the scraper.
 - 3asq lives at `3asq.online`. Its chapter list is paginated and loaded by POST, and a redirect turns that POST into a GET, so `baseURL` must be the current domain. Some chapters are listed while their images are 404 on the site's own server; the reader reports those as missing.
 
+- Atsumaru (`ext/atsumaru`, `atsu.moe`) is the English manga source, with about 32,000 titles, and gives JSON too. Several groups translate the same chapters: `oneOfEach` takes the group with the most and fills its gaps from the others. A chapter's path is its number, not its id, so what is read stays marked when another group takes over ("prologue-4" beside "4"). It knows AniList's numbers, so `findEach` in `sources/manga.ts` needn't search by name. Pages and covers are on `cdn.atsu.moe`, which refuses an `img` that has no `crossOrigin`: give every `img` that may show a cover `crossOriginOf` (`lib/pictures.ts`). Adult titles and novels are left out. `src/__tests__/atsumaru.test.ts` covers the chapters.
 - Despair (`despair-world.com`) has no HTML to scrape: `ext/despair-manga` reads the site's own JSON. One request returns the whole catalogue (cached for 10 minutes and shared by every screen), a second one a chapter's pages. A few chapters are marked `is_free: false` there, but the site opens them for everyone, so ignore it.
 
 ### Starting up
@@ -61,7 +62,7 @@ Links to the player and the reader bring an `Opening` (`types.ts`) as router sta
 
 ### AniList
 
-`lib/anilist.ts` looks series up by title for descriptions, banners, credits, genres, status, type, score, years and total chapters; covers stay the source's own. A source opts in with `anilist: true` in `sources/manga.ts` (3asq and Despair). Titles are matched by similarity, so add wrong matches to `notListed`. AniList's search needs the words split as it has them, so a miss is tried again with the first four.
+`lib/anilist.ts` looks series up by title for descriptions, banners, credits, genres, status, type, score, years and total chapters; covers stay the source's own. A source opts in with `anilist: true` in `sources/manga.ts` (3asq, Despair and Atsumaru). Titles are matched by similarity, so add wrong matches to `notListed`. AniList's search needs the words split as it has them, so a miss is tried again with the first four.
 
 For anime, `lib/anilistAnime.ts` finds seasons by the MyAnimeList number linked on their page: exact, and one request for any number of them. Shahiid's older pages have no number and show the manga's or novel's cover, so `findListed` finds those by name, only among anime, and takes AniList's poster. Only the same name will do (`pickSeason`, `src/__tests__/anilistAnime.test.ts`), as the number found is also used for tracking. Entries that share a number (Steel Ball Run's stages) are put `together`. Animerco's movies have no number and are matched by name; Shahiid's older ones by name and year (`findMovieOf`). Names of episodes are AniList's and, where it has none, ani.zip's (`namesFrom`), on both sites.
 

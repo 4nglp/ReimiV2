@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { crossOriginOf } from '../../lib/pictures';
 
 type CoverProps = {
   src: string;
@@ -42,6 +43,7 @@ export default function Cover({
       ) : (
         <img
           ref={checkLoaded}
+          crossOrigin={crossOriginOf(src)}
           src={src}
           alt=""
           loading={eager ? 'eager' : 'lazy'}

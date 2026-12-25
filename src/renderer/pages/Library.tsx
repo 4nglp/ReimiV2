@@ -269,6 +269,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
           action={[
             '3asq',
             'despair',
+            'atsumaru',
             'despair-novels',
             'kolnovel',
             'animerco',
