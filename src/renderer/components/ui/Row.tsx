@@ -7,12 +7,9 @@ import { NextIcon, PreviousIcon } from './icons';
  */
 export default function Row({
   title,
-  wide = false,
   children,
 }: {
   title: string;
-  /** For cards that need more room than a cover */
-  wide?: boolean;
   children: ReactNode;
 }) {
   const list = useRef<HTMLUListElement>(null);
@@ -72,10 +69,7 @@ export default function Row({
           </>
         )}
       </div>
-      <ul
-        ref={list}
-        className={`covers covers-row ${wide ? 'covers-wide' : ''}`}
-      >
+      <ul ref={list} className="covers covers-row">
         {children}
       </ul>
     </section>

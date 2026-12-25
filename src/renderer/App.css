@@ -167,22 +167,6 @@
     }
   }
 
-  .covers.covers-wide {
-    --columns: 3;
-  }
-
-  @media (min-width: 1440px) {
-    .covers.covers-wide {
-      --columns: 4;
-    }
-  }
-
-  @media (min-width: 1840px) {
-    .covers.covers-wide {
-      --columns: 5;
-    }
-  }
-
   .covers-row {
     /* Room for focus outlines, which it would cut off */
     @apply -m-1 snap-x snap-mandatory scroll-px-1 overflow-x-auto p-1;
@@ -192,11 +176,6 @@
       (100% - (var(--columns) - 1) * 1.25rem) / var(--columns)
     );
     scrollbar-width: none;
-  }
-
-  /* Snapping follows a card that is dragged somewhere else. */
-  .covers.covers-wide {
-    scroll-snap-type: none;
   }
 
   .covers-row > * {
