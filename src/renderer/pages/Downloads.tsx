@@ -8,7 +8,7 @@ export default function Downloads() {
       <Message
         title="Downloads aren't available yet"
         action={
-          <Link to="/3asq" className="btn btn-quiet">
+          <Link to="/atsumaru" className="btn btn-quiet">
             Browse manga
           </Link>
         }

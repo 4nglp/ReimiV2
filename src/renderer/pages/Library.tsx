@@ -249,7 +249,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
           title="Your library is empty"
           action={
             <>
-              <Link to="/3asq" className="btn btn-primary">
+              <Link to="/atsumaru" className="btn btn-primary">
                 Browse manga
               </Link>
               <Link to="/animerco" className="btn btn-quiet">
@@ -267,9 +267,9 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
         <Message
           title={`Nothing here matches “${query}”`}
           action={[
-            '3asq',
-            'despair',
             'atsumaru',
+            'despair',
+            '3asq',
             'despair-novels',
             'kolnovel',
             'animerco',

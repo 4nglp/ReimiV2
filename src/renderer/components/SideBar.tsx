@@ -157,14 +157,14 @@ export default function SideBar() {
           </Section>
 
           <Section title="Manga">
+            <Item to="/atsumaru" note={ENGLISH}>
+              {mangaSources.atsumaru.name}
+            </Item>
             <Item to="/despair" note={ARABIC}>
               {mangaSources.despair.name}
             </Item>
             <Item to="/3asq" note={ARABIC}>
               {mangaSources['3asq'].name}
-            </Item>
-            <Item to="/atsumaru" note={ENGLISH}>
-              {mangaSources.atsumaru.name}
             </Item>
           </Section>
 

@@ -14,7 +14,7 @@ const sourcesOf = ({ type }: Title) =>
         ['shahiid', animeSources.shahiid],
         ['animerco', animeSources.animerco],
       ]
-    : ['despair', '3asq', 'atsumaru'].map((id) => [id, mangaSources[id].name]);
+    : ['atsumaru', 'despair', '3asq'].map((id) => [id, mangaSources[id].name]);
 
 /** The manga sites are searched by every name, as each has its own. */
 function searchPage(source: string, title: Title) {
