@@ -6,7 +6,7 @@ import { LoadError, Message } from '../../components/ui/States';
 import { readNext } from '../../lib/continue';
 import { useLoad } from '../../lib/load';
 import { markChapters, syncChapters } from '../../lib/marks';
-import { library, progress } from '../../lib/store';
+import { progress } from '../../lib/store';
 import { chapterLabel } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { MangaDetails } from '../../types';
@@ -39,28 +39,7 @@ function Loaded({
   const base = `/${source}/read/${encodeURIComponent(manga)}`;
   const path = `/${source}/manga/${manga}`;
 
-  // Covers and names change, so a saved series keeps up with its page.
-  useEffect(() => {
-    const { title, posterURL } = details;
-    const old = (kept?: { title: string; posterURL: string }) =>
-      !!kept && (kept.title !== title || kept.posterURL !== posterURL);
-    if (!posterURL) return;
-    if (old(library.get().find((item) => item.path === path))) {
-      library.update((list) =>
-        list.map((item) =>
-          item.path === path ? { ...item, title, posterURL } : item,
-        ),
-      );
-    }
-    if (old(progress.get()[key])) {
-      progress.update((all) => ({
-        ...all,
-        [key]: { ...all[key], title, posterURL },
-      }));
-    }
-  }, [path, key, details]);
-
-  // Chapters that came out since, and gaps from before
+  // Another cover or name, chapters that came out since
   useEffect(() => syncChapters(key, details), [key, details]);
 
   const first = details.chapters[details.chapters.length - 1];

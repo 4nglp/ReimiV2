@@ -6,7 +6,13 @@ import {
   syncEpisodes,
 } from '../renderer/lib/marks';
 import { readNext } from '../renderer/lib/continue';
-import { Progress, Watching, progress, watching } from '../renderer/lib/store';
+import {
+  Progress,
+  Watching,
+  library,
+  progress,
+  watching,
+} from '../renderer/lib/store';
 import { resumeTime, saveWatching, upNext } from '../renderer/lib/watching';
 import { MangaDetails } from '../renderer/types';
 
@@ -184,6 +190,25 @@ test('a new chapter comes up next, and gaps stay', () => {
   expect(place()).toBe('ch-11');
   expect(readCount()).toBe(9);
   expect(at()!.newest).toBe('11');
+});
+
+test('a new title and cover reach what is saved, and nothing else', () => {
+  const other = { title: 'Other', posterURL: 'x', path: '/3asq/manga/other' };
+  library.set([
+    { title: 'Old', posterURL: 'old', path: '/3asq/manga/kingdom' },
+    other,
+  ]);
+  markChapters(KEY, manga(10), ['ch-1'], true);
+  progress.update((all) => ({
+    [KEY]: { ...all[KEY], title: 'Old', posterURL: 'old' },
+  }));
+  syncChapters(KEY, manga(10));
+  expect(at()).toMatchObject({ title: 'Kingdom', posterURL: 'cover' });
+  expect(library.get()).toEqual([
+    { title: 'Kingdom', posterURL: 'cover', path: '/3asq/manga/kingdom' },
+    other,
+  ]);
+  expect(place()).toBe('ch-2');
 });
 
 describe('episodes', () => {

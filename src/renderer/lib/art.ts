@@ -11,7 +11,7 @@ import { mangaSources } from '../sources/manga';
 const KEEP = 7 * 24 * 60 * 60 * 1000;
 const MAX_KEPT = 300;
 /** Raise it when other pictures are chosen */
-const VERSION = 5;
+const VERSION = 6;
 
 type Known = { bannerURL?: string; malId?: number | null };
 

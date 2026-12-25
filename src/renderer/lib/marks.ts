@@ -1,6 +1,13 @@
 import { useEffect } from 'react';
 import { load } from './load';
-import { Progress, Watching, isRead, progress, watching } from './store';
+import {
+  Progress,
+  Watching,
+  isRead,
+  library,
+  progress,
+  watching,
+} from './store';
 import {
   episodeLabel,
   episodeNumber,
@@ -161,8 +168,33 @@ export const readUpTo = (
   return finish(paths, read, paths.indexOf(path));
 };
 
-/** Brings what is saved up to date with the chapters that came out since */
+/** Covers and names change, so a saved series keeps up with its page */
+function syncTitle(key: string, { title, posterURL }: MangaDetails) {
+  if (!posterURL) return;
+  const old = (kept?: { title: string; posterURL: string }) =>
+    !!kept && (kept.title !== title || kept.posterURL !== posterURL);
+  const path = `/${key.replace('/', '/manga/')}`;
+  if (old(library.get().find((item) => item.path === path))) {
+    library.update((list) =>
+      list.map((item) =>
+        item.path === path ? { ...item, title, posterURL } : item,
+      ),
+    );
+  }
+  if (old(progress.get()[key])) {
+    progress.update((all) => ({
+      ...all,
+      [key]: { ...all[key], title, posterURL },
+    }));
+  }
+}
+
+/**
+ * Brings what is saved up to date with its page: the title and cover, and the
+ * chapters that came out since
+ */
 export function syncChapters(key: string, details: MangaDetails) {
+  syncTitle(key, details);
   const saved = progress.get()[key] as Progress | undefined;
   if (!saved || details.chapters.length === 0) return;
   const items = inOrder(details);
