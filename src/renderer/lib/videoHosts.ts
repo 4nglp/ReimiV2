@@ -8,17 +8,18 @@ async function page(url: string) {
   return new DOMParser().parseFromString(await res.text(), 'text/html');
 }
 
+/** Ends the address of a video whose host is slow, but only by the connection */
+export const IN_PARALLEL = '#in-parallel';
+
+/** Its connections give 2.5 to 15 Mbit/s, sometimes less than a video takes */
 export async function mp4uploadVideo(embedURL: string): Promise<string> {
   const doc = await page(embedURL);
   const src = doc
     .querySelector('video[src], video source[src]')
     ?.getAttribute('src');
   if (!src) throw new Error('No video on the Mp4upload page');
-  return src;
+  return src + IN_PARALLEL;
 }
-
-/** Ends the address of a stream whose host is slow, but only by the connection */
-export const IN_PARALLEL = '#in-parallel';
 
 /**
  * ok.ru has each video as a file and as a stream. The file comes at no more
@@ -39,7 +40,7 @@ export async function okVideo(embedURL: string): Promise<string> {
   // From the smallest to the largest
   const src = metadata?.videos?.at(-1)?.url;
   if (!src) throw new Error('No video on the ok.ru page');
-  return src;
+  return src + IN_PARALLEL;
 }
 
 /** A stream (`.m3u8`), which `components/player/Video` plays */

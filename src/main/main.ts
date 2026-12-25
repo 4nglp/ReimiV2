@@ -10,17 +10,34 @@
  */
 
 import path from 'path';
-import { app, BrowserWindow, shell, ipcMain, session } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  shell,
+  ipcMain,
+  net,
+  protocol,
+  session,
+} from 'electron';
 import { autoUpdater } from 'electron-updater';
 import log from 'electron-log';
 import connectDiscord from './discord';
 import startFastDNS from './dns';
 import MenuBuilder from './menu';
 import { resolveHtmlPath } from './util';
+import videoFile from './videoFile';
 
 const fs = require('fs');
 const https = require('https');
 const http = require('http');
+
+// `reimi-video://file/?of=<address>` is that video, brought by `videoFile`.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'reimi-video',
+    privileges: { standard: true, secure: true, stream: true },
+  },
+]);
 
 ipcMain.handle(
   'download-chapter',
@@ -284,6 +301,19 @@ app
         callback({ cancel: false, requestHeaders: details.requestHeaders });
       },
     );
+
+    protocol.handle('reimi-video', async ({ url, headers }) => {
+      const address = new URL(url).searchParams.get('of') ?? '';
+      if (!/^https?:/.test(address)) return new Response(null, { status: 400 });
+      try {
+        return await videoFile(address, headers.get('range'), (part, init) =>
+          net.fetch(part, init),
+        );
+      } catch (error) {
+        console.error(error);
+        return new Response(null, { status: 502 });
+      }
+    });
 
     createWindow();
     app.on('activate', () => {

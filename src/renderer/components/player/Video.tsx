@@ -4,6 +4,13 @@ import piecesAhead from '../../lib/piecesAhead';
 import { IN_PARALLEL } from '../../lib/videoHosts';
 
 const isStream = (src: string) => /\.m3u8([?#]|$)/.test(src);
+/** Files marked so come through `main/videoFile.ts`; the preview needs little */
+const fileAt = (src: string, preview: boolean) => {
+  const address = src.replace(IN_PARALLEL, '');
+  return address === src || preview
+    ? address
+    : `reimi-video://file/?of=${encodeURIComponent(address)}`;
+};
 /** Enough for the preview, and here in no time */
 const PREVIEW_HEIGHT = 240;
 
@@ -25,7 +32,14 @@ const Video = forwardRef<HTMLVideoElement, VideoProps>(
 
     useEffect(() => {
       const el = own.current;
-      if (!stream || !el) return undefined;
+      if (!el) return undefined;
+      if (!stream) {
+        // Otherwise a file goes on downloading after the player is closed.
+        return () => {
+          el.removeAttribute('src');
+          el.load();
+        };
+      }
       const slow = src.endsWith(IN_PARALLEL);
       let hls: Hls;
       const ahead =
@@ -82,7 +96,7 @@ const Video = forwardRef<HTMLVideoElement, VideoProps>(
           if (typeof ref === 'function') ref(el);
           else if (ref) ref.current = el;
         }}
-        src={stream ? undefined : src}
+        src={stream ? undefined : fileAt(src, preview)}
       />
     );
   },
