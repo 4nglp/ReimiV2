@@ -9,6 +9,8 @@ import { animeMatches } from './store';
 
 /** What AniList says about one season or movie */
 export type AniListAnime = {
+  /** Of its first part, where there are several */
+  id: number;
   romaji: string;
   english?: string;
   cover?: string;
@@ -37,6 +39,7 @@ export type AniListAnime = {
 };
 
 type Media = {
+  id: number;
   idMal: number | null;
   title: { romaji: string; english?: string; native?: string };
   synonyms: string[];
@@ -63,7 +66,7 @@ const KEEP_MISS = DAY;
 const SIMILAR_ENOUGH = 0.78;
 
 const FIELDS = `
-  idMal title { romaji english native } synonyms coverImage { extraLarge } bannerImage
+  id idMal title { romaji english native } synonyms coverImage { extraLarge } bannerImage
   description(asHtml: false) genres status format episodes duration
   averageScore season seasonYear startDate { year }
   studios(isMain: true) { nodes { name } }
@@ -106,6 +109,7 @@ function namesOf({ streamingEpisodes, episodes }: Media) {
 function toAnime(media: Media): AniListAnime {
   const { nextAiringEpisode: next, seasonYear, season } = media;
   return {
+    id: media.id,
     romaji: media.title.romaji,
     english: media.title.english || undefined,
     cover: media.coverImage.extraLarge || undefined,
@@ -169,8 +173,8 @@ function saved(key: string) {
   const now = Date.now();
   if (now - at > (media ? KEEP_MATCH : KEEP_MISS)) return undefined;
   if (media?.next && media.next.at < now) return undefined;
-  // Saved before the parts of a season were put together
-  if (media && !media.parts) return undefined;
+  // Saved before its number was kept
+  if (media && !media.id) return undefined;
   return media;
 }
 

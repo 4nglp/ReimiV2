@@ -9,6 +9,8 @@ export type KnownNovel = {
   author?: string;
   /** On AniList: the novel, or else a manga or an anime made from it */
   anilistId?: number;
+  /** When that number is an anime's, whose page has another address */
+  anilistKind?: 'anime';
   /** The anime made from it, by its number on MyAnimeList */
   animeId?: number;
   /** The published one; the site's own stands in for it where there is none */
@@ -50,6 +52,7 @@ const novels: Record<string, KnownNovel> = {
     title: 'The Beginning After the End',
     author: 'TurtleMe',
     anilistId: 183161,
+    anilistKind: 'anime',
     animeId: 60146,
     coverURL: openLibrary(14815307),
   },
@@ -101,6 +104,7 @@ const novels: Record<string, KnownNovel> = {
     title: 'Lord of Mysteries',
     author: 'Cuttlefish That Loves Diving',
     anilistId: 137667,
+    anilistKind: 'anime',
     animeId: 49818,
     coverURL: webnovel('11022733006234505'),
   },
@@ -126,6 +130,7 @@ const novels: Record<string, KnownNovel> = {
   np_585a680284d6: {
     title: 'Mysterious Revival',
     anilistId: 217630,
+    anilistKind: 'anime',
     animeId: 62746,
   },
   np_a6c89a38059c: {

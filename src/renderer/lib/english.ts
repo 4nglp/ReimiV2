@@ -1,4 +1,4 @@
-import type { AniListMedia } from './anilist';
+import { AniListMedia, anilistPage } from './anilist';
 import { ChapterLink, MangaDetails, MangaEntry, MangaInfo } from '../types';
 
 /**
@@ -246,6 +246,7 @@ export const withAniListDetails = (
     score: media?.score,
     totalChapters: media?.totalChapters,
     anilistId: media?.id,
+    anilistURL: anilistPage('manga', media?.id),
     animeId: media?.animeId || undefined,
   };
 };

@@ -3,6 +3,7 @@ import { SeasonPage, WatchButton, toWatch } from './Season';
 import EpisodeCard from '../../components/anime/EpisodeCard';
 import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
+import { anilistPage } from '../../lib/anilist';
 import { useLoad } from '../../lib/load';
 import { watching } from '../../lib/store';
 import { countEpisodes, safeDecode } from '../../lib/text';
@@ -53,6 +54,7 @@ export default function Animes() {
       ]}
       tags={data.genres}
       description={data.description}
+      anilistURL={anilistPage('anime', data.id)}
       action={
         episode && (
           <WatchButton

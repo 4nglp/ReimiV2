@@ -71,6 +71,8 @@ export type MangaInfo = {
   totalChapters?: string;
   /** Its number on AniList */
   anilistId?: number;
+  /** Its page there, or that of the manga or anime a novel became */
+  anilistURL?: string;
   /** Around 1000 pixels wide, where the site has it */
   largeCoverURL?: string;
   /** The anime made from it, by its number on MyAnimeList */

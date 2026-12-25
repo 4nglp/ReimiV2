@@ -57,6 +57,7 @@ function Loaded({
       facts={factsOf(details)}
       tags={details.genres}
       description={details.description}
+      anilistURL={details.anilistURL}
       action={
         (saved || first) && (
           <Link

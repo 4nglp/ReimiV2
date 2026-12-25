@@ -51,6 +51,10 @@ type Media = {
   };
 };
 
+/** A title's page on their site */
+export const anilistPage = (kind: 'anime' | 'manga', id?: number) =>
+  id ? `https://anilist.co/${kind}/${id}` : undefined;
+
 const API = 'https://graphql.anilist.co';
 const DAY = 24 * 60 * 60 * 1000;
 const KEEP_MATCH = 7 * DAY;

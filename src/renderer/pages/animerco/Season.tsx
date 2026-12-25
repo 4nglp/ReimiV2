@@ -5,6 +5,7 @@ import Episodes from '../../components/anime/Episodes';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
 import { Ep } from '../../ext/animerco/types';
+import { anilistPage } from '../../lib/anilist';
 import { nextEpisode } from '../../lib/anilistAnime';
 import { useLoad } from '../../lib/load';
 import { markEpisodes, syncEpisodes } from '../../lib/marks';
@@ -178,6 +179,7 @@ export function SeasonPage({
       facts={shahiid === 'movies' ? movieFacts(shown) : factsOf(shown)}
       tags={shown.genres}
       description={shown.description}
+      anilistURL={anilistPage('anime', shown.id)}
       action={
         episode && (
           <WatchButton

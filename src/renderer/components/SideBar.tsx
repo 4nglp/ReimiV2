@@ -135,6 +135,15 @@ export default function SideBar() {
             Library
           </Item>
 
+          <Section title="Anime">
+            <Item to="/shahiid" note={ARABIC}>
+              Shahiid
+            </Item>
+            <Item to="/animerco" note={ARABIC}>
+              Animerco
+            </Item>
+          </Section>
+
           <Section title="Manga">
             <Item to="/despair" note={ARABIC}>
               {mangaSources.despair.name}
@@ -147,15 +156,6 @@ export default function SideBar() {
           <Section title="Novels">
             <Item to="/despair-novels" note={ARABIC}>
               Despair
-            </Item>
-          </Section>
-
-          <Section title="Anime">
-            <Item to="/shahiid" note={ARABIC}>
-              Shahiid
-            </Item>
-            <Item to="/animerco" note={ARABIC}>
-              Animerco
             </Item>
           </Section>
 

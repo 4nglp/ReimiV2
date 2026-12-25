@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
+import { anilistPage } from '../../lib/anilist';
 import { useLoad } from '../../lib/load';
 import { resumeTime, playTime } from '../../lib/watching';
 import { getMovie } from '../../sources/anime';
@@ -42,6 +43,7 @@ export default function Movies() {
       ]}
       tags={data.genres}
       description={data.description}
+      anilistURL={anilistPage('anime', data.id)}
       action={
         <Link
           to={`/es/movies/${encodeURIComponent(a)}`}

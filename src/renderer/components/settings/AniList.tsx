@@ -1,8 +1,11 @@
 import { FormEvent, useState } from 'react';
+import Section from './Section';
 import Setting from './Setting';
+import Cover from '../ui/Cover';
 import Dialog from '../ui/Dialog';
-import Segmented from '../ui/Segmented';
+import Switch from '../ui/Switch';
 import { say } from '../ui/Toast';
+import { AniListLogo } from '../ui/icons';
 import { LOGIN_PAGE, logIn, logOut } from '../../lib/account';
 import { AniListError } from '../../lib/anilist';
 import {
@@ -98,7 +101,7 @@ function LastSent() {
   const list = sent.use();
   if (!list.length) return null;
   return (
-    <div className="py-5">
+    <div className="px-5 py-4">
       <h3 className="font-medium">Last updates</h3>
       <ul className="mt-2">
         {list.slice(0, SHOWN).map(({ at, title, text }) => (
@@ -133,10 +136,19 @@ export default function AniList() {
   const active = user && !user.expired;
 
   return (
-    <>
-      <h2 className="mt-10 font-heading text-2xl font-semibold">AniList</h2>
+    <Section title="AniList" logo={AniListLogo}>
       <Setting
-        title={user ? user.name : 'Account'}
+        start={
+          user?.avatar && (
+            <Cover
+              src={user.avatar}
+              title=""
+              eager
+              className="h-11 w-11 !rounded-lg"
+            />
+          )
+        }
+        title={user ? <bdi>{user.name}</bdi> : 'Account'}
         hint={
           (active && 'Your list on AniList follows what you finish here.') ||
           (user && 'AniList logged you out. Log in again to go on.') ||
@@ -166,16 +178,10 @@ export default function AniList() {
             title="Update by itself"
             hint="When you finish an episode or a chapter, or mark one."
           >
-            <Segmented
+            <Switch
               label="Update by itself"
-              value={track ? 'on' : 'off'}
-              onChange={(value) =>
-                prefs.update((all) => ({ ...all, track: value === 'on' }))
-              }
-              options={[
-                { value: 'on', label: 'On' },
-                { value: 'off', label: 'Off' },
-              ]}
+              on={track}
+              onChange={(on) => prefs.update((all) => ({ ...all, track: on }))}
             />
           </Setting>
           <Setting
@@ -232,6 +238,6 @@ export default function AniList() {
           </button>
         </div>
       </Dialog>
-    </>
+    </Section>
   );
 }

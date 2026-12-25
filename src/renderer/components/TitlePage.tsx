@@ -4,6 +4,7 @@ import About from './About';
 import { changePoster } from './PosterDialog';
 import { pickCategories } from './categories/dialogs';
 import Cover from './ui/Cover';
+import { AniListLogo } from './ui/icons';
 import { say, sayUndo } from './ui/Toast';
 import useDiscord from '../lib/discord';
 import { fallbackOf } from '../lib/pictures';
@@ -91,6 +92,8 @@ type TitlePageProps = {
   facts: Fact[];
   tags: string[];
   description: string;
+  /** Its page on AniList, if it is known there */
+  anilistURL?: string;
   /** The main thing to do here, before the library button */
   action?: ReactNode;
   children: ReactNode;
@@ -138,6 +141,7 @@ export default function TitlePage({
   facts,
   tags,
   description,
+  anilistURL,
   action,
   children,
 }: TitlePageProps) {
@@ -218,6 +222,18 @@ export default function TitlePage({
             <div className="mt-6 flex flex-wrap gap-3">
               {action}
               <LibraryButtons item={item} primary={!action} />
+              {anilistURL && (
+                <a
+                  href={anilistURL}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Open on AniList"
+                  title="Open on AniList"
+                  className="btn btn-quiet btn-icon"
+                >
+                  <AniListLogo aria-hidden className="h-5 w-5" />
+                </a>
+              )}
             </div>
           </div>
         </header>

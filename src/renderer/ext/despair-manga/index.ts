@@ -1,3 +1,4 @@
+import { anilistPage } from '../../lib/anilist';
 import {
   ChapterLink,
   ChapterPages,
@@ -236,6 +237,10 @@ async function details(shelf: Shelf, path: string): Promise<MangaDetails> {
     status: series.status || undefined,
     pubYear: series.release_year ? String(series.release_year) : undefined,
     anilistId: series.known?.anilistId,
+    anilistURL: anilistPage(
+      series.known?.anilistKind ?? 'manga',
+      series.known?.anilistId,
+    ),
     animeId: series.known?.animeId,
     chapters: series.chapters.map(toLink),
   };
