@@ -7,7 +7,8 @@ import useDrop from './categories/useDrop';
 import useSort, { useCategoryNames, useSlide } from './categories/useSort';
 import Cover from './ui/Cover';
 import { AddIcon } from './ui/icons';
-import { library } from '../lib/store';
+import { useGiven } from '../lib/given';
+import { favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
 import { useAvatar } from '../lib/profile';
 import { mangaSources } from '../sources/manga';
@@ -114,6 +115,8 @@ function Section({
 
 export default function SideBar() {
   const series = library.use();
+  const { titles: hearts } = useGiven();
+  const loved = favorites.use().length + hearts.length;
   const names = useCategoryNames();
   const list = useRef<HTMLDivElement>(null);
   useSlide(list, names);
@@ -133,6 +136,9 @@ export default function SideBar() {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)] [scrollbar-width:none]">
           <Item to="/" end note={series.length}>
             Library
+          </Item>
+          <Item to="/favorites" note={loved || undefined}>
+            Favorites
           </Item>
 
           <Section title="Anime">

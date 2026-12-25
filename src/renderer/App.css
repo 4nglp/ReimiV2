@@ -335,6 +335,11 @@
   }
 
   /* A row that was just added to a list */
+  /* A heart that was just given */
+  .beat {
+    animation: beat 260ms theme('transitionTimingFunction.out');
+  }
+
   .row-in {
     animation: row-in 220ms theme('transitionTimingFunction.out') backwards;
   }
@@ -426,6 +431,16 @@
   }
 }
 
+@keyframes beat {
+  from {
+    transform: scale(0.7);
+  }
+
+  45% {
+    transform: scale(1.15);
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -433,6 +448,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .beat,
   .skeleton {
     animation: none;
   }

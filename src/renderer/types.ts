@@ -104,3 +104,18 @@ export type Opening = {
   /** The page of its series, whose poster may have been changed */
   series?: string;
 };
+
+/** A title as AniList has it */
+export type Title = {
+  id: number;
+  type: 'ANIME' | 'MANGA';
+  romaji: string;
+  name: string;
+  /** What else it is called */
+  synonyms: string[];
+  coverURL: string;
+  /** "TV, 2009" */
+  note: string;
+  /** Episodes or chapters; 0 while it isn't known */
+  total: number;
+};

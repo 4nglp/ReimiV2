@@ -89,6 +89,7 @@ export function screenAt(
       ? browsing(`Searching ${name}`, wanted)
       : browsing(name, `Category, ${countSeries(count)}`);
   }
+  if (first === 'favorites') return browsing('In the favorites', wanted);
   if (first === 'downloads') return browsing('In the downloads');
   if (first === 'profile') return browsing('On the profile');
   if (first === 'settings') return browsing('In the settings');

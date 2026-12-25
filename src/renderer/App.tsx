@@ -103,6 +103,10 @@ function AppRoutes() {
           <Routes>
             {/* App */}
             <Route path="/" element={<Library />} />
+            <Route
+              path="/favorites"
+              element={<Library key="favorites" hearts />}
+            />
             <Route path="/category/:categoryName" element={<Library />} />
             <Route path="/downloads" element={<Downloads />} />
             <Route path="/settings" element={<Settings />} />

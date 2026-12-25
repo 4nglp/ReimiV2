@@ -7,10 +7,13 @@ import { dragProps } from '../components/categories/useDrop';
 import { changePoster } from '../components/PosterDialog';
 import Continue from '../components/continue/Continue';
 import { ProgressCard } from '../components/continue/GoingCard';
+import { EntryGridSkeleton } from '../components/manga/EntryCard';
+import { TitleCard } from '../components/profile/Cards';
+import useTitleMenu from '../components/profile/useTitleMenu';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
-import { Message } from '../components/ui/States';
-import { sayUndo } from '../components/ui/Toast';
+import { Message, Outdated } from '../components/ui/States';
+import { say, sayUndo } from '../components/ui/Toast';
 import { normalize } from '../lib/anilist';
 import { isIn, put } from '../lib/categories';
 import {
@@ -21,8 +24,10 @@ import {
   usePlaces,
   withNewest,
 } from '../lib/continue';
+import { isFavorite, setFavorite } from '../lib/favorites';
+import { kindOfTitle, useGiven } from '../lib/given';
 import { useRefreshed } from '../lib/marks';
-import { SeriesItem, library, prefs } from '../lib/store';
+import { SeriesItem, account, favorites, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
 import { animeSources, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
@@ -42,10 +47,18 @@ function matches(title: string, query: string) {
   return query.split(/\s+/).every((word) => name.includes(normalize(word)));
 }
 
-export default function Library() {
+/** `hearts` shows the favorites instead, wherever they are kept */
+export default function Library({ hearts = false }: { hearts?: boolean }) {
   const { categoryName } = useParams();
   const navigate = useNavigate();
-  const all = library.use();
+  const kept = library.use();
+  const loved = favorites.use();
+  const all = hearts ? loved : kept;
+  const there = useGiven();
+  const { openMenu: openTitle, menu: titleMenu } = useTitleMenu();
+  const loggedIn = !!account.use();
+  /** The library itself, and not a part of it */
+  const whole = !categoryName && !hearts;
   const [menu, setMenu] = useState<{
     item: SeriesItem;
     at: { x: number; y: number };
@@ -70,7 +83,10 @@ export default function Library() {
   const series = categoryName
     ? all.filter((item) => isIn(item, categoryName))
     : all;
-  const present = new Set(series.map(kindOf));
+  /** Favorites from AniList that weren't opened here yet */
+  const away = hearts ? there.titles : [];
+  const total = series.length + away.length;
+  const present = new Set([...series.map(kindOf), ...away.map(kindOfTitle)]);
   const wanted = (params.get('kind') ?? 'all') as Kind | 'all';
   const mixed = present.size > 1;
   const kind =
@@ -88,6 +104,17 @@ export default function Library() {
       const opened = (b.place?.updatedAt ?? 0) - (a.place?.updatedAt ?? 0);
       return (libraryOrder === 'opened' && opened) || b.added - a.added;
     });
+
+  const awayShown = away
+    .filter((title) => kind === 'all' || kindOfTitle(title) === kind)
+    .filter(
+      ({ name, romaji }) =>
+        !query || matches(name, query) || matches(romaji, query),
+    );
+  if (libraryOrder === 'title') {
+    awayShown.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  const found = shown.length + awayShown.length;
 
   // The last opened ones; asking for the whole library would take too long.
   useRefreshed(
@@ -110,7 +137,7 @@ export default function Library() {
   const menuPlace = menu && placeOf(menu.item);
 
   const remove = (item: SeriesItem) => {
-    const at = all.findIndex(({ path }) => path === item.path);
+    const at = kept.findIndex(({ path }) => path === item.path);
     library.update((list) => list.filter(({ path }) => path !== item.path));
     sayUndo('Removed from your library', () =>
       library.update((list) =>
@@ -123,6 +150,18 @@ export default function Library() {
 
   const takeOut = (item: SeriesItem, name: string) =>
     sayUndo(`${item.title} left ${name}`, put([item.path], name, false));
+
+  const setHeart = (item: SeriesItem, on: boolean) => {
+    const undo = setFavorite(item, on);
+    sayUndo(on ? 'Added to favorites' : 'Removed from favorites', undo);
+  };
+  const add = (item: SeriesItem) => {
+    const { title, posterURL, path } = item;
+    library.update((list) => [...list, { title, posterURL, path }]);
+    say('Added to your library');
+  };
+  /** As the library has it, with its categories */
+  const inLibrary = menu && kept.find(({ path }) => path === menu.item.path);
 
   const openMenu = (e: MouseEvent, item: SeriesItem) => {
     e.preventDefault();
@@ -138,10 +177,8 @@ export default function Library() {
 
   return (
     <div className="px-8 pb-16 pt-6">
-      {!categoryName && !query && <Continue />}
-      {!categoryName && !query && all.length > 0 && (
-        <Showcase series={latest} />
-      )}
+      {whole && !query && <Continue />}
+      {whole && !query && all.length > 0 && <Showcase series={latest} />}
       {categoryName && <CategoryHeader name={categoryName} items={latestIn} />}
 
       {/* A category with one title has nothing to sort. */}
@@ -149,18 +186,17 @@ export default function Library() {
         <div className="mb-6 flex min-h-11 flex-wrap items-center justify-end gap-x-4 gap-y-3">
           {!categoryName && (
             <h1
-              className={`font-heading text-3xl font-semibold ${series.length ? '' : 'me-auto'}`}
+              className={`font-heading text-3xl font-semibold ${total ? '' : 'me-auto'}`}
             >
-              Library
+              {hearts ? 'Favorites' : 'Library'}
             </h1>
           )}
-          {(!categoryName || shown.length < series.length) &&
-            series.length > 0 && (
-              <span role="status" className="me-auto text-muted">
-                {shown.length < series.length && `${shown.length} of `}
-                {countSeries(series.length)}
-              </span>
-            )}
+          {(!categoryName || found < total) && total > 0 && (
+            <span role="status" className="me-auto text-muted">
+              {found < total && `${found} of `}
+              {countSeries(total)}
+            </span>
+          )}
           {mixed && (
             <Segmented
               label="Show"
@@ -171,7 +207,7 @@ export default function Library() {
               )}
             />
           )}
-          {series.length > 1 && (
+          {total > 1 && (
             <Segmented
               label="Order"
               value={libraryOrder}
@@ -194,7 +230,21 @@ export default function Library() {
           onto its name in the sidebar.
         </Message>
       )}
-      {series.length === 0 && !categoryName && (
+      {hearts && there.error && (
+        <Outdated source="AniList" retry={there.retry} />
+      )}
+      {total === 0 && hearts && there.loading && (
+        <EntryGridSkeleton count={12} />
+      )}
+      {total === 0 && hearts && !there.loading && (
+        <Message title="No favorites yet">
+          Give a title a heart on its page, next to the library button, to keep
+          it here.
+          {!loggedIn &&
+            ' Log in to AniList in Settings to see those you have there.'}
+        </Message>
+      )}
+      {series.length === 0 && whole && (
         <Message
           title="Your library is empty"
           action={
@@ -213,7 +263,7 @@ export default function Library() {
         </Message>
       )}
 
-      {series.length > 0 && shown.length === 0 && (
+      {total > 0 && found === 0 && (
         <Message
           title={`Nothing here matches “${query}”`}
           action={[
@@ -244,8 +294,10 @@ export default function Library() {
         {shown.map(({ item, place }) => (
           <li
             key={item.path}
+            // Categories only take what is in the library.
             // eslint-disable-next-line react/jsx-props-no-spreading
-            {...dragProps(item)}
+            {...(kept.some(({ path }) => path === item.path) &&
+              dragProps(item))}
           >
             <ProgressCard
               title={item.title}
@@ -271,6 +323,22 @@ export default function Library() {
         ))}
       </ul>
 
+      {awayShown.length > 0 && (
+        <section
+          aria-label="On AniList"
+          className={shown.length ? 'mt-14' : ''}
+        >
+          <h2 className="font-heading text-2xl font-semibold">On AniList</h2>
+          <p className="mb-6 mt-1 text-muted">Pick one to find it on a site.</p>
+          <ul className="covers">
+            {awayShown.map((title) => (
+              <TitleCard key={title.id} title={title} onOpen={openTitle} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {titleMenu}
+
       {menu && (
         <Menu
           at={menu.at}
@@ -278,13 +346,27 @@ export default function Library() {
           detail={menuPlace ? withNewest(menuPlace) : 'Not started'}
           onClose={closeMenu}
           items={[
-            {
-              label: 'Add to category',
-              note: menu.item.categories?.length
-                ? `In ${menu.item.categories.length}`
-                : undefined,
-              onSelect: () => pickCategories(menu.item),
-            },
+            inLibrary
+              ? {
+                  label: 'Add to category',
+                  note: inLibrary.categories?.length
+                    ? `In ${inLibrary.categories.length}`
+                    : undefined,
+                  onSelect: () => pickCategories(inLibrary),
+                }
+              : {
+                  label: 'Add to library',
+                  onSelect: () => add(menu.item),
+                },
+            isFavorite(loved, [menu.item.path])
+              ? {
+                  label: 'Remove from favorites',
+                  onSelect: () => setHeart(menu.item, false),
+                }
+              : {
+                  label: 'Add to favorites',
+                  onSelect: () => setHeart(menu.item, true),
+                },
             {
               label: 'Change poster',
               onSelect: () =>
@@ -302,12 +384,16 @@ export default function Library() {
                   },
                 ]
               : []),
-            {
-              label: 'Remove from library',
-              separated: true,
-              hold: true,
-              onSelect: () => remove(menu.item),
-            },
+            ...(inLibrary && !hearts
+              ? [
+                  {
+                    label: 'Remove from library',
+                    separated: true,
+                    hold: true,
+                    onSelect: () => remove(inLibrary),
+                  },
+                ]
+              : []),
           ]}
         />
       )}

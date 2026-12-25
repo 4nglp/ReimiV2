@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AniListMedia } from './anilist';
 import type { AniListAnime } from './anilistAnime';
+import type { Title } from '../types';
 
 /** A localStorage key that components can subscribe to. */
 function createStore<T>(key: string, parse: (value: unknown) => T) {
@@ -53,6 +54,21 @@ export type SeriesItem = {
 };
 
 export const library = createStore<SeriesItem[]>('all series', (value) =>
+  Array.isArray(value) ? value : [],
+);
+
+export type Favorite = SeriesItem & {
+  /** Its page there, once that is known */
+  anilistURL?: string;
+};
+
+/** Titles with a heart, the newest last; not all are in the library */
+export const favorites = createStore<Favorite[]>('favorites', (value) =>
+  Array.isArray(value) ? value : [],
+);
+
+/** The favorites on AniList, whether they have a page here or not */
+export const given = createStore<Title[]>('anilist favorites', (value) =>
   Array.isArray(value) ? value : [],
 );
 
@@ -138,6 +154,8 @@ export type Progress = {
   next?: { path: string; title: string };
   /** The number of the newest chapter */
   newest?: string;
+  /** How many chapters there are, once no more are coming */
+  ended?: number;
   /** Paths of finished chapters */
   read: string[];
   /** Taken off the Continue reading lists, until it is read again */
@@ -154,8 +172,6 @@ export const isRead = ({ page, total, read, chapterPath }: Progress) =>
 /** Keyed by `<source>/<manga>` */
 export const progress = createStore<Record<string, Progress>>(
   'reading progress',
-  /** How many chapters there are, once no more are coming */
-  ended?: number;
   (value) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, Progress>)
@@ -176,6 +192,8 @@ export type Watching = {
   next?: string;
   /** The number of the newest episode of its season */
   newest?: string;
+  /** How many episodes its season has, once no more are coming */
+  ended?: number;
   updatedAt: number;
   /** Paths of finished episodes */
   watched: string[];
@@ -192,8 +210,6 @@ export const watching = createStore<Record<string, Watching>>(
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, Watching>)
       : {},
-  /** How many episodes its season has, once no more are coming */
-  ended?: number;
 );
 
 export type Prefs = {
@@ -292,9 +308,14 @@ export type Waiting = {
   /** From before logging in */
   old?: boolean;
   tries?: number;
+  /** A heart that was given or taken away, as it was at the time */
+  favorite?: { title: string; anilistURL?: string };
 };
 
-/** What AniList still has to be told, keyed as in `progress` and `watching` */
+/**
+ * What AniList still has to be told, keyed as in `progress` and `watching`, or
+ * `favorite:<path>`
+ */
 export const waiting = createStore<Record<string, Waiting>>(
   'anilist waiting',
   (value) =>

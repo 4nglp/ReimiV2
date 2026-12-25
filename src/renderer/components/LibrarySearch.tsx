@@ -14,10 +14,11 @@ export default function LibrarySearch() {
   const params = new URLSearchParams(search);
   const query = params.get('q') ?? '';
   const category = pathname.match(/^\/category\/(.+)$/)?.[1];
-  const here = pathname === '/' || !!category;
+  const hearts = pathname === '/favorites';
+  const here = pathname === '/' || hearts || !!category;
   const label = category
     ? `Search ${safeDecode(category)}`
-    : 'Search your library';
+    : `Search your ${hearts ? 'favorites' : 'library'}`;
   useSlash(input);
 
   const find = (text: string) => {

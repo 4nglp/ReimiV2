@@ -1,15 +1,18 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import About from './About';
+import HeartButton from './HeartButton';
 import { changePoster } from './PosterDialog';
 import { pickCategories } from './categories/dialogs';
 import Cover from './ui/Cover';
 import { AniListLogo } from './ui/icons';
 import { say, sayUndo } from './ui/Toast';
 import useDiscord from '../lib/discord';
+import { syncFavorite } from '../lib/favorites';
+import { adopt } from '../lib/given';
 import { fallbackOf } from '../lib/pictures';
 import { usePosters } from '../lib/posters';
-import { SeriesItem, library } from '../lib/store';
+import { SeriesItem, given, library } from '../lib/store';
 import { animeSources, isAnimeSource } from '../sources/anime';
 import { isNovel, mangaSources } from '../sources/manga';
 
@@ -159,6 +162,14 @@ export default function TitlePage({
         : `${type} on ${isAnimeSource(source) ? animeSources[source] : source}`,
     coverURL: poster,
   });
+  const known = { ...item, anilistURL };
+  const there = given.use();
+  useEffect(() => {
+    syncFavorite(known, paths);
+    adopt(known);
+    // These are new objects every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.path, item.title, item.posterURL, anilistURL, there]);
   // Going back should feel like the page never left.
   const enter = useNavigationType() === 'POP' ? '' : 'rise-in';
 
@@ -222,6 +233,7 @@ export default function TitlePage({
             <div className="mt-6 flex flex-wrap gap-3">
               {action}
               <LibraryButtons item={item} primary={!action} />
+              <HeartButton item={known} paths={paths} />
               {anilistURL && (
                 <a
                   href={anilistURL}

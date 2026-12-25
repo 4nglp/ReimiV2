@@ -3,12 +3,17 @@ import { say } from '../components/ui/Toast';
 import { getMovie, getSeasonOf, getShahiid } from '../sources/anime';
 import { isNovel, mangaSources } from '../sources/manga';
 import { AniListError, askAniList } from './anilist';
+import { about } from './art';
+import { HEART, givenThere } from './given';
 import { isIncomplete, load } from './load';
 import {
+  Favorite,
   Progress,
   Waiting,
   Watching,
   account,
+  favorites,
+  given,
   prefs,
   progress,
   sent,
@@ -273,10 +278,86 @@ function note(title: string, text: string) {
 }
 
 const nameOf = (key: string) =>
-  progress.get()[key]?.title ?? watching.get()[key]?.title ?? key;
+  waiting.get()[key]?.favorite?.title ??
+  progress.get()[key]?.title ??
+  watching.get()[key]?.title ??
+  key;
+
+/* Hearts */
+
+type HeartMedia = {
+  id: number;
+  type: 'ANIME' | 'MANGA';
+  format: string | null;
+  isFavourite: boolean;
+  title: { romaji: string; english?: string | null };
+};
+
+/** Makes it there what it is here now, however often it was changed */
+export async function sendHeart(
+  path: string,
+  { title, anilistURL }: NonNullable<Waiting['favorite']>,
+  token: string,
+) {
+  const kept = favorites.get().find((item) => item.path === path);
+  const url =
+    kept?.anilistURL ??
+    anilistURL ??
+    (await about({ title, posterURL: '', path })).anilistURL;
+  const id = Number(url?.match(/\/(\d+)$/)?.[1]);
+  if (!id) {
+    note(title, 'Not found on AniList');
+    return;
+  }
+  const { Media } = await askAniList<{ Media: HeartMedia }>(
+    `query ($id: Int) { Media(id: $id) { id type format isFavourite title { romaji english } } }`,
+    { id },
+    token,
+  );
+  if (kept && !kept.anilistURL) {
+    favorites.update((list) =>
+      list.map((item) =>
+        item.path === path ? { ...item, anilistURL: url } : item,
+      ),
+    );
+  }
+  // Of many novels AniList only has the manga or anime.
+  if (isNovel(path) && Media.format !== 'NOVEL') {
+    if (kept) note(title, 'Novel not on AniList');
+    return;
+  }
+  const wanted =
+    !!favorites.get().find((item) => item.path === path) ||
+    // The same title from another site
+    favorites.get().some((item) => item.anilistURL === url);
+  // There is only a switch, so it has to be known which way it is.
+  const settled = () => {
+    if (wanted) return;
+    given.update((list) => list.filter((there) => there.id !== id));
+  };
+  if (Media.isFavourite === wanted) {
+    settled();
+    return;
+  }
+  if (account.get()?.token !== token) return;
+  await askAniList(
+    `mutation ($id: Int) { ToggleFavourite(${Media.type === 'ANIME' ? 'animeId' : 'mangaId'}: $id) { anime { pageInfo { total } } } }`,
+    { id },
+    token,
+  );
+  settled();
+  note(
+    Media.title.english || Media.title.romaji,
+    wanted ? 'Favorite' : 'Not a favorite',
+  );
+}
 
 async function send(key: string, job: Waiting) {
   const { token } = account.get()!;
+  if (job.favorite) {
+    await sendHeart(key.slice(HEART.length), job.favorite, token);
+    return;
+  }
   const list = isManga(key)
     ? await findManga(key)
     : await findAnime(key, job.paths);
@@ -406,6 +487,20 @@ function add(key: string, paths: string[], how: Partial<Waiting> = {}) {
   });
 }
 
+const addHeart = (
+  { path, title, anilistURL }: Favorite,
+  how: Partial<Waiting> = {},
+) =>
+  waiting.update((all) => ({
+    ...all,
+    [HEART + path]: {
+      at: Date.now() + (how.old ? 0 : SETTLES),
+      paths: [],
+      favorite: { title, anilistURL },
+      ...how,
+    },
+  }));
+
 type Item = { updatedAt: number; done: string[]; path: string; going: boolean };
 
 /** Without the novels, most of which AniList only has as the manga of them */
@@ -461,7 +556,27 @@ export function useTracking() {
         }
       });
     };
-    const stop = [progress.subscribe(compare), watching.subscribe(compare)];
+    let hearts = favorites.get();
+    const compareHearts = () => {
+      const old = hearts;
+      hearts = favorites.get();
+      const user = account.get();
+      if (!user || !prefs.get().track) return;
+      const without = (list: Favorite[], other: Favorite[]) => {
+        const paths = new Set(other.map(({ path }) => path));
+        return list.filter(({ path }) => !paths.has(path));
+      };
+      [
+        // Those that come from there needn't be sent back.
+        ...without(hearts, old).filter((item) => !givenThere(item)),
+        ...without(old, hearts),
+      ].forEach((item) => addHeart(item));
+    };
+    const stop = [
+      progress.subscribe(compare),
+      watching.subscribe(compare),
+      favorites.subscribe(compareHearts),
+    ];
     const timer = setInterval(sendNext, LOOK_EVERY);
     return () => {
       stop.forEach((leave) => leave());
@@ -475,8 +590,13 @@ export function useTracking() {
 export const finishedTitles = () =>
   Object.entries(items()).filter(([, { done }]) => done.length > 0);
 
-export const sendFinished = () =>
+export function sendFinished() {
   finishedTitles().forEach(([key, { done }]) => add(key, done, { old: true }));
+  favorites
+    .get()
+    .filter((item) => !givenThere(item))
+    .forEach((item) => addHeart(item, { old: true }));
+}
 
 export const stopSending = () =>
   waiting.update((all) =>

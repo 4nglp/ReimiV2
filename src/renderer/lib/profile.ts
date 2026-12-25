@@ -2,21 +2,10 @@ import { useEffect } from 'react';
 import { AniListError, askAniList } from './anilist';
 import { load, useLoad } from './load';
 import { account, sent } from './store';
+import { Title } from '../types';
 
-/** Everything on the profile page, as AniList has it */
-export type Title = {
-  id: number;
-  type: 'ANIME' | 'MANGA';
-  romaji: string;
-  name: string;
-  /** What else it is called */
-  synonyms: string[];
-  coverURL: string;
-  /** "TV, 2009" */
-  note: string;
-  /** Episodes or chapters; 0 while it isn't known */
-  total: number;
-};
+export type { Title };
+
 export type Going = Title & { progress: number };
 export type Person = {
   id: number;
@@ -302,8 +291,51 @@ async function getProfile(id: number, token: string): Promise<Profile> {
   };
 }
 
+/** More would take too many of AniList's requests a minute. */
+const MAX_FAVORITE_PAGES = 10;
+
+/**
+ * Only the anime, manga and novels. When not all can be had, those known from
+ * the last time (`before`) stay.
+ */
+export async function getFavorites(
+  id: number,
+  token: string,
+  before: Title[],
+): Promise<Title[]> {
+  const found = new Map<number, Title>();
+  const list = (type: string) =>
+    `${type}(perPage: 25) { ${MORE} nodes { ${MEDIA} } }`;
+  for (let page = 1; page <= MAX_FAVORITE_PAGES; page += 1) {
+    let part: Pick<Favorites, 'anime' | 'manga'>;
+    try {
+      // Whether there is another one is only known now.
+      // eslint-disable-next-line no-await-in-loop
+      const { User: user } = await askAniList<{
+        User: { favourites: Favorites };
+      }>(
+        `query ($id: Int, $page: Int) { User(id: $id) { favourites(page: $page) { ${list('anime')} ${list('manga')} } } }`,
+        { id, page },
+        token,
+      );
+      part = user.favourites;
+    } catch (error) {
+      if (page === 1) throw error;
+      console.error(error);
+      break;
+    }
+    [...part.anime.nodes, ...part.manga.nodes].forEach((media) =>
+      found.set(media.id, toTitle(media)),
+    );
+    if (!part.anime.pageInfo.hasNextPage && !part.manga.pageInfo.hasNextPage) {
+      return [...found.values()];
+    }
+  }
+  return [...found.values(), ...before.filter((title) => !found.has(title.id))];
+}
+
 /** Notices when the login has ended, as `tracking` does when it sends */
-async function asUser<T>(run: () => Promise<T>) {
+export async function asUser<T>(run: () => Promise<T>) {
   try {
     return await run();
   } catch (error) {

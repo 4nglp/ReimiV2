@@ -10,6 +10,7 @@ import { LOGIN_PAGE, logIn, logOut } from '../../lib/account';
 import { AniListError } from '../../lib/anilist';
 import {
   account,
+  favorites,
   prefs,
   progress,
   sent,
@@ -132,6 +133,7 @@ export default function AniList() {
   const close = () => setOpen(null);
 
   const left = Object.values(queue).filter(({ old }) => old).length;
+  const hearts = favorites.use().length;
   const finished = finishedTitles().length;
   const active = user && !user.expired;
 
@@ -176,7 +178,7 @@ export default function AniList() {
         <>
           <Setting
             title="Update by itself"
-            hint="When you finish an episode or a chapter, or mark one."
+            hint="When you finish or mark an episode or a chapter, or give a title a heart."
           >
             <Switch
               label="Update by itself"
@@ -189,13 +191,13 @@ export default function AniList() {
             hint={
               left
                 ? `Sending, ${countSeries(left)} left.`
-                : 'Send what you finished in Reimi before you logged in.'
+                : 'Send what you finished and your favorites from before you logged in.'
             }
           >
             <button
               type="button"
               className="btn btn-quiet"
-              disabled={!left && !finished}
+              disabled={!left && !finished && !hearts}
               onClick={() => (left ? stopSending() : setOpen('send'))}
             >
               {left ? 'Stop' : 'Send'}
@@ -215,12 +217,14 @@ export default function AniList() {
       <Dialog
         open={open === 'send'}
         onClose={close}
-        title={`Send ${countSeries(finished)}`}
+        title={
+          finished ? `Send ${countSeries(finished)}` : 'Send your favorites'
+        }
       >
         <p className="mb-6 leading-7 text-muted">
-          What you read and watched is added to your list on AniList. Nothing
-          there goes down, and what is completed stays as it is. This can&apos;t
-          be undone from Reimi.
+          What you read and watched is added to your list on AniList, and your
+          favorites to those there. Nothing there goes down, and what is
+          completed stays as it is. This can&apos;t be undone from Reimi.
         </p>
         <div className="flex gap-3">
           <button

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { anilistPage } from './anilist';
 import { findArtwork, widePictures } from './artwork';
 import { isAnime } from './continue';
 import { isIncomplete, load } from './load';
@@ -13,30 +14,42 @@ const MAX_KEPT = 300;
 /** Raise it when other pictures are chosen */
 const VERSION = 7;
 
-type Known = { bannerURL?: string; malId?: number | null };
+type Known = {
+  bannerURL?: string;
+  malId?: number | null;
+  anilistURL?: string;
+};
 
-async function about(item: SeriesItem): Promise<Known> {
+/** What its page says. Fails if AniList couldn't be asked. */
+export async function about(item: SeriesItem): Promise<Known> {
   const [, source, kind, ...rest] = safeDecode(item.path).split('/');
   const slug = rest.join('/');
   if (!isAnime(item)) {
     const manga = await load(`details:${source}/${slug}`, () =>
       mangaSources[source].details(slug),
     );
-    const known = { bannerURL: manga.bannerURL, malId: manga.animeId };
+    const known = {
+      bannerURL: manga.bannerURL,
+      malId: manga.animeId,
+      anilistURL: manga.anilistURL,
+    };
     if (isIncomplete(manga)) throw new Error('AniList did not answer');
     return known;
   }
   if (source === 'shahiid') {
     const anime = await getShahiid(slug, kind === 'movies' ? kind : 'seasons');
     if (isIncomplete(anime)) throw new Error('AniList did not answer');
-    return anime;
+    return { ...anime, anilistURL: anilistPage('anime', anime.id) };
   }
   if (kind === 'movies') {
     const movie = await load(`details:animerco/movies/${slug}`, () =>
       getMovie(slug),
     );
     if (isIncomplete(movie)) throw new Error('AniList did not answer');
-    return { bannerURL: movie.bannerURL };
+    return {
+      bannerURL: movie.bannerURL,
+      anilistURL: anilistPage('anime', movie.id),
+    };
   }
   let path = slug;
   if (kind === 'animes') {
@@ -48,7 +61,7 @@ async function about(item: SeriesItem): Promise<Known> {
   }
   const season = await getSeason(path);
   if (isIncomplete(season)) throw new Error('AniList did not answer');
-  return season;
+  return { ...season, anilistURL: anilistPage('anime', season.id) };
 }
 
 /** The wide pictures of a title, best first. Kept for a week. */
