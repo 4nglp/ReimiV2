@@ -124,7 +124,7 @@ function LastSent() {
 
 export default function AniList() {
   const user = account.use();
-  const { track } = prefs.use();
+  const { track, catchUp } = prefs.use();
   const queue = waiting.use();
   // So the number of finished titles stays right
   progress.use();
@@ -184,6 +184,18 @@ export default function AniList() {
               label="Update by itself"
               on={track}
               onChange={(on) => prefs.update((all) => ({ ...all, track: on }))}
+            />
+          </Setting>
+          <Setting
+            title="Continue from AniList"
+            hint="Open a title and it is marked up to where you are there."
+          >
+            <Switch
+              label="Continue from AniList"
+              on={catchUp}
+              onChange={(on) =>
+                prefs.update((all) => ({ ...all, catchUp: on }))
+              }
             />
           </Setting>
           <Setting

@@ -7,6 +7,7 @@ import { LoadError } from '../../components/ui/States';
 import { Ep } from '../../ext/animerco/types';
 import { anilistPage } from '../../lib/anilist';
 import { nextEpisode } from '../../lib/anilistAnime';
+import { catchUpAnime } from '../../lib/catchUp';
 import { useLoad } from '../../lib/load';
 import { markEpisodes, syncEpisodes } from '../../lib/marks';
 import { Watching, watching } from '../../lib/store';
@@ -146,7 +147,9 @@ export function SeasonPage({
   const key = data?.key ?? '';
   // Episodes that came out since, and gaps from before
   useEffect(() => {
-    if (data) syncEpisodes(key, data);
+    if (!data) return;
+    syncEpisodes(key, data);
+    catchUpAnime(key, data);
   }, [key, data]);
 
   if (error) {

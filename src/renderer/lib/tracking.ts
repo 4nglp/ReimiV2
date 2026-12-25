@@ -4,6 +4,7 @@ import { getMovie, getSeasonOf, getShahiid } from '../sources/anime';
 import { isNovel, mangaSources } from '../sources/manga';
 import { AniListError, askAniList } from './anilist';
 import { about } from './art';
+import { chapterItems, episodeItems, learn, setCaught } from './catchUp';
 import { HEART, givenThere } from './given';
 import { isIncomplete, load } from './load';
 import {
@@ -20,12 +21,6 @@ import {
   waiting,
   watching,
 } from './store';
-import {
-  episodeLabel,
-  episodeNumber,
-  safeDecode,
-  splitChapterTitle,
-} from './text';
 
 /**
  * Keeps the AniList account up to date with what is read and watched here.
@@ -58,6 +53,7 @@ type Status =
 
 export type ListMedia = {
   id: number;
+  idMal?: number | null;
   title: { romaji: string; english?: string | null };
   episodes?: number | null;
   chapters?: number | null;
@@ -199,9 +195,9 @@ async function findManga(key: string): Promise<Found[]> {
     {
       where: { ids: [details.anilistId] },
       kind: 'MANGA',
-      items: details.chapters.map(({ title, path }) => ({
-        number: parseFloat(splitChapterTitle(title).number),
-        done: read.has(safeDecode(path)),
+      items: chapterItems(details).map(({ number, path }) => ({
+        number,
+        done: read.has(path),
       })),
     },
   ];
@@ -249,9 +245,9 @@ async function findAnime(key: string, episodes: string[]): Promise<Found[]> {
         found.push({
           where: { malIds: [season.malId] },
           kind: 'ANIME',
-          items: season.eps.map(({ title, path }) => ({
-            number: parseFloat(episodeNumber(episodeLabel(title))),
-            done: watched.has(safeDecode(path)),
+          items: episodeItems(season).map(({ number, path }) => ({
+            number,
+            done: watched.has(path),
           })),
         });
       }
@@ -264,7 +260,7 @@ const isManga = (key: string) => key.split('/')[0] in mangaSources;
 
 /* Sending it */
 
-const FIELDS = `id title { romaji english } episodes chapters status
+const FIELDS = `id idMal title { romaji english } episodes chapters status
   mediaListEntry { status progress startedAt { year } completedAt { year } }`;
 
 const SAVE = `mutation ($mediaId: Int, $progress: Int, $status: MediaListStatus, $startedAt: FuzzyDateInput, $completedAt: FuzzyDateInput) {
@@ -353,7 +349,7 @@ export async function sendHeart(
 }
 
 async function send(key: string, job: Waiting) {
-  const { token } = account.get()!;
+  const { token, id: user } = account.get()!;
   if (job.favorite) {
     await sendHeart(key.slice(HEART.length), job.favorite, token);
     return;
@@ -397,6 +393,13 @@ async function send(key: string, job: Waiting) {
       if (change) {
         // eslint-disable-next-line no-await-in-loop
         await askAniList(SAVE, change, token);
+        learn(user, kind, {
+          id: media.id,
+          malId: media.idMal ?? null,
+          status: change.status ?? media.mediaListEntry?.status ?? 'CURRENT',
+          progress: change.progress,
+          total: media.episodes ?? media.chapters ?? null,
+        });
         const unit = kind === 'MANGA' ? 'Chapter' : 'Episode';
         const place = change.progress
           ? `${unit} ${change.progress}`
@@ -407,6 +410,8 @@ async function send(key: string, job: Waiting) {
         );
       }
     }
+    // It knows of these from here, so unmarking them is up to them.
+    setCaught(key, ids[0], Math.floor(reached(items).last));
   }
 }
 

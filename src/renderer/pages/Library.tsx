@@ -26,7 +26,7 @@ import {
 } from '../lib/continue';
 import { isFavorite, setFavorite } from '../lib/favorites';
 import { kindOfTitle, useGiven } from '../lib/given';
-import { useRefreshed } from '../lib/marks';
+import useRefreshed from '../lib/refresh';
 import { SeriesItem, account, favorites, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
 import { animeSources, isAnimeSource } from '../sources/anime';

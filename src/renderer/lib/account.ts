@@ -1,5 +1,5 @@
 import { askAniList } from './anilist';
-import { account, given, sent, waiting } from './store';
+import { account, caught, given, sent, waiting } from './store';
 
 /** Reimi's number on AniList; not a secret */
 const CLIENT = 61417;
@@ -21,6 +21,7 @@ export async function logIn(text: string) {
     waiting.set({});
     sent.set([]);
     given.set([]);
+    caught.set({});
   }
   account.set({
     token,
@@ -36,4 +37,5 @@ export function logOut() {
   waiting.set({});
   sent.set([]);
   given.set([]);
+  caught.set({});
 }

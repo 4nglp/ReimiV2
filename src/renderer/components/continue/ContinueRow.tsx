@@ -2,7 +2,7 @@ import GoingCard from './GoingCard';
 import useContinueMenu from './useContinueMenu';
 import Row from '../ui/Row';
 import { Going } from '../../lib/continue';
-import { useRefreshed } from '../../lib/marks';
+import useRefreshed from '../../lib/refresh';
 
 const MAX_ITEMS = 12;
 

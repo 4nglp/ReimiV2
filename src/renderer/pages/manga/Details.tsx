@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import Chapters from '../../components/manga/Chapters';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError, Message } from '../../components/ui/States';
+import { catchUpManga } from '../../lib/catchUp';
 import { readNext } from '../../lib/continue';
 import { useLoad } from '../../lib/load';
 import { markChapters, syncChapters } from '../../lib/marks';
@@ -59,7 +60,9 @@ function Loaded({
 
   // Another cover or name, chapters that came out since
   useEffect(() => {
-    if (!loading) syncChapters(key, details);
+    if (loading) return;
+    syncChapters(key, details);
+    catchUpManga(key, details);
   }, [key, details, loading]);
 
   const first = loading

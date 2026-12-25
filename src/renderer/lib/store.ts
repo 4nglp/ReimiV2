@@ -237,6 +237,8 @@ export type Prefs = {
   discord: boolean;
   /** Whether AniList is told what is finished */
   track: boolean;
+  /** Whether what is finished there is marked here */
+  catchUp: boolean;
 };
 
 const defaultPrefs: Prefs = {
@@ -256,6 +258,7 @@ const defaultPrefs: Prefs = {
   speed: 1,
   discord: true,
   track: true,
+  catchUp: true,
 };
 
 export const prefs = createStore<Prefs>('reader settings', (value) => ({
@@ -321,6 +324,18 @@ export const waiting = createStore<Record<string, Waiting>>(
   (value) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, Waiting>)
+      : {},
+);
+
+/**
+ * How far AniList was when that was last marked here, by key and the number of
+ * the title there
+ */
+export const caught = createStore<Record<string, number>>(
+  'anilist caught',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, number>)
       : {},
 );
 
