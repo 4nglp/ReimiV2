@@ -10,6 +10,7 @@ import { isNovel, mangaSources } from '../sources/manga';
 import { AniListError, askAniList } from './anilist';
 import { about } from './art';
 import { chapterItems, episodeItems, learn, setCaught } from './catchUp';
+import { online } from './online';
 import { HEART, givenThere } from './given';
 import { isIncomplete, load } from './load';
 import {
@@ -433,7 +434,7 @@ let quietUntil = 0;
 async function sendNext() {
   const user = account.get();
   const now = Date.now();
-  if (busy || !user || user.expired || now < quietUntil || !navigator.onLine) {
+  if (busy || !user || user.expired || now < quietUntil || !online.get()) {
     return;
   }
   const [next] = Object.entries(waiting.get())

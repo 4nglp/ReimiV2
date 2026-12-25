@@ -5,9 +5,11 @@ import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError, Message } from '../../components/ui/States';
 import { catchUpManga } from '../../lib/catchUp';
 import { readNext } from '../../lib/continue';
+import { inOrder, upNextIn } from '../../lib/downloads';
 import { useLoad } from '../../lib/load';
 import { markChapters, syncChapters } from '../../lib/marks';
-import { progress } from '../../lib/store';
+import { online } from '../../lib/online';
+import { downloads, progress } from '../../lib/store';
 import { chapterLabel } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { MangaDetails } from '../../types';
@@ -70,6 +72,14 @@ function Loaded({
     : details.chapters[details.chapters.length - 1];
   const going = saved && readNext(saved);
 
+  // Without a connection it goes on with what is downloaded.
+  const isOnline = online.use();
+  const kept = downloads.use()[key];
+  const here = !isOnline && kept && (upNextIn(kept, saved) ?? inOrder(kept)[0]);
+  let verb = 'Continue';
+  if (going?.caughtUp) verb = 'Read again';
+  if (here && here.path !== going?.chapterPath) verb = 'Read';
+
   return (
     <TitlePage
       item={{
@@ -84,15 +94,17 @@ function Loaded({
       description={details.description}
       anilistURL={details.anilistURL}
       action={
-        (saved || first) && (
+        (here || saved || first) && (
           <Link
-            to={`${base}/${going ? encodeURIComponent(going.chapterPath) : first!.path}`}
+            to={`${base}/${here || going ? encodeURIComponent(here ? here.path : going!.chapterPath) : first!.path}`}
             className="btn btn-primary"
           >
-            {going ? (
+            {here || going ? (
               <span>
-                {going.caughtUp ? 'Read again' : 'Continue'}{' '}
-                <bdi>{chapterLabel(going.chapterTitle)}</bdi>
+                {verb}{' '}
+                <bdi>
+                  {chapterLabel(here ? here.title : going!.chapterTitle)}
+                </bdi>
               </span>
             ) : (
               'Start reading'

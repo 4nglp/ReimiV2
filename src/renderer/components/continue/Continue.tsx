@@ -5,6 +5,7 @@ import useContinueMenu from './useContinueMenu';
 import Banner from '../banner/Banner';
 import { MoreIcon } from '../ui/icons';
 import { Going, useGoing } from '../../lib/continue';
+import { online, opensOffline } from '../../lib/online';
 import { useScene } from '../../lib/scenes';
 
 const MAX_ITEMS = 8;
@@ -20,7 +21,10 @@ function actionOf({ kind, position, caughtUp }: Going) {
  * It never moves on by itself: this is where you left off.
  */
 export default function Continue() {
-  const items = useGoing().slice(0, MAX_ITEMS);
+  const isOnline = online.use();
+  const items = useGoing()
+    .filter(({ to }) => isOnline || opensOffline(to))
+    .slice(0, MAX_ITEMS);
   const [open, setOpen] = useState('');
   const { openMenu, openKey, menu } = useContinueMenu();
 

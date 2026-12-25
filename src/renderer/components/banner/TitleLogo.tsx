@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sourcesOf } from '../../lib/pictures';
 
 const HEIGHT = 132;
 /** Logos are measured on a copy this wide and high */
@@ -45,7 +46,7 @@ function measure(img: HTMLImageElement) {
 /** The title as it is drawn on the show, or written where there is no logo */
 export default function TitleLogo({
   title,
-  src,
+  src: wanted,
 }: {
   title: string;
   src?: string;
@@ -57,9 +58,10 @@ export default function TitleLogo({
     top: number;
     bottom: number;
   }>();
-  const [failed, setFailed] = useState<string>();
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = sourcesOf(wanted).find((url) => !failed.includes(url));
 
-  if (!src || failed === src) {
+  if (!src) {
     return (
       <h2
         className={`line-clamp-3 max-w-[640px] pb-1.5 font-bold leading-[1.1] tracking-[-0.02em] [overflow-wrap:anywhere] ${title.length > 36 ? 'text-4xl' : 'text-5xl'}`}
@@ -76,7 +78,7 @@ export default function TitleLogo({
         crossOrigin="anonymous"
         draggable={false}
         onLoad={(e) => setLoaded({ src, ...measure(e.currentTarget) })}
-        onError={() => setFailed(src)}
+        onError={() => setFailed((all) => [...all, src])}
         // In line with what is around it
         style={{
           transform: `translateX(${(loaded?.left ?? 0) * -100}%)`,

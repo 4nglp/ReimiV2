@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { doubt, online } from './online';
 import { homes } from './store';
 
 const TTL = 10 * 60 * 1000;
@@ -56,6 +57,10 @@ export function load<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
       if (!partial) remember(key, value);
       return value;
     })
+    .catch((error) => {
+      doubt();
+      throw error;
+    })
     .finally(() => inFlight.delete(key));
   inFlight.set(key, request);
   return request;
@@ -97,6 +102,19 @@ export function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
     setState({ key: null });
     setAttempt((n) => n + 1);
   }, []);
+
+  // What failed without a connection, or was only half there, loads once it is
+  // back. What is shown stays until then.
+  const isOnline = online.use();
+  const wasOnline = useRef(isOnline);
+  const { error: broken, data: shown } = state;
+  useEffect(() => {
+    const isBack = isOnline && !wasOnline.current;
+    wasOnline.current = isOnline;
+    const partial =
+      typeof shown === 'object' && shown !== null && isIncomplete(shown);
+    if (isBack && (broken || partial)) setAttempt((n) => n + 1);
+  }, [isOnline, broken, shown]);
 
   const current = state.key === key ? state : undefined;
   const data = current?.data ?? (key === null ? undefined : recall<T>(key));

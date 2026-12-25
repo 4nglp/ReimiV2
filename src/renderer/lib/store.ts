@@ -225,8 +225,6 @@ export type SavedChapter = {
 export type SavedSeries = {
   title: string;
   posterURL: string;
-  /** The address of the cover that was saved with it */
-  coverURL?: string;
   /** By path */
   chapters: Record<string, SavedChapter>;
 };
@@ -237,6 +235,15 @@ export const downloads = createStore<Record<string, SavedSeries>>(
   (value) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, SavedSeries>)
+      : {},
+);
+
+/** The addresses here of pictures that are kept, by their own */
+export const pictures = createStore<Record<string, string>>(
+  'saved pictures',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, string>)
       : {},
 );
 

@@ -19,6 +19,7 @@ import {
   stopDownloads,
   useDownloadStates,
 } from '../../lib/downloads';
+import { online } from '../../lib/online';
 import useReorder from '../../lib/reorder';
 import { Progress, prefs } from '../../lib/store';
 import {
@@ -156,8 +157,18 @@ export default function Chapters({
   novel?: boolean;
   onMark: OnMark;
 }) {
-  const { chapters } = details;
   const { states, share } = useDownloadStates(id);
+  // Without a connection only those that open are listed.
+  const isOnline = online.use();
+  const chapters = useMemo(
+    () =>
+      isOnline
+        ? details.chapters
+        : details.chapters.filter(
+            ({ path }) => states.get(safeDecode(path)) === 'saved',
+          ),
+    [isOnline, details.chapters, states],
+  );
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const { chapterOrder } = prefs.use();
@@ -193,7 +204,8 @@ export default function Chapters({
   const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
   const downloadOf = (key: string) => {
     const state = states.get(key);
-    if (!state) return undefined;
+    // All of them are, there.
+    if (!state || !isOnline) return undefined;
     // Short ones are done before a number says anything.
     return state === 'saving' && share > 0
       ? percent(share, 1)
@@ -280,6 +292,9 @@ export default function Chapters({
       navigate(`${base}/${visible[0].path}`);
     }
   };
+  const noChapters = isOnline
+    ? 'No chapters have been published yet.'
+    : 'None of its chapters are downloaded.';
   const nextGroup = !term && groups[group + 1];
 
   return (
@@ -292,6 +307,11 @@ export default function Chapters({
       <div className="flex min-h-11 items-center justify-between gap-4">
         <h2 className="text-2xl font-bold">
           {countChapters(chapters.length)}
+          {!isOnline && (
+            <span className="ms-3 text-base font-normal text-muted">
+              downloaded of {details.chapters.length.toLocaleString('en')}
+            </span>
+          )}
           {readCount > 0 && (
             <span className="ms-3 text-base font-normal text-muted">
               {readCount} read
@@ -300,19 +320,23 @@ export default function Chapters({
         </h2>
         {rows.length > 0 && (
           <div className="flex items-center gap-2">
-            <DownloadMenu
-              // In the order they are read, from the one to continue with
-              paths={oldestFirst.map(({ key }) => key)}
-              from={caughtUp ? undefined : going?.chapterPath}
-              read={read}
-              states={states}
-              onDownload={(paths) => download(id, details, paths)}
-              onRange={rows.length > 1 ? chooseRange : undefined}
-              onStop={() =>
-                stopDownloads(rows.map(({ key: path }) => ({ key: id, path })))
-              }
-              onRemove={remove}
-            />
+            {isOnline && (
+              <DownloadMenu
+                // In the order they are read, from the one to continue with
+                paths={oldestFirst.map(({ key }) => key)}
+                from={caughtUp ? undefined : going?.chapterPath}
+                read={read}
+                states={states}
+                onDownload={(paths) => download(id, details, paths)}
+                onRange={rows.length > 1 ? chooseRange : undefined}
+                onStop={() =>
+                  stopDownloads(
+                    rows.map(({ key: path }) => ({ key: id, path })),
+                  )
+                }
+                onRemove={remove}
+              />
+            )}
             <Segmented
               label="Order"
               value={chapterOrder}
@@ -408,9 +432,7 @@ export default function Chapters({
 
       {visible.length === 0 ? (
         <p className="border-t border-line py-8 text-muted">
-          {term
-            ? `No chapter matches “${filter.trim()}”.`
-            : 'No chapters have been published yet.'}
+          {term ? `No chapter matches “${filter.trim()}”.` : noChapters}
         </p>
       ) : (
         <ol

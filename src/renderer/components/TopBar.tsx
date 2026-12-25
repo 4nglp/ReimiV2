@@ -6,6 +6,7 @@ import { BarButton } from './ui/Bar';
 import { BackIcon, ForwardIcon } from './ui/icons';
 import { SearchField, useSlash } from './ui/SearchField';
 import { useLoad } from '../lib/load';
+import { online } from '../lib/online';
 import { usePosters } from '../lib/posters';
 import { animeSources, findAnime, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
@@ -183,6 +184,7 @@ export default function TopBar({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const current = pathname.split('/')[1];
+  const isOnline = online.use();
 
   return (
     <header
@@ -205,8 +207,13 @@ export default function TopBar({
           onClick={() => navigate(1)}
         />
       </div>
-      {/* A site's pages search that site, everything else the library */}
-      {canSearch(current) ? <SearchBox source={current} /> : <LibrarySearch />}
+      {/* A site's pages search that site, everything else the library, which is
+          also all there is without a connection */}
+      {canSearch(current) && isOnline ? (
+        <SearchBox source={current} />
+      ) : (
+        <LibrarySearch />
+      )}
     </header>
   );
 }

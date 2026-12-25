@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { dropFiles, keepDetails, keepFile, unlist } from './downloaded';
+import fetchFile from './fetchFile';
 import { forget, load } from './load';
+import { checkOnline, whenOnline } from './online';
 import { readNext } from './continue';
 import createSignal from './signal';
 import {
@@ -23,8 +25,6 @@ import { MangaDetails } from '../types';
 
 const PAGES_AT_ONCE = 4;
 const ATTEMPTS = 3;
-/** A page that takes longer than this is asked for again */
-const TOO_LONG = 60_000;
 /** Between two chapters */
 const PAUSE = 400;
 /** Longer than the message with the undo stays */
@@ -90,27 +90,6 @@ async function clean(entries: [string, string][]) {
 
 /* Saving */
 
-async function fetchFile(url: string, stopped: AbortSignal) {
-  const request = new AbortController();
-  const cancel = () => request.abort();
-  stopped.addEventListener('abort', cancel);
-  const timer = setTimeout(cancel, TOO_LONG);
-  try {
-    const res = await fetch(url, { signal: request.signal });
-    if (res.status === 404 || res.status === 410) throw new Error('gone');
-    if (!res.ok) throw new Error(`Responded ${res.status}`);
-    const type = res.headers.get('content-type') ?? '';
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (!bytes.length || /^text\/|json/.test(type)) {
-      throw new Error('Not a picture');
-    }
-    return bytes;
-  } finally {
-    clearTimeout(timer);
-    stopped.removeEventListener('abort', cancel);
-  }
-}
-
 async function fetchPage(
   url: string,
   stopped: AbortSignal,
@@ -124,21 +103,6 @@ async function fetchPage(
     await wait(1000);
     return fetchPage(url, stopped, attempts - 1);
   }
-}
-
-/** The poster as well, for the list; without it the title is shown. */
-async function keepCover(key: string, url: string, stopped: AbortSignal) {
-  for (const part of url.split('#').filter(Boolean)) {
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      const bytes = await fetchFile(part, stopped);
-      // eslint-disable-next-line no-await-in-loop
-      return await keepFile(key, null, 'cover', bytes);
-    } catch {
-      // The next one may still load.
-    }
-  }
-  return undefined;
 }
 
 async function save({ key, path }: Queued, stopped: AbortSignal) {
@@ -176,10 +140,7 @@ async function save({ key, path }: Queued, stopped: AbortSignal) {
   // Last, so that a chapter with this file is a whole one.
   const words = JSON.stringify({ ...chapter, pages: kept });
   await keepFile(key, path, 'chapter', words);
-  const before = downloads.get()[key];
-  if (!before) await keepDetails(key, details);
-  const coverURL =
-    before?.coverURL ?? (await keepCover(key, details.posterURL, stopped));
+  if (!downloads.get()[key]) await keepDetails(key, details);
   if (stopped.aborted) throw new Error('Stopped');
 
   const index = details.chapters.findIndex(
@@ -190,7 +151,6 @@ async function save({ key, path }: Queued, stopped: AbortSignal) {
     [key]: {
       title: details.title,
       posterURL: details.posterURL,
-      coverURL,
       chapters: {
         ...all[key]?.chapters,
         [path]: {
@@ -211,13 +171,6 @@ const reasonOf = (error: unknown) =>
     ? 'Some of its pages were deleted from the site'
     : "It couldn't be loaded from the site";
 
-const online = () =>
-  navigator.onLine
-    ? undefined
-    : new Promise<void>((resolve) => {
-        window.addEventListener('online', () => resolve(), { once: true });
-      });
-
 let running = false;
 
 /** Works through the queue; does nothing if that is happening already */
@@ -227,7 +180,7 @@ async function run() {
   try {
     for (;;) {
       // eslint-disable-next-line no-await-in-loop
-      await online();
+      await whenOnline();
       const job = downloadQueue.get().find(({ error }) => !error);
       if (!job) break;
       const abort = new AbortController();
@@ -240,7 +193,9 @@ async function run() {
       } catch (reason) {
         // The other pages needn't be waited for.
         abort.abort();
-        if (!navigator.onLine) error = 'offline';
+        const gone = reason instanceof Error && reason.message === 'gone';
+        // eslint-disable-next-line no-await-in-loop
+        if (!gone && !(await checkOnline())) error = 'offline';
         else {
           console.error(reason);
           error = reasonOf(reason);

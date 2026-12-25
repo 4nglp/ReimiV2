@@ -2,10 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
 import { useCovers } from '../../lib/continue';
+import { online, opensOffline } from '../../lib/online';
 import { fitBooks } from '../../lib/shelf';
 import { SeriesItem } from '../../lib/store';
 
 const HEIGHT = 300;
+/** Not downloaded, while there is no connection */
+const AWAY = '[&>img]:brightness-[0.35] [&>img]:grayscale';
 /** A pointer that only passes over a spine doesn't open it */
 const HOVER = 70;
 /** How far a book goes on under the one on top, whose corners are round */
@@ -84,6 +87,7 @@ export default function Books({
   active: boolean;
 }) {
   const coverOf = useCovers();
+  const isOnline = online.use();
   const [open, setOpen] = useState('');
   const hover = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(hover.current), []);
@@ -211,7 +215,7 @@ export default function Books({
                 src={coverOf(item)}
                 title={item.title}
                 eager
-                className="h-full w-full !rounded-none !bg-surface after:hidden"
+                className={`h-full w-full !rounded-none !bg-surface after:hidden ${isOnline || opensOffline(item.path) ? '' : AWAY}`}
               />
             </Link>
             <Shade side="left" at={covered} on={i > at} />

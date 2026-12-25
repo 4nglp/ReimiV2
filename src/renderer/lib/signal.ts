@@ -17,6 +17,7 @@ export default function createSignal<T>(initial: T) {
       value = next;
       listeners.forEach((listener) => listener());
     },
+    subscribe,
     use: () => useSyncExternalStore(subscribe, get),
   };
 }

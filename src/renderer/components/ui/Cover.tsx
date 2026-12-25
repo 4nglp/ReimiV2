@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { crossOriginOf } from '../../lib/pictures';
+import { useCallback, useMemo, useState } from 'react';
+import { crossOriginOf, sourcesOf } from '../../lib/pictures';
 
 type CoverProps = {
   src: string;
@@ -17,8 +17,9 @@ export default function Cover({
 }: CoverProps) {
   // The first of them that loads: the others follow it after a `#`.
   const [failed, setFailed] = useState({ wanted, count: 0 });
-  const src =
-    wanted.split('#')[failed.wanted === wanted ? failed.count : 0] ?? '';
+  // They stay the same when the connection comes or goes.
+  const sources = useMemo(() => sourcesOf(wanted), [wanted]);
+  const src = sources[failed.wanted === wanted ? failed.count : 0] ?? '';
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   // An image that is already here must not fade in again.
   const checkLoaded = useCallback(

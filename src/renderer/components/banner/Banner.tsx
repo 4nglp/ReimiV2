@@ -11,7 +11,7 @@ import Backdrop from './Backdrop';
 import TitleLogo from './TitleLogo';
 import Cover from '../ui/Cover';
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from '../ui/icons';
-import { fallbackOf } from '../../lib/pictures';
+import { sourcesOf } from '../../lib/pictures';
 
 const MAX_GENRES = 3;
 
@@ -102,7 +102,7 @@ export default function Banner({
   }, [index]);
 
   const picture = art?.pictures
-    .flatMap((url) => [url, fallbackOf(url)])
+    .flatMap(sourcesOf)
     .find((url) => url && !broken.includes(url));
   const turn = (step: 1 | -1) =>
     onOpen(slides[(index + step + slides.length) % slides.length].key);

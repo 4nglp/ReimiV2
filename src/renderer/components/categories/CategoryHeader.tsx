@@ -5,6 +5,7 @@ import Backdrop from '../banner/Backdrop';
 import { MoreIcon } from '../ui/icons';
 import { useArt } from '../../lib/art';
 import { Kind, kindOf, useCovers } from '../../lib/continue';
+import { sourcesOf } from '../../lib/pictures';
 import { SeriesItem, banners } from '../../lib/store';
 import { countSeries } from '../../lib/text';
 
@@ -37,6 +38,7 @@ export default function CategoryHeader({
     chosen ??
     asked
       .flatMap(({ path }) => pictures[path]?.pictures ?? [])
+      .flatMap(sourcesOf)
       .find((url) => !broken.includes(url));
 
   const count = (kind: Kind) =>

@@ -1,4 +1,6 @@
 import { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { online } from '../../lib/online';
 
 export function Message({
   title,
@@ -47,6 +49,22 @@ export function LoadError({
   source: string;
   retry: () => void;
 }) {
+  const isOnline = online.use();
+  if (!isOnline) {
+    return (
+      <Message
+        title="This isn't downloaded"
+        action={
+          <Link to="/downloads" replace className="btn btn-primary">
+            Go to downloads
+          </Link>
+        }
+      >
+        You&apos;re offline, so only what you downloaded opens. This loads by
+        itself once you&apos;re connected again.
+      </Message>
+    );
+  }
   return (
     <Message
       title={`Can't reach ${source}`}

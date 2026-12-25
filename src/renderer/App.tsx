@@ -17,6 +17,11 @@ import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
 import PosterDialog from './components/PosterDialog';
+import {
+  NeedsConnection,
+  stopAtOffline,
+  useConnection,
+} from './components/Offline';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
@@ -24,6 +29,8 @@ import { resumeDownloads } from './lib/downloads';
 import { useTracking } from './lib/tracking';
 import { useTrail } from './lib/history';
 import leaveSplash from './lib/splash';
+import { whenOnline } from './lib/online';
+import keepPictures from './lib/savedPictures';
 import warmSources from './lib/warm';
 import { Message } from './components/ui/States';
 import TopBar from './components/TopBar';
@@ -72,6 +79,7 @@ function AppRoutes() {
   // The reader and the player take the whole window.
   const reading = /^\/([^/]+\/read|es)\//.test(pathname);
   const trail = useTrail(reading);
+  useConnection();
   useDiscordStatus();
   useTracking();
 
@@ -92,7 +100,8 @@ function AppRoutes() {
   }, [navigate, reading]);
 
   return (
-    <div className="flex h-screen">
+    // Links that need a connection say so instead of opening.
+    <div className="flex h-screen" onClickCapture={stopAtOffline}>
       {!reading && <SideBar />}
       <div className="relative min-w-0 flex-1">
         {!reading && <TopBar solid={scrolled} trail={trail} />}
@@ -101,84 +110,87 @@ function AppRoutes() {
           // Screens start under the floating top bar; banners reach behind it.
           className={`h-full overflow-y-auto overflow-x-hidden ${reading ? '' : 'pt-16 [scrollbar-gutter:stable]'}`}
         >
-          <Routes>
-            {/* App */}
-            <Route path="/" element={<Library />} />
-            <Route
-              path="/favorites"
-              element={<Library key="favorites" hearts />}
-            />
-            <Route path="/category/:categoryName" element={<Library />} />
-            <Route path="/downloads" element={<Downloads />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/testing" element={<Testing />} />
-            {/* Animerco */}
-            <Route
-              path="/animerco"
-              element={<AnimeHome key="animerco" source="animerco" />}
-            />
-            <Route
-              path="/animerco/search"
-              element={<SearchPage source="animerco" />}
-            />
-            <Route path="/animerco/episodes/:t" element={<Watch />} />
-            <Route path="/animerco/movies/:a" element={<Movies />} />
-            <Route path="/animerco/animes/:a" element={<Animes />} />
-            <Route path="/animerco/seasons/:s" element={<Seasons />} />
-            <Route path="/es/:t" element={<Mp4 />} />
-            <Route path="/es/movies/:t" element={<Mp4 />} />
-            {/* AniZone */}
-            <Route
-              path="/anizone"
-              element={<AnimeHome key="anizone" source="anizone" />}
-            />
-            <Route
-              path="/anizone/search"
-              element={<SearchPage source="anizone" />}
-            />
-            <Route
-              path="/anizone/seasons/:a"
-              element={<TitleOf source="anizone" kind="seasons" />}
-            />
-            <Route
-              path="/anizone/movies/:a"
-              element={<TitleOf source="anizone" kind="movies" />}
-            />
-            {/* Shahiid */}
-            <Route
-              path="/shahiid"
-              element={<AnimeHome key="shahiid" source="shahiid" />}
-            />
-            <Route
-              path="/shahiid/search"
-              element={<SearchPage source="shahiid" />}
-            />
-            <Route
-              path="/shahiid/seasons/:a"
-              element={<TitleOf source="shahiid" kind="seasons" />}
-            />
-            <Route
-              path="/shahiid/movies/:a"
-              element={<TitleOf source="shahiid" kind="movies" />}
-            />
-            {/* Manga */}
-            <Route path="/:s" element={<Home />} />
-            <Route path="/:s/manga/:m/" element={<Details />} />
-            <Route path="/:s/read/:m/:n" element={<Read />} />
-            <Route path="/:s/search/" element={<SearchPageManga />} />
-            {/* Library titles from sources that were removed */}
-            <Route
-              path="*"
-              element={
-                <div className="px-8">
-                  <Message title="This source is no longer available">
-                    Look for the same title on another source from the sidebar.
-                  </Message>
-                </div>
-              }
-            />
-          </Routes>
+          <NeedsConnection>
+            <Routes>
+              {/* App */}
+              <Route path="/" element={<Library />} />
+              <Route
+                path="/favorites"
+                element={<Library key="favorites" hearts />}
+              />
+              <Route path="/category/:categoryName" element={<Library />} />
+              <Route path="/downloads" element={<Downloads />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/testing" element={<Testing />} />
+              {/* Animerco */}
+              <Route
+                path="/animerco"
+                element={<AnimeHome key="animerco" source="animerco" />}
+              />
+              <Route
+                path="/animerco/search"
+                element={<SearchPage source="animerco" />}
+              />
+              <Route path="/animerco/episodes/:t" element={<Watch />} />
+              <Route path="/animerco/movies/:a" element={<Movies />} />
+              <Route path="/animerco/animes/:a" element={<Animes />} />
+              <Route path="/animerco/seasons/:s" element={<Seasons />} />
+              <Route path="/es/:t" element={<Mp4 />} />
+              <Route path="/es/movies/:t" element={<Mp4 />} />
+              {/* AniZone */}
+              <Route
+                path="/anizone"
+                element={<AnimeHome key="anizone" source="anizone" />}
+              />
+              <Route
+                path="/anizone/search"
+                element={<SearchPage source="anizone" />}
+              />
+              <Route
+                path="/anizone/seasons/:a"
+                element={<TitleOf source="anizone" kind="seasons" />}
+              />
+              <Route
+                path="/anizone/movies/:a"
+                element={<TitleOf source="anizone" kind="movies" />}
+              />
+              {/* Shahiid */}
+              <Route
+                path="/shahiid"
+                element={<AnimeHome key="shahiid" source="shahiid" />}
+              />
+              <Route
+                path="/shahiid/search"
+                element={<SearchPage source="shahiid" />}
+              />
+              <Route
+                path="/shahiid/seasons/:a"
+                element={<TitleOf source="shahiid" kind="seasons" />}
+              />
+              <Route
+                path="/shahiid/movies/:a"
+                element={<TitleOf source="shahiid" kind="movies" />}
+              />
+              {/* Manga */}
+              <Route path="/:s" element={<Home />} />
+              <Route path="/:s/manga/:m/" element={<Details />} />
+              <Route path="/:s/read/:m/:n" element={<Read />} />
+              <Route path="/:s/search/" element={<SearchPageManga />} />
+              {/* Library titles from sources that were removed */}
+              <Route
+                path="*"
+                element={
+                  <div className="px-8">
+                    <Message title="This source is no longer available">
+                      Look for the same title on another source from the
+                      sidebar.
+                    </Message>
+                  </div>
+                }
+              />
+            </Routes>
+          </NeedsConnection>
         </main>
       </div>
       <CategoryDialogs />
@@ -192,10 +204,12 @@ export default function App() {
   useEffect(() => {
     // Afterwards, as reading all those pages would make it stutter.
     leaveSplash()
+      .then(whenOnline)
       .then(warmSources)
       .catch(console.error)
       .then(resumeDownloads)
       .catch(console.error);
+    return keepPictures();
   }, []);
 
   return (

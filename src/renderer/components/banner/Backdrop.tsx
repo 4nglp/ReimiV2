@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { crossOriginOf } from '../../lib/pictures';
+import { crossOriginOf, sourcesOf } from '../../lib/pictures';
 
 type Picture = {
   src: string;
@@ -45,7 +45,17 @@ function Wide({ src, onError }: { src: string; onError: () => void }) {
 }
 
 /** The cover, large on the right, in a room lit by its own colors */
-function FromCover({ src, cover, glow }: Picture & { glow: boolean }) {
+function FromCover({
+  src: wanted,
+  cover: large,
+  glow,
+}: Picture & { glow: boolean }) {
+  const [src] = useState(() => sourcesOf(wanted)[0]);
+  const [covers, setCovers] = useState(() => [
+    ...sourcesOf(large),
+    ...(large ? sourcesOf(wanted) : []),
+  ]);
+  const cover = covers[0];
   const [lit, setLit] = useState(false);
   const [loaded, setLoaded] = useState(false);
   return (
@@ -74,6 +84,7 @@ function FromCover({ src, cover, glow }: Picture & { glow: boolean }) {
             referrerPolicy="no-referrer"
             draggable={false}
             onLoad={() => setLoaded(true)}
+            onError={() => setCovers((all) => all.slice(1))}
             className={`${SETTLE} h-full object-[50%_18%] ${loaded ? '' : 'scale-[1.06]'}`}
           />
         </div>

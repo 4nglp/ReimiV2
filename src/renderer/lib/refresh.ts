@@ -4,6 +4,7 @@ import { mangaSources } from '../sources/manga';
 import { catchUpAnime, catchUpManga } from './catchUp';
 import { load } from './load';
 import { syncChapters, syncEpisodes } from './marks';
+import { online } from './online';
 import { watching } from './store';
 
 /** Once each time the app is open */
@@ -37,9 +38,11 @@ async function refresh(key: string) {
  */
 export default function useRefreshed(items: { key: string }[]) {
   const keys = items.map(({ key }) => key).join('|');
+  const isOnline = online.use();
   useEffect(() => {
     let active = true;
     const run = async () => {
+      if (!isOnline) return;
       for (const key of keys ? keys.split('|') : []) {
         if (!active) return;
         if (!checked.has(key)) {
@@ -56,5 +59,5 @@ export default function useRefreshed(items: { key: string }[]) {
     return () => {
       active = false;
     };
-  }, [keys]);
+  }, [keys, isOnline]);
 }

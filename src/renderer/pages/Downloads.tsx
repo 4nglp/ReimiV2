@@ -15,6 +15,7 @@ import {
   tryAgain,
   upNextIn,
 } from '../lib/downloads';
+import { online } from '../lib/online';
 import { usePosters } from '../lib/posters';
 import {
   Queued,
@@ -40,6 +41,7 @@ const aboutOf = (key: string) => {
 /** What is being saved, what waits, and what couldn't be */
 function Queue({ jobs }: { jobs: Queued[] }) {
   const now = saving.use();
+  const isOnline = online.use();
   const failed = jobs.filter(({ error }) => error);
   const waiting = jobs.filter(({ error }) => !error);
   const current = waiting.find(
@@ -63,7 +65,9 @@ function Queue({ jobs }: { jobs: Queued[] }) {
                   `, then ${countChapters(waiting.length - 1)}`}
               </p>
             </div>
-            <span className="text-sm tabular-nums">{percent(share, 1)}</span>
+            <span className="text-sm tabular-nums">
+              {isOnline ? percent(share, 1) : 'Waits for a connection'}
+            </span>
             <button
               type="button"
               className="btn bg-ink/10 hover:bg-ink/20"
@@ -175,10 +179,7 @@ function Series({ id, series }: { id: string; series: SavedSeries }) {
         className="group flex min-w-0 flex-1 items-center gap-5 rounded-lg"
       >
         <Cover
-          // The one that was saved comes last, for when there is no connection.
-          src={[posterOf(series.posterURL, about), series.coverURL]
-            .filter(Boolean)
-            .join('#')}
+          src={posterOf(series.posterURL, about)}
           title={series.title}
           className="h-24 w-16"
         />
@@ -234,6 +235,7 @@ export default function Downloads() {
     ([, a], [, b]) => newestOf(b) - newestOf(a),
   );
   const jobs = downloadQueue.use();
+  const isOnline = online.use();
   const count = all.reduce(
     (sum, [, { chapters }]) => sum + Object.keys(chapters).length,
     0,
@@ -262,9 +264,11 @@ export default function Downloads() {
         <Message
           title="Nothing downloaded yet"
           action={
-            <Link to="/atsumaru" className="btn btn-quiet">
-              Browse manga
-            </Link>
+            isOnline && (
+              <Link to="/atsumaru" className="btn btn-quiet">
+                Browse manga
+              </Link>
+            )
           }
         >
           Open a manga or a novel and press Download over its chapters. They can

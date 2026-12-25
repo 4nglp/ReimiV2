@@ -1,3 +1,6 @@
+import { online } from './online';
+import { pictures } from './store';
+
 /** TMDB's name for a picture, which the site keeps when it copies one */
 const TMDB =
   /(?:image\.tmdb\.org\/t\/p\/[^/]+|wp-content\/uploads\/\d+\/\d+)\/([A-Za-z0-9]{26,28})(?:-\d+x\d+)?\.(?:jpe?g|png|webp)$/;
@@ -16,7 +19,16 @@ export function sharp(url: string, size: 'w780' | 'w1280' = 'w780') {
     : original;
 }
 
-export const fallbackOf = (url: string) => url.split('#')[1];
+/**
+ * Where to get a picture from, the best first. What is kept on the computer
+ * comes last, or first when there is no connection.
+ */
+export function sourcesOf(wanted = '') {
+  const parts = wanted.split('#').filter(Boolean);
+  const here = pictures.get();
+  const kept = parts.flatMap((url) => here[url] ?? []);
+  return online.get() ? [...parts, ...kept] : [...kept, ...parts];
+}
 
 /** Atsumaru's host refuses pictures that aren't asked for the way `fetch` does */
 const ASKS_FOR_CORS = /^https:\/\/cdn\.atsu\.moe\//;

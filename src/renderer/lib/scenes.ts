@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Artwork, findArtwork, widePictures } from './artwork';
 import { Going } from './continue';
-import { isIncomplete, load } from './load';
+import { isIncomplete, load, markIncomplete } from './load';
 import { syncChapters, syncEpisodes } from './marks';
+import { online } from './online';
 import { Scene, scenes } from './store';
 import { countChapters, countEpisodes, safeDecode } from './text';
 import { AnimeSeason, getMovie, getSeasonOf } from '../sources/anime';
@@ -37,7 +38,13 @@ async function describe(item: Going): Promise<Scene | null> {
       mangaSources[group].details(path),
     );
     syncChapters(item.key, manga);
-    const art: Artwork = manga.animeId ? await findArtwork(manga.animeId) : {};
+    // Without a connection the rest is here all the same.
+    const art: Artwork = manga.animeId
+      ? await findArtwork(manga.animeId).catch(() => {
+          markIncomplete(manga);
+          return {};
+        })
+      : {};
     return dated(manga, {
       // Its own art, even as a strip; the anime's only without it
       pictures: filled([manga.bannerURL, art.fanart]),
@@ -103,7 +110,7 @@ export function useScene(item?: Going, after?: Going) {
       const name = keyOf(wanted);
       const hit = scenes.get()[name];
       const current = hit?.version === VERSION;
-      if (current && Date.now() - hit.at < KEEP) return;
+      if (current && (Date.now() - hit.at < KEEP || !online.get())) return;
       try {
         const scene = await describe(wanted);
         if (!scene) throw new Error(`Nothing is known about ${name}`);

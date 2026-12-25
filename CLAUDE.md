@@ -103,6 +103,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'posters'` (`posters`): the posters chosen over the sources' own, by path.
 - `'art'` (`art`): the wide pictures of each title in the library, by path, for a week.
 - `'downloads'` (`downloads`), `'download queue'` (`downloadQueue`) and `'downloads discarded'` (`discarded`): what is saved for reading offline, keyed as in `progress`, what still has to be, and files to drop.
+- `'saved pictures'` (`pictures`): where pictures are kept on the computer, by their address.
 - `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, the chapter after it, and the chapters read.
 - `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>` for Animerco, `shahiid/seasons/<season>` or `shahiid/movies/<movie>` for Shahiid, and the same with `anizone`; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
 - `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
@@ -125,6 +126,14 @@ Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App
 Chapters of manga and novels can be saved and read offline; episodes can't. `lib/downloads.ts` has the queue: one chapter after another, four pages at a time, tried three times. It is kept (`downloadQueue`), goes on when the app opens again (`resumeDownloads`), and waits while there is no connection. A chapter whose pages are partly gone isn't saved but stays there with an `error`. `main/downloads.ts` keeps the files in the app's data folder, in folders named by the hash of series and chapter, and serves them as `reimi-download://`. A chapter's `chapter` file (its `ChapterPages`, with the addresses of the saved pages) is written last, so one that has it is whole.
 
 `withDownloads` in `sources/manga.ts` is what makes everything work offline: `chapter` looks for a saved one first (`lib/downloaded.ts`), and `details` falls back to the saved page of the title when the site can't be reached. So the reader, title pages and Continue know nothing of it. Removing takes chapters off the list at once and their files 10 seconds later, for the undo (`discarded`; what is left there is dropped at the next start). `DownloadMenu` is the button over the chapters; `other` in `useMarks` adds it to a chapter's menu and the range bar. `src/__tests__/downloads.test.ts` covers the rules.
+
+### Without a connection
+
+`lib/online.ts` has `online`, whether the internet can be reached. Windows only knows of a network, so when something can't be loaded (`doubt`, from `lib/load.ts`) or the network changes, a few hosts are asked, and only if none answers is it offline; then it looks again every 8 seconds. Use it, never `navigator.onLine`. `useLoad` loads again what failed once the connection is back.
+
+`opensOffline` says which addresses work without one: the app's own pages and what is downloaded. In `components/Offline.tsx`, `stopAtOffline` stops every link that leads elsewhere, anywhere in the app, and says why, so links needn't check it themselves; `NeedsConnection` stands in for the sites' pages and the profile, and `OfflineNote` for the sites in the sidebar. The library shows what opens first and the rest dimmed, a title's page lists its downloaded chapters only, and Continue has only what can be continued.
+
+`lib/savedPictures.ts` keeps the covers of the library and the favorites, and every picture on the pages of downloaded titles, whenever one of those changes. `sourcesOf` (`lib/pictures.ts`) gives the addresses to try for a picture, the kept one among them; use it wherever a picture isn't shown with `Cover`. `src/__tests__/online.test.ts` covers the rules.
 
 ### Discord
 

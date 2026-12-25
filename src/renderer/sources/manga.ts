@@ -13,6 +13,7 @@ import {
 import { Artwork, findArtwork } from '../lib/artwork';
 import { keepDetails, savedChapter, savedDetails } from '../lib/downloaded';
 import { isIncomplete, load, markIncomplete } from '../lib/load';
+import { online } from '../lib/online';
 import { downloads } from '../lib/store';
 import {
   englishDetails,
@@ -248,6 +249,9 @@ const withDownloads = (id: string, site: MangaSource): MangaSource => ({
   ...site,
   details: async (manga) => {
     const key = `${id}/${manga}`;
+    // Some networks lead nowhere without saying so, which takes long to tell.
+    const known = online.get() ? null : await savedDetails(key);
+    if (known) return markIncomplete(known);
     try {
       const details = await site.details(manga);
       if (downloads.get()[key]) keepDetails(key, details).catch(console.error);

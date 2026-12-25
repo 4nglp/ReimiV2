@@ -26,6 +26,7 @@ import {
 } from '../lib/continue';
 import { isFavorite, setFavorite } from '../lib/favorites';
 import { kindOfTitle, useGiven } from '../lib/given';
+import { online, opensOffline } from '../lib/online';
 import useRefreshed from '../lib/refresh';
 import { SeriesItem, account, favorites, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
@@ -73,8 +74,13 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   const coverOf = useCovers();
 
   // Last opened first, for the covers that stand for a category
+  const isOnline = online.use();
+  const opens = ({ path }: SeriesItem) => isOnline || opensOffline(path);
   const latest = [...all].sort(
-    (a, b) => (placeOf(b)?.updatedAt ?? 0) - (placeOf(a)?.updatedAt ?? 0),
+    (a, b) =>
+      // Those that can be opened come first.
+      Number(opens(b)) - Number(opens(a)) ||
+      (placeOf(b)?.updatedAt ?? 0) - (placeOf(a)?.updatedAt ?? 0),
   );
   const latestIn = latest.filter(
     (item) => categoryName && isIn(item, categoryName),
@@ -84,7 +90,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
     ? all.filter((item) => isIn(item, categoryName))
     : all;
   /** Favorites from AniList that weren't opened here yet */
-  const away = hearts ? there.titles : [];
+  const away = hearts && isOnline ? there.titles : [];
   const total = series.length + away.length;
   const present = new Set([...series.map(kindOf), ...away.map(kindOfTitle)]);
   const wanted = (params.get('kind') ?? 'all') as Kind | 'all';
@@ -115,6 +121,8 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
     awayShown.sort((a, b) => a.name.localeCompare(b.name));
   }
   const found = shown.length + awayShown.length;
+  const here = shown.filter(({ item }) => opens(item));
+  const closed = shown.filter(({ item }) => !opens(item));
 
   // The last opened ones; asking for the whole library would take too long.
   useRefreshed(
@@ -175,6 +183,36 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
     });
   };
 
+  const card = ({ item, place }: (typeof shown)[number]) => (
+    <li
+      key={item.path}
+      // Categories only take what is in the library.
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...(kept.some(({ path }) => path === item.path) && dragProps(item))}
+    >
+      <ProgressCard
+        title={item.title}
+        coverURL={coverOf(item)}
+        to={item.path}
+        toLabel={item.title}
+        about={item.path}
+        going={place}
+        menuOpen={menu?.item.path === item.path}
+        onMenu={(e) => openMenu(e, item)}
+      >
+        {place && !place.caughtUp && (isOnline || opensOffline(place.to)) && (
+          <Link
+            to={place.to}
+            state={place.opening}
+            className="btn btn-primary h-10 w-full"
+          >
+            Continue
+          </Link>
+        )}
+      </ProgressCard>
+    </li>
+  );
+
   return (
     <div className="px-8 pb-16 pt-6">
       {whole && !query && <Continue />}
@@ -230,13 +268,13 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
           onto its name in the sidebar.
         </Message>
       )}
-      {hearts && there.error && (
+      {hearts && isOnline && there.error && (
         <Outdated source="AniList" retry={there.retry} />
       )}
-      {total === 0 && hearts && there.loading && (
+      {total === 0 && hearts && there.loading && isOnline && (
         <EntryGridSkeleton count={12} />
       )}
-      {total === 0 && hearts && !there.loading && (
+      {total === 0 && hearts && !(there.loading && isOnline) && (
         <Message title="No favorites yet">
           Give a title a heart on its page, next to the library button, to keep
           it here.
@@ -248,14 +286,16 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
         <Message
           title="Your library is empty"
           action={
-            <>
-              <Link to="/atsumaru" className="btn btn-primary">
-                Browse manga
-              </Link>
-              <Link to="/animerco" className="btn btn-quiet">
-                Browse anime
-              </Link>
-            </>
+            isOnline && (
+              <>
+                <Link to="/atsumaru" className="btn btn-primary">
+                  Browse manga
+                </Link>
+                <Link to="/animerco" className="btn btn-quiet">
+                  Browse anime
+                </Link>
+              </>
+            )
           }
         >
           Add the manga, novels and anime you follow from their pages to keep
@@ -266,64 +306,53 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
       {total > 0 && found === 0 && (
         <Message
           title={`Nothing here matches “${query}”`}
-          action={[
-            'atsumaru',
-            'despair',
-            '3asq',
-            'despair-novels',
-            'kolnovel',
-            'anizone',
-            'animerco',
-            'shahiid',
-          ].map((source) => (
-            <Link
-              key={source}
-              to={`/${source}/search?q=${encodeURIComponent(query)}`}
-              className="btn btn-quiet"
-            >
-              Search{' '}
-              {isAnimeSource(source)
-                ? animeSources[source]
-                : mangaSources[source].name}
-            </Link>
-          ))}
+          action={
+            isOnline &&
+            [
+              'atsumaru',
+              'despair',
+              '3asq',
+              'despair-novels',
+              'kolnovel',
+              'anizone',
+              'animerco',
+              'shahiid',
+            ].map((source) => (
+              <Link
+                key={source}
+                to={`/${source}/search?q=${encodeURIComponent(query)}`}
+                className="btn btn-quiet"
+              >
+                Search{' '}
+                {isAnimeSource(source)
+                  ? animeSources[source]
+                  : mangaSources[source].name}
+              </Link>
+            ))
+          }
         >
-          Look for it on one of the sites instead.
+          {isOnline && 'Look for it on one of the sites instead.'}
         </Message>
       )}
 
-      <ul className="covers">
-        {shown.map(({ item, place }) => (
-          <li
-            key={item.path}
-            // Categories only take what is in the library.
-            // eslint-disable-next-line react/jsx-props-no-spreading
-            {...(kept.some(({ path }) => path === item.path) &&
-              dragProps(item))}
-          >
-            <ProgressCard
-              title={item.title}
-              coverURL={coverOf(item)}
-              to={item.path}
-              toLabel={item.title}
-              about={item.path}
-              going={place}
-              menuOpen={menu?.item.path === item.path}
-              onMenu={(e) => openMenu(e, item)}
-            >
-              {place && !place.caughtUp && (
-                <Link
-                  to={place.to}
-                  state={place.opening}
-                  className="btn btn-primary h-10 w-full"
-                >
-                  Continue
-                </Link>
-              )}
-            </ProgressCard>
-          </li>
-        ))}
-      </ul>
+      {here.length > 0 && <ul className="covers">{here.map(card)}</ul>}
+
+      {closed.length > 0 && (
+        <section
+          aria-label="Not downloaded"
+          className={here.length ? 'mt-14' : ''}
+        >
+          <h2 className="font-heading text-2xl font-semibold">
+            Not downloaded
+          </h2>
+          <p className="mb-6 mt-1 text-muted">
+            {here.length
+              ? 'These open again once you’re connected.'
+              : 'Titles you download can be opened here without a connection. The rest open again once you’re connected.'}
+          </p>
+          <ul className="covers opacity-45 grayscale">{closed.map(card)}</ul>
+        </section>
+      )}
 
       {awayShown.length > 0 && (
         <section

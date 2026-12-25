@@ -5,11 +5,13 @@ import { newCategory, routeOf } from './categories/dialogs';
 import useCategoryMenu from './categories/useCategoryMenu';
 import useDrop from './categories/useDrop';
 import useSort, { useCategoryNames, useSlide } from './categories/useSort';
+import { OfflineNote } from './Offline';
 import Cover from './ui/Cover';
 import { AddIcon } from './ui/icons';
 import { useGiven } from '../lib/given';
-import { downloadQueue, favorites, library } from '../lib/store';
+import { downloadQueue, downloads, favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
+import { online } from '../lib/online';
 import { useAvatar } from '../lib/profile';
 import { animeSources } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
@@ -136,6 +138,17 @@ export default function SideBar() {
   const user = useAvatar();
   const waiting = downloadQueue.use().filter(({ error }) => !error).length;
 
+  const isOnline = online.use();
+  const saved = Object.values(downloads.use()).length;
+  let note: ReactNode = isOnline ? undefined : saved;
+  if (waiting && isOnline) note = `${waiting} left`;
+  // Without a connection it is what there is to open.
+  const toDownloads = (
+    <Item to="/downloads" note={note}>
+      Downloads
+    </Item>
+  );
+
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-e border-line/70 bg-paper">
       <div className="flex h-16 shrink-0 items-center px-6">
@@ -151,39 +164,46 @@ export default function SideBar() {
           <Item to="/favorites" note={loved || undefined}>
             Favorites
           </Item>
+          {!isOnline && toDownloads}
 
-          <Section title="Anime">
-            <Item to="/anizone" note={ENGLISH}>
-              {animeSources.anizone}
-            </Item>
-            <Item to="/shahiid" note={ARABIC}>
-              Shahiid
-            </Item>
-            <Item to="/animerco" note={ARABIC}>
-              Animerco
-            </Item>
-          </Section>
+          {isOnline ? (
+            <>
+              <Section title="Anime">
+                <Item to="/anizone" note={ENGLISH}>
+                  {animeSources.anizone}
+                </Item>
+                <Item to="/shahiid" note={ARABIC}>
+                  Shahiid
+                </Item>
+                <Item to="/animerco" note={ARABIC}>
+                  Animerco
+                </Item>
+              </Section>
 
-          <Section title="Manga">
-            <Item to="/atsumaru" note={ENGLISH}>
-              {mangaSources.atsumaru.name}
-            </Item>
-            <Item to="/despair" note={ARABIC}>
-              {mangaSources.despair.name}
-            </Item>
-            <Item to="/3asq" note={ARABIC}>
-              {mangaSources['3asq'].name}
-            </Item>
-          </Section>
+              <Section title="Manga">
+                <Item to="/atsumaru" note={ENGLISH}>
+                  {mangaSources.atsumaru.name}
+                </Item>
+                <Item to="/despair" note={ARABIC}>
+                  {mangaSources.despair.name}
+                </Item>
+                <Item to="/3asq" note={ARABIC}>
+                  {mangaSources['3asq'].name}
+                </Item>
+              </Section>
 
-          <Section title="Novels">
-            <Item to="/despair-novels" note={ARABIC}>
-              Despair
-            </Item>
-            <Item to="/kolnovel" note={ARABIC}>
-              {mangaSources.kolnovel.name}
-            </Item>
-          </Section>
+              <Section title="Novels">
+                <Item to="/despair-novels" note={ARABIC}>
+                  Despair
+                </Item>
+                <Item to="/kolnovel" note={ARABIC}>
+                  {mangaSources.kolnovel.name}
+                </Item>
+              </Section>
+            </>
+          ) : (
+            <OfflineNote />
+          )}
 
           <Section
             title="Categories"
@@ -219,25 +239,25 @@ export default function SideBar() {
         </div>
 
         <div className="flex shrink-0 flex-col gap-0.5 px-3 pb-3 pt-2">
-          <Item to="/downloads" note={waiting ? `${waiting} left` : undefined}>
-            Downloads
-          </Item>
+          {isOnline && toDownloads}
           <Item to="/settings">Settings</Item>
-          <Item
-            to="/profile"
-            start={
-              user?.avatar && (
-                <Cover
-                  src={user.avatar}
-                  title=""
-                  eager
-                  className="-mx-0.5 h-6 w-6"
-                />
-              )
-            }
-          >
-            <bdi>{user?.name ?? 'Profile'}</bdi>
-          </Item>
+          {isOnline && (
+            <Item
+              to="/profile"
+              start={
+                user?.avatar && (
+                  <Cover
+                    src={user.avatar}
+                    title=""
+                    eager
+                    className="-mx-0.5 h-6 w-6"
+                  />
+                )
+              }
+            >
+              <bdi>{user?.name ?? 'Profile'}</bdi>
+            </Item>
+          )}
         </div>
       </nav>
       {/* The sidebar's fade would cut it off. */}

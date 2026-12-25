@@ -10,7 +10,7 @@ import { say, sayUndo } from './ui/Toast';
 import useDiscord from '../lib/discord';
 import { syncFavorite } from '../lib/favorites';
 import { adopt } from '../lib/given';
-import { crossOriginOf, fallbackOf } from '../lib/pictures';
+import { crossOriginOf, sourcesOf } from '../lib/pictures';
 import { usePosters } from '../lib/posters';
 import { SeriesItem, given, library } from '../lib/store';
 import { animeSources, isAnimeSource } from '../sources/anime';
@@ -110,23 +110,26 @@ export function Banner({
   src?: string;
   poster: string;
 }) {
-  const [missing, setMissing] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
+  const left = (urls?: string) =>
+    sourcesOf(urls).find((url) => !failed.includes(url));
   // Another size of it, or else the cover
-  const src = missing ? fallbackOf(wanted || poster) : wanted;
+  const src = left(wanted);
+  const shown = src ?? left(poster);
   const [loaded, setLoaded] = useState(false);
   return (
     <div
       aria-hidden
       className="relative h-60 overflow-hidden bg-surface xl:h-[304px]"
     >
-      {(src || poster) && (
+      {shown && (
         <img
-          crossOrigin={crossOriginOf(src || poster)}
-          src={src || poster}
+          crossOrigin={crossOriginOf(shown)}
+          src={shown}
           alt=""
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}
-          onError={() => setMissing(true)}
+          onError={() => setFailed((all) => [...all, shown])}
           className={`h-full w-full object-cover transition-opacity duration-500 ease-out ${src ? '' : 'scale-125 blur-2xl'} ${loaded ? '' : 'opacity-0'}`}
         />
       )}
