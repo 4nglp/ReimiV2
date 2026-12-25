@@ -4,7 +4,7 @@ import useCategoryMenu from './useCategoryMenu';
 import Backdrop from '../banner/Backdrop';
 import { MoreIcon } from '../ui/icons';
 import { useArt } from '../../lib/art';
-import { coverOf, isAnime } from '../../lib/continue';
+import { coverOf, Kind, kindOf } from '../../lib/continue';
 import { SeriesItem, banners } from '../../lib/store';
 import { countSeries } from '../../lib/text';
 
@@ -38,11 +38,16 @@ export default function CategoryHeader({
       .flatMap(({ path }) => pictures[path]?.pictures ?? [])
       .find((url) => !broken.includes(url));
 
-  const anime = items.filter(isAnime).length;
-  const manga = items.length - anime;
+  const count = (kind: Kind) =>
+    items.filter((item) => kindOf(item) === kind).length;
+  const kinds = [
+    { n: count('manga'), word: 'manga' },
+    { n: count('novels'), word: count('novels') === 1 ? 'novel' : 'novels' },
+    { n: count('anime'), word: 'anime' },
+  ].filter(({ n }) => n > 0);
   const parts = [
     ...(items.length ? [countSeries(items.length)] : []),
-    ...(anime && manga ? [`${manga} manga`, `${anime} anime`] : []),
+    ...(kinds.length > 1 ? kinds.map(({ n, word }) => `${n} ${word}`) : []),
   ];
 
   return (

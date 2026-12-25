@@ -144,6 +144,12 @@ export default function SideBar() {
             </Item>
           </Section>
 
+          <Section title="Novels">
+            <Item to="/despair-novels" note={ARABIC}>
+              Despair
+            </Item>
+          </Section>
+
           <Section title="Anime">
             <Item to="/shahiid" note={ARABIC}>
               Shahiid

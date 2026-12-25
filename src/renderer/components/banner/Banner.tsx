@@ -157,7 +157,10 @@ export default function Banner({
             key={slide.key}
             className="turn hidden max-w-[420px] flex-col min-[1200px]:flex"
           >
-            <p className="line-clamp-3 text-[15px] leading-6 text-ink/90 [text-shadow:0_1px_8px_rgb(0_0_0/0.85)]">
+            <p
+              dir="auto"
+              className="line-clamp-3 text-[15px] leading-6 text-ink/90 [text-shadow:0_1px_8px_rgb(0_0_0/0.85)]"
+            >
               {art?.description}
             </p>
             <ul className="mt-4 flex flex-wrap gap-2">

@@ -6,6 +6,12 @@ import { useLoad } from '../../lib/load';
 import { countResults } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 
+const HINTS = {
+  manga:
+    'Try a single word from the title, or its Japanese name in English letters.',
+  novels: 'Most novels are listed under their Arabic title. Try a word of it.',
+};
+
 export default function SearchPageManga() {
   const { s = '' } = useParams();
   const { search } = useLocation();
@@ -43,7 +49,7 @@ export default function SearchPageManga() {
         <Message title="No results">
           {also.length
             ? `${source.name} doesn't have it under any of the names AniList knows.`
-            : 'Try a single word from the title, or its Japanese name in English letters.'}
+            : HINTS[source.novel ? 'novels' : 'manga']}
         </Message>
       )}
       {find && !data && !error && <EntryGridSkeleton count={12} />}

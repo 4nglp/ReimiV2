@@ -14,7 +14,7 @@ import {
   namedLike,
   renameCategory,
 } from '../../lib/categories';
-import { coverOf, isAnime, usePlaces } from '../../lib/continue';
+import { coverOf, isAnime, kindOf, usePlaces } from '../../lib/continue';
 import { SeriesItem, library } from '../../lib/store';
 import { countSeries, safeDecode } from '../../lib/text';
 
@@ -33,7 +33,8 @@ function useIdeas(series: SeriesItem[]) {
     },
     { name: 'Caught up', paths: where((item) => !!placeOf(item)?.caughtUp) },
     { name: 'Not started', paths: where((item) => !placeOf(item)) },
-    { name: 'Manga', paths: where((item) => !isAnime(item)) },
+    { name: 'Manga', paths: where((item) => kindOf(item) === 'manga') },
+    { name: 'Novels', paths: where((item) => kindOf(item) === 'novels') },
     { name: 'Anime', paths: where(isAnime) },
   ];
   // One with everything in it groups nothing.

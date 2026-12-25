@@ -1,11 +1,4 @@
-import {
-  FocusEvent,
-  MouseEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import ChapterDrawer from '../../components/reader/ChapterDrawer';
 import ChapterEnd from '../../components/reader/ChapterEnd';
@@ -14,6 +7,11 @@ import PagedView, { ViewHandle, Zoom } from '../../components/reader/PagedView';
 import ReaderSettings from '../../components/reader/ReaderSettings';
 import Scrubber, { STRIP } from '../../components/reader/Scrubber';
 import StripView from '../../components/reader/StripView';
+import useControls, {
+  ReaderProps,
+  barClass,
+  neighbours,
+} from '../../components/reader/useControls';
 import {
   BAR_BUTTON,
   BarButton,
@@ -42,44 +40,8 @@ import { readUpTo, syncChapters } from '../../lib/marks';
 import { isRead, prefs, progress } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
-import { ChapterLink, MangaDetails, Opening } from '../../types';
-
-const HIDE_CURSOR_AFTER = 2000;
-
-/** The edge of the screen the pointer is at, which is where controls show */
-type Edge = 'top' | 'bottom' | null;
-
-/** Close to an edge opens it; it then stays until the pointer is well clear. */
-function edgeAt(y: number, open: Edge): Edge {
-  if (y < (open === 'top' ? 88 : 48)) return 'top';
-  if (y > window.innerHeight - (open === 'bottom' ? 104 : 40)) return 'bottom';
-  return null;
-}
-
-/** The list is newest first. */
-function neighbours(chapters: ChapterLink[] | undefined, path: string) {
-  const index = chapters?.findIndex((c) => safeDecode(c.path) === path) ?? -1;
-  if (!chapters || index < 0) return {};
-  return {
-    current: chapters[index],
-    next: chapters[index - 1] as ChapterLink | undefined,
-    previous: chapters[index + 1] as ChapterLink | undefined,
-  };
-}
-
-type ReaderProps = {
-  source: string;
-  manga: string;
-  path: string;
-  title: string;
-  pages: LoadedPage[];
-  details?: MangaDetails;
-  isFullscreen: boolean;
-  onFullscreen: () => void;
-  onOpen: (path: string) => void;
-  onLeave: () => void;
-  onDetails: () => void;
-};
+import { ChapterLink, Opening } from '../../types';
+import TextReader from './TextReader';
 
 function Reader({
   source,
@@ -93,7 +55,7 @@ function Reader({
   onOpen,
   onLeave,
   onDetails,
-}: ReaderProps) {
+}: ReaderProps & { pages: LoadedPage[] }) {
   const settings = prefs.use();
   const progressKey = `${source}/${manga}`;
   const saved = progress.use()[progressKey];
@@ -105,19 +67,17 @@ function Reader({
     if (last?.chapterPath !== path || isRead(last)) return 1;
     return Math.max(1, Math.min(last.page, total));
   });
-  const [pointed, setPointed] = useState<Edge>(null);
-  const [focused, setFocused] = useState<Edge>(null);
-  const [resting, setResting] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [settingsAt, setSettingsAt] = useState<Corner | null>(null);
   const closeSettings = useCallback(() => setSettingsAt(null), []);
+  const { top, bottom, cursor, reveal, onMouseMove, onMouseLeave } =
+    useControls(!!settingsAt);
   const [zoom, setZoom] = useState<Zoom>({ value: 1, min: 1, max: 1 });
   const [zoomed, setZoomed] = useState('');
   const lastZoom = useRef({ mode: '', value: 1 });
   const zoomTimer = useRef<ReturnType<typeof setTimeout>>();
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<ViewHandle>(null);
-  const restTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const { next, previous } = neighbours(details?.chapters, path);
 
@@ -164,28 +124,7 @@ function Reader({
     if (details) syncChapters(progressKey, details);
   }, [details, progressKey, path]);
 
-  useEffect(
-    () => () => {
-      clearTimeout(restTimer.current);
-      clearTimeout(zoomTimer.current);
-    },
-    [],
-  );
-  const onMouseMove = (e: MouseEvent) => {
-    setResting(false);
-    clearTimeout(restTimer.current);
-    restTimer.current = setTimeout(() => setResting(true), HIDE_CURSOR_AFTER);
-    // Dragging a page or the bar past an edge changes nothing.
-    if (!e.buttons) setPointed(edgeAt(e.clientY, pointed));
-  };
-  /** Controls reached with the keyboard show themselves too */
-  const reveal = (edge: Edge) => ({
-    onFocus: (e: FocusEvent) =>
-      setFocused(e.target.matches(':focus-visible') ? edge : null),
-    onBlur: () => setFocused(null),
-  });
-  const top = pointed === 'top' || focused === 'top';
-  const bottom = pointed === 'bottom' || focused === 'bottom' || !!settingsAt;
+  useEffect(() => () => clearTimeout(zoomTimer.current), []);
 
   const onZoom = (now: Zoom) => {
     const { mode, value } = lastZoom.current;
@@ -298,16 +237,12 @@ function Reader({
     label: `${chapterLabel(title)} (${shown} / ${total})`,
     coverURL: details?.posterURL ?? saved?.posterURL,
   });
-  // The pages behind can be clicked everywhere but on the controls.
-  const bar = (visible: boolean) =>
-    `pointer-events-none absolute inset-x-0 flex items-center transition-opacity duration-200 ${visible ? '[&>*]:pointer-events-auto' : 'opacity-0'}`;
-
   return (
     <div
       ref={container}
-      className={`absolute inset-0 ${resting && !top && !bottom ? 'cursor-none' : ''}`}
+      className={`absolute inset-0 ${cursor}`}
       onMouseMove={onMouseMove}
-      onMouseLeave={() => setPointed(null)}
+      onMouseLeave={onMouseLeave}
       onContextMenu={(e) => {
         e.preventDefault();
         if (!drawer) setSettingsAt({ x: e.clientX, y: e.clientY });
@@ -342,7 +277,7 @@ function Reader({
 
       <div
         data-bar
-        className={`top-0 z-20 gap-2 bg-gradient-to-b from-black via-black/85 to-transparent px-5 pb-14 pt-5 ${bar(top)}`}
+        className={`top-0 z-20 gap-2 bg-gradient-to-b from-black via-black/85 to-transparent px-5 pb-14 pt-5 ${barClass(top)}`}
         {...reveal('top')}
       >
         <BarHeading
@@ -355,7 +290,7 @@ function Reader({
       <div className="absolute inset-x-0 bottom-0 z-20" {...reveal('bottom')}>
         <div
           data-bar
-          className={`bottom-full gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${bar(bottom)}`}
+          className={`bottom-full gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${barClass(bottom)}`}
         >
           <BarButton
             label="Previous chapter"
@@ -522,12 +457,18 @@ export default function Read() {
     }
   };
 
-  const images = useChapterImages(`${s}/${m}/${n}`, chapter.data?.pages);
+  const text = chapter.data?.text;
+  const images = useChapterImages(
+    `${s}/${m}/${n}`,
+    text ? undefined : chapter.data?.pages,
+  );
   const { current, next } = neighbours(details.data?.chapters, n);
-  const title = current?.title || chapter.data?.title || n;
+  // A novel's chapters are mostly named in their text only.
+  const title =
+    (text && chapter.data?.title) || current?.title || chapter.data?.title || n;
   // Nothing shows until the whole chapter is here, so no page makes you wait.
-  const ready = !!images.pages && !images.missing;
-  const empty = chapter.data?.pages.length === 0;
+  const ready = text ? text.length > 0 : !!images.pages && !images.missing;
+  const empty = (text ?? chapter.data?.pages)?.length === 0;
   // A series read before has its title and cover here already.
   const known = progress.get()[`${s}/${m}`];
 
@@ -553,25 +494,38 @@ export default function Read() {
     </button>
   );
 
+  const shared = {
+    source: s,
+    manga: m,
+    path: n,
+    title,
+    details: details.data,
+    isFullscreen,
+    onFullscreen: toggleFullscreen,
+    onOpen: open,
+    onLeave: leave,
+    onDetails: toDetails,
+  };
+
   return (
     <div
       ref={container}
       className="relative h-full overflow-hidden bg-black text-ink"
     >
-      {ready && (
+      {ready && text && (
+        <TextReader
+          key={`${s}/${m}/${n}`}
+          text={text}
+          // eslint-disable-next-line react/jsx-props-no-spreading
+          {...shared}
+        />
+      )}
+      {ready && !text && (
         <Reader
           key={`${s}/${m}/${n}`}
-          source={s}
-          manga={m}
-          path={n}
-          title={title}
           pages={images.pages!}
-          details={details.data}
-          isFullscreen={isFullscreen}
-          onFullscreen={toggleFullscreen}
-          onOpen={open}
-          onLeave={leave}
-          onDetails={toDetails}
+          // eslint-disable-next-line react/jsx-props-no-spreading
+          {...shared}
         />
       )}
       {!ready && (
@@ -586,8 +540,11 @@ export default function Read() {
             </>
           )}
           {empty && (
-            <Message title="This chapter has no pages" action={back}>
-              The source hasn't uploaded them yet.
+            <Message
+              title={`This chapter has no ${text ? 'text' : 'pages'}`}
+              action={back}
+            >
+              The source hasn't uploaded {text ? 'it' : 'them'} yet.
             </Message>
           )}
           {images.missing && (

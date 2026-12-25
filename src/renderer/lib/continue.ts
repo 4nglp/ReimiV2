@@ -10,9 +10,10 @@ import {
   progress,
   watching,
 } from './store';
-import { chapterLabel, safeDecode, splitChapterTitle } from './text';
+import { chapterLabel, percent, safeDecode, splitChapterTitle } from './text';
 import { episodeOf, isFinished, playTime, upNext, watchPath } from './watching';
 import { isAnimeSource, pageOf } from '../sources/anime';
+import { isNovel } from '../sources/manga';
 import { Opening } from '../types';
 
 /** A series left in the middle, manga or anime */
@@ -36,7 +37,7 @@ export type Going = {
   newest?: string;
   /** The chapter's own */
   name?: string;
-  /** "4 / 20"; empty when it hasn't been started */
+  /** "4 / 20", or "20%" of a novel's chapter; empty when it hasn't been started */
   position: string;
   /** How much is done, from 0 to 1 */
   share: number;
@@ -68,6 +69,8 @@ function readingOn([key, item]: [string, Progress]): Going {
   const source = key.slice(0, slash);
   const manga = encodeURIComponent(key.slice(slash + 1));
   const { chapterPath, chapterTitle, page, total, caughtUp } = readNext(item);
+  const novel = isNovel(key);
+  const place = novel ? percent(page, total) : `${page} / ${total}`;
   return {
     key,
     kind: 'manga',
@@ -81,10 +84,10 @@ function readingOn([key, item]: [string, Progress]): Going {
     label: chapterLabel(chapterTitle),
     newest: item.newest,
     name: splitChapterTitle(chapterTitle).name,
-    position: total && !caughtUp ? `${page} / ${total}` : '',
+    position: total && !caughtUp ? place : '',
     caughtUp,
     share: total ? page / total : 0,
-    pages: total,
+    pages: novel ? 0 : total,
     updatedAt: item.updatedAt,
     hide: () => hideProgress(key),
   };
@@ -139,6 +142,13 @@ export function useGoing() {
 
 export const isAnime = ({ path }: SeriesItem) =>
   isAnimeSource(path.split('/')[1]);
+
+export type Kind = 'manga' | 'novels' | 'anime';
+
+export function kindOf(item: SeriesItem): Kind {
+  if (isAnime(item)) return 'anime';
+  return isNovel(item.path) ? 'novels' : 'manga';
+}
 
 /** How far each title in the library is, also those taken off the lists */
 export function usePlaces() {

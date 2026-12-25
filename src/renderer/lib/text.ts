@@ -80,6 +80,10 @@ export const englishSeason = (season: string) => {
   return /[\u0600-\u06ff]/.test(text) ? '' : text;
 };
 
+/** How far into a novel's chapter; 100% only once its end is in sight */
+export const percent = (page: number, total: number) =>
+  `${Math.floor((Math.min(page, total) / (total || 1)) * 100)}%`;
+
 const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 

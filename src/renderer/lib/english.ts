@@ -162,12 +162,20 @@ const genres: Record<string, string> = {
   صقل: 'Cultivation',
   'تصعيد قوى': 'Power Progression',
   'بطل غير اعتيادي': 'Unusual Hero',
+  'عنف دموي': 'Gore',
+  بقاء: 'Survival',
+  'مصاصو دماء': 'Vampires',
+  'نهاية العالم': 'Post-Apocalyptic',
+  'رجوع بالزمن': 'Time Travel',
   مانجا: 'Manga',
   مانهوا: 'Manhwa',
   مانها: 'Manhua',
 };
 
 export const englishGenre = (genre: string) => genres[genre.trim()] ?? genre;
+
+/** Several Arabic ones can mean the same */
+const englishGenres = (list: string[]) => [...new Set(list.map(englishGenre))];
 
 const englishDates = (chapters: ChapterLink[]) =>
   chapters.map((chapter) => ({
@@ -178,13 +186,14 @@ const englishDates = (chapters: ChapterLink[]) =>
 export const englishEntry = (entry: MangaEntry): MangaEntry => ({
   ...entry,
   status: entry.status && englishStatus(entry.status),
+  genres: entry.genres && englishGenres(entry.genres),
   chapters: entry.chapters && englishDates(entry.chapters),
 });
 
 export const englishInfo = (info: MangaInfo): MangaInfo => ({
   ...info,
   status: info.status && englishStatus(info.status),
-  genres: [...new Set(info.genres.map(englishGenre))],
+  genres: englishGenres(info.genres),
 });
 
 export const englishDetails = (details: MangaDetails): MangaDetails => ({

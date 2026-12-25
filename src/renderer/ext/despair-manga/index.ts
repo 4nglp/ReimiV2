@@ -4,6 +4,7 @@ import {
   MangaDetails,
   MangaEntry,
 } from '../../types';
+import { readable } from '../../lib/novelText';
 
 const baseURL = 'https://despair-world.com';
 /** Not a secret: the site gives it to every visitor who isn't logged in */
@@ -21,7 +22,8 @@ type Table = { c: string[]; r: unknown[][] };
 type Work = {
   id: string;
   slug: string | null;
-  type: string;
+  /** Novels have none */
+  type?: string;
   title_ar: string;
   title_en: string;
   cover_url: string;
@@ -31,7 +33,7 @@ type Work = {
   author_or_studio: string | null;
   release_year: number | null;
   views_count: number;
-  search_tags: string[] | null;
+  search_tags?: string[] | null;
   hidden?: boolean;
 };
 
@@ -42,6 +44,8 @@ type Chapter = {
   title: string | null;
   created_at: string;
   publish_at: string | null;
+  /** Scans of a printed book instead of text; they can't be shown yet */
+  is_raw_pdf?: boolean;
 };
 
 type Series = Work & {
@@ -61,15 +65,13 @@ const rowsOf = <T>({ c, r }: Table) =>
 const isOut = ({ publish_at: date }: Chapter) =>
   !date || Date.parse(date) <= Date.now();
 
-async function fetchCatalogue(): Promise<Series[]> {
-  const res = await fetch(`${baseURL}/api/cache/media-tables?fmt=col`);
-  if (!res.ok) throw new Error(`Despair answered ${res.status}`);
-  const tables: { manga: Table; chapters: Table } = await res.json();
+type Shelf = 'manga' | 'novels';
 
+function seriesOf(works: Table, all: Table): Series[] {
   // By number, because some chapters were uploaded twice.
   const byWork = new Map<string, Map<number, Chapter>>();
-  rowsOf<Chapter>(tables.chapters)
-    .filter(isOut)
+  rowsOf<Chapter>(all)
+    .filter((chapter) => isOut(chapter) && !chapter.is_raw_pdf)
     .forEach((chapter) => {
       const chapters = byWork.get(chapter.work_id) ?? new Map();
       if (!chapters.has(chapter.chapter_number)) {
@@ -78,7 +80,7 @@ async function fetchCatalogue(): Promise<Series[]> {
       byWork.set(chapter.work_id, chapters);
     });
 
-  return rowsOf<Work>(tables.manga)
+  return rowsOf<Work>(works)
     .filter((work) => !work.hidden && byWork.has(work.id))
     .map((work) => {
       const chapters = [...byWork.get(work.id)!.values()].sort(
@@ -94,7 +96,22 @@ async function fetchCatalogue(): Promise<Series[]> {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-let saved: { at: number; catalogue: Promise<Series[]> } | undefined;
+async function fetchCatalogue(): Promise<Record<Shelf, Series[]>> {
+  const res = await fetch(`${baseURL}/api/cache/media-tables?fmt=col`);
+  if (!res.ok) throw new Error(`Despair answered ${res.status}`);
+  const tables: Record<
+    'manga' | 'chapters' | 'novels' | 'novelChapters',
+    Table
+  > = await res.json();
+  return {
+    manga: seriesOf(tables.manga, tables.chapters),
+    novels: seriesOf(tables.novels, tables.novelChapters),
+  };
+}
+
+let saved:
+  | { at: number; catalogue: Promise<Record<Shelf, Series[]>> }
+  | undefined;
 
 /** Everything on the site comes in one answer, so every screen shares it */
 function getCatalogue() {
@@ -107,8 +124,8 @@ function getCatalogue() {
   return request.catalogue;
 }
 
-async function getSeries(path: string) {
-  const series = (await getCatalogue()).find(
+async function getSeries(shelf: Shelf, path: string) {
+  const series = (await getCatalogue())[shelf].find(
     (item) => item.path === path || item.id === path,
   );
   if (!series) throw new Error(`Despair has no ${path}`);
@@ -151,7 +168,10 @@ const coverOf = ({ cover_url: url }: Series, width: 384 | 512 | 768) =>
     ? `${url}${url.includes('?') ? '&' : '?'}width=${width}`
     : url;
 
-const typeOf = ({ type }: Series) => (type === 'manhwa' ? 'Manhwa' : 'Manga');
+const typeOf = ({ type }: Series) => {
+  if (!type) return 'Novel';
+  return type === 'manhwa' ? 'Manhwa' : 'Manga';
+};
 
 const titleOf = (series: Series) => series.title_en || series.title_ar;
 
@@ -165,8 +185,8 @@ const toEntry = (series: Series): MangaEntry => ({
   type: typeOf(series),
 });
 
-export async function getPinnedEntries(): Promise<MangaEntry[]> {
-  return [...(await getCatalogue())]
+async function popular(shelf: Shelf): Promise<MangaEntry[]> {
+  return [...(await getCatalogue())[shelf]]
     .sort((a, b) => b.views_count - a.views_count)
     .slice(0, MAX_PINNED)
     .map((series) => ({
@@ -174,17 +194,17 @@ export async function getPinnedEntries(): Promise<MangaEntry[]> {
       posterUrl: coverOf(series, 512),
       largeCoverURL: coverOf(series, 768),
       description: series.synopsis || undefined,
+      genres: series.genres ?? undefined,
     }));
 }
 
-export async function getLatestUpdates(page = 1): Promise<MangaEntry[]> {
-  return (await getCatalogue())
+const latest = async (shelf: Shelf, page: number): Promise<MangaEntry[]> =>
+  (await getCatalogue())[shelf]
     .slice((page - 1) * PER_PAGE, page * PER_PAGE)
     .map(toEntry);
-}
 
-export async function getDetailsDespair(path: string): Promise<MangaDetails> {
-  const series = await getSeries(path);
+async function details(shelf: Shelf, path: string): Promise<MangaDetails> {
+  const series = await getSeries(shelf, path);
   return {
     title: titleOf(series),
     posterURL: coverOf(series, 512),
@@ -207,22 +227,51 @@ function numberIn(path: string) {
   return Number(old[2] ? `${old[1]}.${old[2]}` : old[1]);
 }
 
+async function find(shelf: Shelf, work: string, path: string) {
+  const { chapters } = await getSeries(shelf, work);
+  const number = numberIn(path);
+  const chapter = chapters.find((item) => item.chapter_number === number);
+  if (!chapter) throw new Error(`Despair has no chapter ${path} of ${work}`);
+  return chapter;
+}
+
+/** What the catalogue leaves out of a chapter: its pages or its text */
+async function ask<T>(table: string, column: string, { id }: Chapter) {
+  const res = await fetch(
+    `${baseURL}/supabase-api/rest/v1/${table}?select=${column}&id=eq.${encodeURIComponent(id)}`,
+    { headers: { apikey: VISITOR_KEY } },
+  );
+  if (!res.ok) throw new Error(`Despair answered ${res.status}`);
+  const [row]: Record<string, T | null>[] = await res.json();
+  return row?.[column];
+}
+
 export async function getChapter(
   manga: string,
   path: string,
 ): Promise<ChapterPages> {
-  const { chapters } = await getSeries(manga);
-  const number = numberIn(path);
-  const chapter = chapters.find((item) => item.chapter_number === number);
-  if (!chapter) throw new Error(`Despair has no chapter ${path} of ${manga}`);
+  const chapter = await find('manga', manga, path);
+  const pages = await ask<string[]>('chapters', 'pages', chapter);
+  return { title: toLink(chapter).title, pages: pages ?? [] };
+}
 
-  const res = await fetch(
-    `${baseURL}/supabase-api/rest/v1/chapters?select=pages&id=eq.${encodeURIComponent(chapter.id)}`,
-    { headers: { apikey: VISITOR_KEY } },
-  );
-  if (!res.ok) throw new Error(`Despair answered ${res.status}`);
-  const [row]: { pages: string[] | null }[] = await res.json();
-  return { title: toLink(chapter).title, pages: row?.pages ?? [] };
+export async function getNovelChapter(
+  novel: string,
+  path: string,
+): Promise<ChapterPages> {
+  const chapter = await find('novels', novel, path);
+  const content = await ask<string>('novel_chapters', 'content', chapter);
+  const { name, text } = readable(content ?? '');
+  const { title } = toLink(chapter);
+  return {
+    // Most are only named in the text itself.
+    title:
+      name && title === toLink({ ...chapter, title: null }).title
+        ? `${title} - ${name}`
+        : title,
+    pages: [],
+    text,
+  };
 }
 
 /** "One-Punch Man" also finds "One Punch Man", and "SPY x FAMILY" "SPY×FAMILY" */
@@ -235,10 +284,10 @@ const plain = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
-export async function getSearchResults(query: string): Promise<MangaEntry[]> {
+async function search(shelf: Shelf, query: string): Promise<MangaEntry[]> {
   const words = plain(query).split(' ').filter(Boolean);
   if (!words.length) return [];
-  return (await getCatalogue())
+  return (await getCatalogue())[shelf]
     .filter((series) => {
       const text = plain(
         [
@@ -252,3 +301,13 @@ export async function getSearchResults(query: string): Promise<MangaEntry[]> {
     })
     .map(toEntry);
 }
+
+export const getPinnedEntries = () => popular('manga');
+export const getLatestUpdates = (page = 1) => latest('manga', page);
+export const getDetailsDespair = (path: string) => details('manga', path);
+export const getSearchResults = (query: string) => search('manga', query);
+
+export const getPopularNovels = () => popular('novels');
+export const getLatestNovels = (page = 1) => latest('novels', page);
+export const getNovel = (path: string) => details('novels', path);
+export const searchNovels = (query: string) => search('novels', query);

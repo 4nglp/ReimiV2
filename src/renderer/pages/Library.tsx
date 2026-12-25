@@ -12,7 +12,7 @@ import { Message } from '../components/ui/States';
 import { sayUndo } from '../components/ui/Toast';
 import { normalize } from '../lib/anilist';
 import { isIn, put } from '../lib/categories';
-import { coverOf, isAnime, usePlaces, withNewest } from '../lib/continue';
+import { Kind, coverOf, kindOf, usePlaces, withNewest } from '../lib/continue';
 import { useRefreshed } from '../lib/marks';
 import { SeriesItem, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
@@ -22,9 +22,9 @@ import { mangaSources } from '../sources/manga';
 const kinds = [
   { value: 'all', label: 'All' },
   { value: 'manga', label: 'Manga' },
+  { value: 'novels', label: 'Novels' },
   { value: 'anime', label: 'Anime' },
 ] as const;
-type Kind = (typeof kinds)[number]['value'];
 
 const MAX_REFRESHED = 12;
 
@@ -61,15 +61,16 @@ export default function Library() {
   const series = categoryName
     ? all.filter((item) => isIn(item, categoryName))
     : all;
-  const mixed = series.some(isAnime) && !series.every(isAnime);
-  const kind = mixed ? ((params.get('kind') ?? 'all') as Kind) : 'all';
+  const present = new Set(series.map(kindOf));
+  const wanted = (params.get('kind') ?? 'all') as Kind | 'all';
+  const mixed = present.size > 1;
+  const kind =
+    mixed && wanted !== 'all' && present.has(wanted) ? wanted : 'all';
 
   const shown = series
     // New titles are saved at the end.
     .map((item, added) => ({ item, added, place: placeOf(item) }))
-    .filter(
-      ({ item }) => kind === 'all' || isAnime(item) === (kind === 'anime'),
-    )
+    .filter(({ item }) => kind === 'all' || kindOf(item) === kind)
     .filter(({ item }) => !query || matches(item.title, query))
     .sort((a, b) => {
       if (libraryOrder === 'title') {
@@ -87,7 +88,7 @@ export default function Library() {
       .slice(0, MAX_REFRESHED),
   );
 
-  const show = (value: Kind) => {
+  const show = (value: Kind | 'all') => {
     if (value === 'all') params.delete('kind');
     else params.set('kind', value);
     // Replaces the entry: Back should leave the page, not undo the filter.
@@ -156,7 +157,9 @@ export default function Library() {
               label="Show"
               value={kind}
               onChange={show}
-              options={[...kinds]}
+              options={kinds.filter(
+                ({ value }) => value === 'all' || present.has(value),
+              )}
             />
           )}
           {series.length > 1 && (
@@ -196,14 +199,21 @@ export default function Library() {
             </>
           }
         >
-          Add the manga and anime you follow from their pages to keep them here.
+          Add the manga, novels and anime you follow from their pages to keep
+          them here.
         </Message>
       )}
 
       {series.length > 0 && shown.length === 0 && (
         <Message
           title={`Nothing here matches “${query}”`}
-          action={['3asq', 'despair', 'animerco', 'shahiid'].map((source) => (
+          action={[
+            '3asq',
+            'despair',
+            'despair-novels',
+            'animerco',
+            'shahiid',
+          ].map((source) => (
             <Link
               key={source}
               to={`/${source}/search?q=${encodeURIComponent(query)}`}

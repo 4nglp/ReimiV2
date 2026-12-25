@@ -5,12 +5,14 @@ import { mangaSources } from '../sources/manga';
 /** What the sources' pages open with, under the names they load it by */
 const lists: [string, () => Promise<unknown>][] = [
   ['latest:despair/1', () => mangaSources.despair.latest(1)],
+  ['latest:despair-novels/1', () => mangaSources['despair-novels'].latest(1)],
   ['latest:3asq/1', () => mangaSources['3asq'].latest(1)],
   ['latest:shahiid/1', () => getLatest('shahiid', 1)],
   ['latest:animerco/1', () => getLatest('animerco', 1)],
 ];
 /** These take many requests each, and AniList's */
 const banners: [string, () => Promise<unknown>][] = [
+  ['pinned:despair-novels', mangaSources['despair-novels'].pinned],
   ['pinned:despair', mangaSources.despair.pinned],
   ['pinned:3asq', mangaSources['3asq'].pinned],
   ['featured:shahiid', getShahiidFeatured],

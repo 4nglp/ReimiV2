@@ -75,7 +75,12 @@ export type MangaInfo = {
   animeId?: number;
 };
 export type MangaDetails = MangaInfo & { chapters: ChapterLink[] };
-export type ChapterPages = { title: string; pages: string[] };
+export type ChapterPages = {
+  title: string;
+  pages: string[];
+  /** The paragraphs of a novel, which has no pages */
+  text?: string[];
+};
 
 /**
  * What a link to the player or the reader brings along (as router state), so

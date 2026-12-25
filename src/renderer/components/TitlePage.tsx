@@ -8,7 +8,7 @@ import useDiscord from '../lib/discord';
 import { fallbackOf } from '../lib/pictures';
 import { SeriesItem, library } from '../lib/store';
 import { animeSources, isAnimeSource } from '../sources/anime';
-import { mangaSources } from '../sources/manga';
+import { isNovel, mangaSources } from '../sources/manga';
 
 function LibraryButtons({
   item,
@@ -138,12 +138,13 @@ export default function TitlePage({
 }: TitlePageProps) {
   const [, source, kind] = item.path.split('/');
   const type = kind === 'movies' ? 'Movie' : 'Anime';
+  const site = mangaSources[source]?.name ?? source;
   useDiscord({
     kind: 'browsing',
     title: item.title,
     label:
       kind === 'manga'
-        ? `Manga on ${mangaSources[source]?.name ?? source}`
+        ? `${isNovel(source) ? 'One of' : 'Manga on'} ${site}`
         : `${type} on ${isAnimeSource(source) ? animeSources[source] : source}`,
     coverURL: item.posterURL,
   });

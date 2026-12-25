@@ -5,7 +5,7 @@ import createSignal from './signal';
 import { SeriesItem, library, prefs } from './store';
 import { countSeries, safeDecode } from './text';
 import { animeSources, isAnimeSource } from '../sources/anime';
-import { mangaSources } from '../sources/manga';
+import { isNovel, mangaSources } from '../sources/manga';
 
 /** What the Discord profile says, screen by screen */
 export type Presence = {
@@ -95,9 +95,11 @@ export function screenAt(
   const anime = isAnimeSource(first);
   const source = anime ? animeSources[first] : mangaSources[first]?.name;
   if (!source) return browsing('Browsing');
+  let label = isNovel(first) ? 'Novels' : 'Manga';
+  if (anime) label = 'Anime';
   return second === 'search'
     ? browsing(`Searching ${source}`, wanted)
-    : browsing(`Browsing ${source}`, anime ? 'Anime' : 'Manga');
+    : browsing(`Browsing ${source}`, label);
 }
 
 function toActivity(

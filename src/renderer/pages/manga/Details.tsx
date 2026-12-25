@@ -91,6 +91,7 @@ function Loaded({
         chapters={details.chapters}
         base={base}
         saved={saved}
+        novel={mangaSources[source].novel}
         onMark={(chapters, on) => markChapters(key, details, chapters, on)}
       />
     </TitlePage>

@@ -4,7 +4,7 @@ import Menu from '../ui/Menu';
 import { normalize } from '../../lib/anilist';
 import { Title, searchTermOf } from '../../lib/profile';
 import { library } from '../../lib/store';
-import { mangaSources } from '../../sources/manga';
+import { isNovel, mangaSources } from '../../sources/manga';
 import { animeSources } from '../../sources/anime';
 
 /** In the order of the sidebar */
@@ -36,6 +36,7 @@ const keptAt = ({ type, romaji, name }: Title) => {
     .find(
       ({ title, path }) =>
         path.includes('/manga/') === (type === 'MANGA') &&
+        !isNovel(path) &&
         names.includes(normalize(title)),
     )?.path;
 };

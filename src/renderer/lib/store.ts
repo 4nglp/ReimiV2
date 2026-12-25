@@ -178,6 +178,10 @@ export type Prefs = {
   forward: 'right' | 'left';
   /** 1 is a comfortable width for reading */
   stripZoom: number;
+  /* Novels: 1 is 20 pixels, then the line's height and the column's width */
+  textZoom: number;
+  textSpacing: number;
+  textWidth: number;
   fullscreen: boolean;
   /** How chapter lists are sorted */
   chapterOrder: 'newest' | 'oldest';
@@ -199,6 +203,9 @@ const defaultPrefs: Prefs = {
   fit: 'screen',
   forward: 'right',
   stripZoom: 1,
+  textZoom: 1,
+  textSpacing: 2.1,
+  textWidth: 760,
   fullscreen: true,
   chapterOrder: 'newest',
   episodeOrder: 'oldest',

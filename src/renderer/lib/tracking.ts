@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { say } from '../components/ui/Toast';
 import { getMovie, getSeasonOf, getShahiid } from '../sources/anime';
-import { mangaSources } from '../sources/manga';
+import { isNovel, mangaSources } from '../sources/manga';
 import { AniListError, askAniList } from './anilist';
 import { isIncomplete, load } from './load';
 import {
@@ -408,12 +408,15 @@ function add(key: string, paths: string[], how: Partial<Waiting> = {}) {
 
 type Item = { updatedAt: number; done: string[]; path: string; going: boolean };
 
+/** Without the novels, most of which AniList only has as the manga of them */
 const chapters = (all: Record<string, Progress>): Record<string, Item> =>
   Object.fromEntries(
-    Object.entries(all).map(([key, { updatedAt, read, chapterPath, page }]) => [
-      key,
-      { updatedAt, done: read, path: chapterPath, going: page > 1 },
-    ]),
+    Object.entries(all)
+      .filter(([key]) => !isNovel(key))
+      .map(([key, { updatedAt, read, chapterPath, page }]) => [
+        key,
+        { updatedAt, done: read, path: chapterPath, going: page > 1 },
+      ]),
   );
 const episodesOf = (all: Record<string, Watching>): Record<string, Item> =>
   Object.fromEntries(

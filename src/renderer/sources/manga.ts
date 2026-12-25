@@ -16,6 +16,8 @@ export type MangaSource = {
   name: string;
   /** Take everything but titles and chapters from AniList, in English */
   anilist?: boolean;
+  /** Its chapters are text, and open in the text reader */
+  novel?: boolean;
   pinned: () => Promise<MangaEntry[]>;
   latest: (page: number) => Promise<MangaEntry[]>;
   details: (manga: string) => Promise<MangaDetails>;
@@ -57,6 +59,15 @@ const sites: Record<string, MangaSource> = {
     details: despair.getDetailsDespair,
     chapter: despair.getChapter,
     search: despair.getSearchResults,
+  },
+  'despair-novels': {
+    name: 'Despair novels',
+    novel: true,
+    pinned: despair.getPopularNovels,
+    latest: despair.getLatestNovels,
+    details: despair.getNovel,
+    chapter: despair.getNovelChapter,
+    search: despair.searchNovels,
   },
   lekmanga: {
     name: 'Lek Manga',
@@ -116,3 +127,7 @@ export const mangaSources: Record<string, MangaSource> = Object.fromEntries(
     site.anilist ? withAniList(inEnglish(site)) : inEnglish(site),
   ]),
 );
+
+/** Of a source, or of a key or a route that begins with one */
+export const isNovel = (path: string) =>
+  !!mangaSources[path.replace(/^\//, '').split('/')[0]]?.novel;

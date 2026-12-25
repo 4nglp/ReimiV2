@@ -17,6 +17,7 @@ import {
   chapterSearchTerm,
   countChapters,
   findChapters,
+  percent,
   safeDecode,
   splitChapterTitle,
 } from '../../lib/text';
@@ -60,8 +61,8 @@ function ChapterRow({
   row: Row;
   to: string;
   read: boolean;
-  /** Set on the chapter being read */
-  stopped?: { page: number; total: number };
+  /** Set on the chapter being read, to where it was left: "4 / 20", or nothing yet */
+  stopped?: { place: string; hint?: string };
   term: string;
   /** Enter in the search field opens this one */
   target: boolean;
@@ -78,13 +79,8 @@ function ChapterRow({
     );
   } else if (stopped) {
     state = (
-      <span
-        title={
-          stopped.total ? `Page ${stopped.page} of ${stopped.total}` : undefined
-        }
-        className="shrink-0 text-sm tabular-nums"
-      >
-        {stopped.total ? `${stopped.page} / ${stopped.total}` : 'Up next'}
+      <span title={stopped.hint} className="shrink-0 text-sm tabular-nums">
+        {stopped.place || 'Up next'}
       </span>
     );
   } else if (read) {
@@ -127,11 +123,14 @@ export default function Chapters({
   chapters,
   base,
   saved,
+  novel = false,
   onMark,
 }: {
   chapters: ChapterLink[];
   base: string;
   saved?: Progress;
+  /** Has no pages, so it says how much of a chapter is read */
+  novel?: boolean;
   onMark: OnMark;
 }) {
   const navigate = useNavigate();
@@ -160,6 +159,12 @@ export default function Chapters({
   const readCount = rows.filter((row) => read.has(row.key)).length;
   const going = saved && readNext(saved);
   const caughtUp = !!going?.caughtUp;
+  const stopped = { place: '', hint: undefined as string | undefined };
+  if (going?.total && novel) stopped.place = percent(going.page, going.total);
+  else if (going?.total) {
+    stopped.place = `${going.page} / ${going.total}`;
+    stopped.hint = `Page ${going.page} of ${going.total}`;
+  }
   const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
   const { rowProps, isPicked, picking, openAll, allOpen, overlays } = useMarks({
     rows: oldestFirst,
@@ -338,7 +343,9 @@ export default function Chapters({
               to={`${base}/${row.path}`}
               read={read.has(row.key)}
               stopped={
-                going?.chapterPath === row.key && !caughtUp ? going : undefined
+                going?.chapterPath === row.key && !caughtUp
+                  ? stopped
+                  : undefined
               }
               picked={isPicked(row.key)}
               handlers={rowProps(row.key)}

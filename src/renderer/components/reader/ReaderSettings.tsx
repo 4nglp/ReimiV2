@@ -1,6 +1,14 @@
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
 import { prefs } from '../../lib/store';
 
+/** The same in both readers */
+export const chapterKeys = (series: string): Shortcut[] => [
+  { what: 'Previous or next chapter', keys: [['V', 'N']] },
+  { what: 'Chapter list', keys: [['C']] },
+  { what: `Back to the ${series}`, keys: [['B']] },
+  { what: 'Leave the chapter', keys: [['Esc']] },
+];
+
 const shortcuts: Shortcut[][] = [
   [
     {
@@ -25,12 +33,7 @@ const shortcuts: Shortcut[][] = [
     { what: 'Back to 100%', keys: [['0']] },
     { what: 'Fullscreen', keys: [['F']] },
   ],
-  [
-    { what: 'Previous or next chapter', keys: [['V', 'N']] },
-    { what: 'Chapter list', keys: [['C']] },
-    { what: 'Back to the manga', keys: [['B']] },
-    { what: 'Leave the chapter', keys: [['Esc']] },
-  ],
+  chapterKeys('manga'),
 ];
 
 export default function ReaderSettings({
