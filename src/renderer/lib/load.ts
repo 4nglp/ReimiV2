@@ -37,6 +37,9 @@ export function remember(key: string, value: unknown) {
   }
 }
 
+/** For what isn't so any more */
+export const forget = (key: string) => cache.delete(key);
+
 /** What is known, however old: only to show until the new one is here */
 export const recall = <T>(key: string) =>
   peek<T>(key) ?? (kept.get(key) as T | undefined);

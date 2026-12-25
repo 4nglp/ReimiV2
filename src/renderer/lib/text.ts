@@ -92,6 +92,17 @@ export const countEpisodes = (n: number) => count(n, 'episode', 'episodes');
 export const countSeries = (n: number) => count(n, 'title', 'titles');
 export const countResults = (n: number) => count(n, 'result', 'results');
 
+/** 2_400_000 -> "2.3 MB" */
+export function sizeOf(bytes: number) {
+  const kilobytes = bytes / 1024;
+  if (kilobytes < 1000) return `${Math.ceil(kilobytes)} KB`;
+  const megabytes = kilobytes / 1024;
+  if (megabytes < 10) return `${megabytes.toFixed(1)} MB`;
+  return megabytes < 1000
+    ? `${Math.round(megabytes)} MB`
+    : `${(megabytes / 1024).toFixed(1)} GB`;
+}
+
 const MINUTE = 60 * 1000;
 const spans: [string, number][] = [
   ['y', 365 * 24 * 60 * MINUTE],

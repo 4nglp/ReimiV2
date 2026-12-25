@@ -1,11 +1,14 @@
 /* eslint no-unused-vars: off */
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron';
 
-export type Channels = 'ipc-example' | 'get-data' | 'discord' | 'keep-poster'; // Example of additional channels
-
-contextBridge.exposeInMainWorld('electronAPI', {
-  downloadChapter: (data) => ipcRenderer.invoke('download-chapter', data),
-});
+export type Channels =
+  | 'ipc-example'
+  | 'get-data'
+  | 'discord'
+  | 'keep-poster'
+  | 'keep-download'
+  | 'read-download'
+  | 'drop-download';
 
 const electronHandler = {
   ipcRenderer: {

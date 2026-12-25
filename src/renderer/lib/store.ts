@@ -213,6 +213,55 @@ export const watching = createStore<Record<string, Watching>>(
       : {},
 );
 
+/** A chapter that can be read offline */
+export type SavedChapter = {
+  title: string;
+  /** Where it comes in the series, counted from the first */
+  place: number;
+  bytes: number;
+  at: number;
+};
+
+export type SavedSeries = {
+  title: string;
+  posterURL: string;
+  /** The address of the cover that was saved with it */
+  coverURL?: string;
+  /** By path */
+  chapters: Record<string, SavedChapter>;
+};
+
+/** Keyed by `<source>/<manga>`. The files are in the app's data folder. */
+export const downloads = createStore<Record<string, SavedSeries>>(
+  'downloads',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, SavedSeries>)
+      : {},
+);
+
+export type Queued = {
+  key: string;
+  path: string;
+  title: string;
+  /** The title of its series */
+  series: string;
+  posterURL: string;
+  /** Why it couldn't be saved; it waits to be tried again */
+  error?: string;
+};
+
+/** Chapters still to be saved, the next one first */
+export const downloadQueue = createStore<Queued[]>('download queue', (value) =>
+  Array.isArray(value) ? value : [],
+);
+
+/** Files that aren't needed any more, by series and chapter */
+export const discarded = createStore<[string, string][]>(
+  'downloads discarded',
+  (value) => (Array.isArray(value) ? value : []),
+);
+
 export type Prefs = {
   mode: 'paged' | 'strip';
   fit: 'screen' | 'width';

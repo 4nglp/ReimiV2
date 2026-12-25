@@ -68,12 +68,15 @@ export default function useMarks({
   done,
   words: { one, many, state },
   onMark,
+  other,
 }: {
   rows: Row[];
   /** Keys of the finished ones */
   done: Set<string>;
   words: Words;
   onMark: OnMark;
+  /** Something else that can be done with those picked, if it can */
+  other?: (picked: string[]) => { label: string; run: () => void } | null;
 }) {
   const [open, setOpen] = useState<{
     /** Left out for the menu of all of them */
@@ -152,6 +155,8 @@ export default function useMarks({
     return true;
   };
 
+  const chooseRange = () => setRange({ from: rows[0].key, to: rows[0].key });
+
   /* The menus */
 
   const itemsOf = (): MenuItem[] => {
@@ -184,7 +189,7 @@ export default function useMarks({
         {
           label: 'Choose a range',
           separated: true,
-          onSelect: () => setRange({ from: rows[0].key, to: rows[0].key }),
+          onSelect: chooseRange,
         },
       ];
     }
@@ -197,6 +202,7 @@ export default function useMarks({
     const changing = (part: Row[]) =>
       part.filter(({ key }) => done.has(key) !== on).length;
     const from = row.number || 'here';
+    const also = other?.([row.key]);
     const upTo = `Up to ${from}`;
     const onFrom = `From ${from} on`;
     return [
@@ -228,6 +234,9 @@ export default function useMarks({
         onSelect: () => setRange({ from: row.key }),
       },
       ...all.map((item, i) => ({ ...item, separated: i === 0 })),
+      ...(also
+        ? [{ label: also.label, separated: true, onSelect: also.run }]
+        : []),
     ];
   };
 
@@ -271,6 +280,7 @@ export default function useMarks({
     onMouseEnter: range && !range.to ? () => setHovered(key) : undefined,
   });
 
+  const alsoPicked = range && other?.(picked.map(({ key }) => key));
   const bar =
     range &&
     createPortal(
@@ -310,6 +320,18 @@ export default function useMarks({
               Mark as {named(on)}
             </button>
           ))}
+          {alsoPicked && (
+            <button
+              type="button"
+              onClick={() => {
+                alsoPicked.run();
+                stop();
+              }}
+              className="btn bg-ink/10 hover:bg-ink/20"
+            >
+              {alsoPicked.label}
+            </button>
+          )}
           <button
             type="button"
             title="Cancel (Esc)"
@@ -344,6 +366,7 @@ export default function useMarks({
     isPicked: (key: string) => inRange(key) || open?.key === key,
     picking,
     allOpen: !!open && open.key === undefined,
+    chooseRange,
     openAll: (e: MouseEvent) => setOpen({ at: menuAt(e) }),
     overlays,
   };

@@ -20,6 +20,7 @@ import PosterDialog from './components/PosterDialog';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
+import { resumeDownloads } from './lib/downloads';
 import { useTracking } from './lib/tracking';
 import { useTrail } from './lib/history';
 import leaveSplash from './lib/splash';
@@ -190,7 +191,11 @@ function AppRoutes() {
 export default function App() {
   useEffect(() => {
     // Afterwards, as reading all those pages would make it stutter.
-    leaveSplash().then(warmSources).catch(console.error);
+    leaveSplash()
+      .then(warmSources)
+      .catch(console.error)
+      .then(resumeDownloads)
+      .catch(console.error);
   }, []);
 
   return (

@@ -105,7 +105,8 @@ function Loaded({
         <ChaptersSkeleton />
       ) : (
         <Chapters
-          chapters={details.chapters}
+          id={key}
+          details={details}
           base={base}
           saved={saved}
           novel={mangaSources[source].novel}

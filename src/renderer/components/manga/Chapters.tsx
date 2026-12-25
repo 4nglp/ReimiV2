@@ -7,9 +7,18 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import useMarks, { OnMark } from '../ui/useMarks';
+import DownloadMenu from './DownloadMenu';
+import { sayUndo } from '../ui/Toast';
 import Segmented from '../ui/Segmented';
 import { CloseIcon, MoreIcon } from '../ui/icons';
 import { readNext } from '../../lib/continue';
+import {
+  DownloadState,
+  download,
+  removeDownloads,
+  stopDownloads,
+  useDownloadStates,
+} from '../../lib/downloads';
 import useReorder from '../../lib/reorder';
 import { Progress, prefs } from '../../lib/store';
 import {
@@ -21,7 +30,7 @@ import {
   safeDecode,
   splitChapterTitle,
 } from '../../lib/text';
-import { ChapterLink } from '../../types';
+import { ChapterLink, MangaDetails } from '../../types';
 
 /** Longer lists are split into groups of this many */
 const GROUP = 100;
@@ -48,6 +57,13 @@ function Found({ text, term }: { text?: string; term: string }) {
   );
 }
 
+const DOWNLOAD_WORDS: Record<DownloadState, string> = {
+  saved: 'Downloaded',
+  saving: 'Downloading',
+  waiting: 'Waiting',
+  failed: 'Not downloaded',
+};
+
 function ChapterRow({
   row,
   to,
@@ -56,6 +72,7 @@ function ChapterRow({
   term,
   target,
   picked,
+  download: kept,
   handlers,
 }: {
   row: Row;
@@ -68,6 +85,8 @@ function ChapterRow({
   target: boolean;
   /** In the range being chosen, or its menu is open */
   picked: boolean;
+  /** Whether it can be read offline, or will be */
+  download?: string;
   handlers: HTMLAttributes<HTMLLIElement>;
 }) {
   let state = null;
@@ -110,7 +129,8 @@ function ChapterRow({
         >
           <Found text={row.name} term={term} />
         </span>
-        <span className="text-end text-sm tabular-nums text-muted">
+        <span className="flex items-center justify-end gap-4 text-sm tabular-nums text-muted">
+          {kept && <span>{kept}</span>}
           {row.date}
         </span>
       </Link>
@@ -118,21 +138,26 @@ function ChapterRow({
   );
 }
 
-/** `chapters` come newest first. The open group is kept in `?group=`. */
+/** Chapters come newest first. The open group is kept in `?group=`. */
 export default function Chapters({
-  chapters,
+  id,
+  details,
   base,
   saved,
   novel = false,
   onMark,
 }: {
-  chapters: ChapterLink[];
+  /** `<source>/<manga>` */
+  id: string;
+  details: MangaDetails;
   base: string;
   saved?: Progress;
   /** Has no pages, so it says how much of a chapter is read */
   novel?: boolean;
   onMark: OnMark;
 }) {
+  const { chapters } = details;
+  const { states, share } = useDownloadStates(id);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const { chapterOrder } = prefs.use();
@@ -166,7 +191,50 @@ export default function Chapters({
     stopped.hint = `Page ${going.page} of ${going.total}`;
   }
   const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
-  const { rowProps, isPicked, picking, openAll, allOpen, overlays } = useMarks({
+  const downloadOf = (key: string) => {
+    const state = states.get(key);
+    if (!state) return undefined;
+    // Short ones are done before a number says anything.
+    return state === 'saving' && share > 0
+      ? percent(share, 1)
+      : DOWNLOAD_WORDS[state];
+  };
+  const remove = (paths: string[]) =>
+    sayUndo(
+      `${countChapters(paths.length)} removed from downloads`,
+      removeDownloads(id, paths),
+    );
+  /** For one chapter, or those of a range */
+  const downloading = (paths: string[]) => {
+    const missing = paths.filter(
+      (path) => !states.has(path) || states.get(path) === 'failed',
+    );
+    if (missing.length) {
+      return {
+        label: 'Download',
+        run: () => {
+          download(id, details, missing);
+        },
+      };
+    }
+    const kept = paths.filter((path) => states.get(path) === 'saved');
+    return kept.length
+      ? { label: 'Remove download', run: () => remove(kept) }
+      : {
+          label: 'Stop download',
+          run: () => stopDownloads(paths.map((path) => ({ key: id, path }))),
+        };
+  };
+  const {
+    rowProps,
+    isPicked,
+    picking,
+    chooseRange,
+    openAll,
+    allOpen,
+    overlays,
+  } = useMarks({
+    other: downloading,
     rows: oldestFirst,
     done: read,
     words: { one: 'chapter', many: 'chapters', state: 'read' },
@@ -230,8 +298,21 @@ export default function Chapters({
             </span>
           )}
         </h2>
-        {rows.length > 1 && (
+        {rows.length > 0 && (
           <div className="flex items-center gap-2">
+            <DownloadMenu
+              // In the order they are read, from the one to continue with
+              paths={oldestFirst.map(({ key }) => key)}
+              from={caughtUp ? undefined : going?.chapterPath}
+              read={read}
+              states={states}
+              onDownload={(paths) => download(id, details, paths)}
+              onRange={rows.length > 1 ? chooseRange : undefined}
+              onStop={() =>
+                stopDownloads(rows.map(({ key: path }) => ({ key: id, path })))
+              }
+              onRemove={remove}
+            />
             <Segmented
               label="Order"
               value={chapterOrder}
@@ -348,6 +429,7 @@ export default function Chapters({
                   : undefined
               }
               picked={isPicked(row.key)}
+              download={downloadOf(row.key)}
               handlers={rowProps(row.key)}
               term={term}
               target={!!term && i === 0}

@@ -102,6 +102,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'category banners'` (`banners`): the artwork chosen per category; `lib/categories.ts` keeps it in step with renames and deletions.
 - `'posters'` (`posters`): the posters chosen over the sources' own, by path.
 - `'art'` (`art`): the wide pictures of each title in the library, by path, for a week.
+- `'downloads'` (`downloads`), `'download queue'` (`downloadQueue`) and `'downloads discarded'` (`discarded`): what is saved for reading offline, keyed as in `progress`, what still has to be, and files to drop.
 - `'reading progress'` (`progress`): keyed `<source>/<manga>`; last chapter and page, the chapter after it, and the chapters read.
 - `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>` for Animerco, `shahiid/seasons/<season>` or `shahiid/movies/<movie>` for Shahiid, and the same with `anizone`; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
 - `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
@@ -117,7 +118,13 @@ Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App
 
 ### Main process and IPC
 
-`preload.ts` exposes `window.electron` (boilerplate) and `window.electronAPI.downloadChapter`, which calls the `download-chapter` handler in `main.ts` to save a chapter's pages to `Downloads/Reimi downloads/<manga>/<chapter>`. It is a prototype: no UI calls it, `electronAPI` is not declared in `preload.d.ts`, and the Downloads and Settings pages are placeholders.
+`preload.ts` exposes `window.electron` (boilerplate); its `ipcRenderer.invoke` and `sendMessage` are how the page asks for anything. Add a new channel to `Channels` there.
+
+### Downloads
+
+Chapters of manga and novels can be saved and read offline; episodes can't. `lib/downloads.ts` has the queue: one chapter after another, four pages at a time, tried three times. It is kept (`downloadQueue`), goes on when the app opens again (`resumeDownloads`), and waits while there is no connection. A chapter whose pages are partly gone isn't saved but stays there with an `error`. `main/downloads.ts` keeps the files in the app's data folder, in folders named by the hash of series and chapter, and serves them as `reimi-download://`. A chapter's `chapter` file (its `ChapterPages`, with the addresses of the saved pages) is written last, so one that has it is whole.
+
+`withDownloads` in `sources/manga.ts` is what makes everything work offline: `chapter` looks for a saved one first (`lib/downloaded.ts`), and `details` falls back to the saved page of the title when the site can't be reached. So the reader, title pages and Continue know nothing of it. Removing takes chapters off the list at once and their files 10 seconds later, for the undo (`discarded`; what is left there is dropped at the next start). `DownloadMenu` is the button over the chapters; `other` in `useMarks` adds it to a chapter's menu and the range bar. `src/__tests__/downloads.test.ts` covers the rules.
 
 ### Discord
 
@@ -141,7 +148,7 @@ Novels open in `pages/manga/TextReader.tsx`, which `Read.tsx` shows instead when
 - Menus, panels, toasts and suggestions share `.float` (black, blurring what is behind) and `.pop` (motion). `Menu` closes with a transition, so its items are frozen while it does. An item with `hold` has to be held down, for what takes something away; follow it with an undo rather than asking first. The button that opens one has `data-menu` and `aria-expanded`, which lights it.
 - Shared pieces: `.btn`, `.field`, `.skeleton`, and `.covers` (a grid of covers, or one line with `Row`) in `App.css`; `Cover`, `Dialog`, `Menu`, `Segmented`, `Switch` (on or off), `LoadError` in `components/ui`; `TitlePage` (with `About`) for the manga and anime details pages.
 - Fonts are bundled through `@fontsource` packages imported in `index.tsx`, except Cairo (Arabic), which `App.css` declares itself so it can be scaled to match Poppins. They are devDependencies because everything in `dependencies` is built into the dev DLL.
-- `TopBar` floats over `main`, which is padded to clear it; banners use `-mt-16` to reach behind it. It owns search: a source's pages search that source, every other page the library (`LibrarySearch`), which filters `pages/Library.tsx` through its `?q=`.
+- In windows less than 900 pixels high the sidebar's rows are closer together, or the categories would be out of sight. `TopBar` floats over `main`, which is padded to clear it; banners use `-mt-16` to reach behind it. It owns search: a source's pages search that source, every other page the library (`LibrarySearch`), which filters `pages/Library.tsx` through its `?q=`.
 - `lib/reorder.ts` (`useReorder`) animates rows to their new places when a list is sorted.
 - Page turns and other keyboard actions are deliberately not animated.
 - Reader shortcuts use physical keys (`e.code`), so they work with an Arabic layout.

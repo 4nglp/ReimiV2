@@ -8,7 +8,7 @@ import useSort, { useCategoryNames, useSlide } from './categories/useSort';
 import Cover from './ui/Cover';
 import { AddIcon } from './ui/icons';
 import { useGiven } from '../lib/given';
-import { favorites, library } from '../lib/store';
+import { downloadQueue, favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
 import { useAvatar } from '../lib/profile';
 import { animeSources } from '../sources/anime';
@@ -48,7 +48,7 @@ function Item({
       draggable={false}
       end={end}
       className={({ isActive }) =>
-        `flex h-9 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium -outline-offset-2 transition-colors duration-150 ${
+        `flex h-9 shrink-0 [@media(max-height:900px)]:h-8 items-center gap-3 rounded-lg px-3 text-sm font-medium -outline-offset-2 transition-colors duration-150 ${
           isActive
             ? 'bg-line/80 text-ink'
             : 'text-muted hover:bg-surface hover:text-ink'
@@ -110,7 +110,10 @@ function Section({
   children?: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="mt-6 flex flex-col gap-0.5">
+    <section
+      aria-label={title}
+      className="mt-6 flex flex-col gap-0.5 [@media(max-height:900px)]:mt-3"
+    >
       <div className="flex h-8 items-center justify-between pe-1 ps-3">
         <h2 className="text-[13px] font-medium text-ink">{title}</h2>
         {action}
@@ -131,6 +134,7 @@ export default function SideBar() {
   const [known] = useState(() => new Set(names));
   const { openMenu, menu } = useCategoryMenu();
   const user = useAvatar();
+  const waiting = downloadQueue.use().filter(({ error }) => !error).length;
 
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-e border-line/70 bg-paper">
@@ -215,7 +219,9 @@ export default function SideBar() {
         </div>
 
         <div className="flex shrink-0 flex-col gap-0.5 px-3 pb-3 pt-2">
-          <Item to="/downloads">Downloads</Item>
+          <Item to="/downloads" note={waiting ? `${waiting} left` : undefined}>
+            Downloads
+          </Item>
           <Item to="/settings">Settings</Item>
           <Item
             to="/profile"

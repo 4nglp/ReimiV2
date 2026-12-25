@@ -11,7 +11,9 @@ import {
   getFromAniList,
 } from '../lib/anilist';
 import { Artwork, findArtwork } from '../lib/artwork';
+import { keepDetails, savedChapter, savedDetails } from '../lib/downloaded';
 import { isIncomplete, load, markIncomplete } from '../lib/load';
+import { downloads } from '../lib/store';
 import {
   englishDetails,
   englishEntry,
@@ -238,6 +240,29 @@ const inTwoSteps = (id: string, site: MangaSource): MangaSource => ({
   },
 });
 
+/**
+ * What is saved is read from the computer. The title's page is only taken from
+ * there when the site can't be reached, as new chapters come out.
+ */
+const withDownloads = (id: string, site: MangaSource): MangaSource => ({
+  ...site,
+  details: async (manga) => {
+    const key = `${id}/${manga}`;
+    try {
+      const details = await site.details(manga);
+      if (downloads.get()[key]) keepDetails(key, details).catch(console.error);
+      return details;
+    } catch (error) {
+      const saved = await savedDetails(key);
+      if (!saved) throw error;
+      return markIncomplete(saved);
+    }
+  },
+  chapter: async (manga, chapter) =>
+    (await savedChapter(`${id}/${manga}`, chapter)) ??
+    site.chapter(manga, chapter),
+});
+
 const complete = (id: string, site: MangaSource) => {
   const english = inEnglish(site);
   if (site.novel) {
@@ -248,7 +273,10 @@ const complete = (id: string, site: MangaSource) => {
 };
 
 export const mangaSources: Record<string, MangaSource> = Object.fromEntries(
-  Object.entries(sites).map(([id, site]) => [id, complete(id, site)]),
+  Object.entries(sites).map(([id, site]) => [
+    id,
+    withDownloads(id, complete(id, site)),
+  ]),
 );
 
 /** Of a source, or of a key or a route that begins with one */
