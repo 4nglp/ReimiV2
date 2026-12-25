@@ -38,6 +38,7 @@ import useDiscord from '../../lib/discord';
 import { useGoToSeries } from '../../lib/history';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
+import { seasonPage, usePosters } from '../../lib/posters';
 import { getSkips } from '../../lib/skipTimes';
 import { useStill } from '../../lib/stills';
 import { prefs, watching } from '../../lib/store';
@@ -98,6 +99,7 @@ export default function Mp4() {
   const goToSeries = useGoToSeries();
   const { volume, speed } = prefs.use();
   const progress = watching.use();
+  const posterOf = usePosters();
 
   const [url, setUrl] = useState('');
   const [copies, setCopies] = useState<Copy[]>([]);
@@ -173,7 +175,17 @@ export default function Mp4() {
   const nextEp = season?.eps.find(({ path }) => safeDecode(path) === next);
   const name = season?.names?.[number] ?? opening?.name;
   // What it was opened with comes first, so it doesn't change while loading.
-  const cover = opening?.coverURL || season?.posterURL || about?.coverURL || '';
+  const ownCover =
+    opening?.coverURL || season?.posterURL || about?.coverURL || '';
+  const animerco = !t.startsWith('shahiid:');
+  const cover = posterOf(
+    ownCover,
+    ...[
+      opening?.series,
+      animerco && (movie ? `/animerco/movies/${t}` : seasonPage(t)),
+      about && pageOf(about.key),
+    ].filter((path): path is string => !!path),
+  );
   const shownTitle = opening?.title || about?.title;
   const still = useStill(
     t,
@@ -181,7 +193,7 @@ export default function Mp4() {
   );
   const picture =
     still.src || opening?.pictureURL || about?.posterURL || opening?.coverURL;
-  coverNow.current = cover;
+  coverNow.current = ownCover;
   const label = movie
     ? 'Movie'
     : [episodeOf(t), name].filter(Boolean).join(' - ');
@@ -227,7 +239,8 @@ export default function Mp4() {
       replace: true,
       state: {
         title: shownTitle ?? '',
-        coverURL: cover,
+        coverURL: ownCover,
+        series: opening?.series,
         pictureURL: opened?.coverURL,
         name: season?.names?.[numberOf(opened?.title)],
       } satisfies Opening,

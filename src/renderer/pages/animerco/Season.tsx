@@ -64,6 +64,7 @@ export function WatchButton({
   movie = false,
   title,
   coverURL,
+  series,
 }: {
   episode: Ep;
   going: boolean;
@@ -72,6 +73,8 @@ export function WatchButton({
   movie?: boolean;
   title: string;
   coverURL: string;
+  /** The page this is on */
+  series: string;
 }) {
   const time = movie ? resumeTime(safeDecode(episode.path)) : 0;
   const start = movie ? 'Watch movie' : 'Start watching';
@@ -79,7 +82,12 @@ export function WatchButton({
     <Link
       to={watchPath('', safeDecode(episode.path))}
       state={
-        { title, coverURL, pictureURL: episode.coverURL } satisfies Opening
+        {
+          title,
+          coverURL,
+          pictureURL: episode.coverURL,
+          series,
+        } satisfies Opening
       }
       className="btn btn-primary"
     >
@@ -163,6 +171,8 @@ export function SeasonPage({
         posterURL: shown.posterURL,
         path: safeDecode(pathname),
       }}
+      // A series with one season shows it on its own page.
+      alsoAt={shahiid ? [] : [`/animerco/seasons/${safeDecode(path)}`]}
       bannerURL={shown.bannerURL}
       altTitle={shown.altTitle}
       facts={shahiid === 'movies' ? movieFacts(shown) : factsOf(shown)}
@@ -176,6 +186,7 @@ export function SeasonPage({
             movie={shahiid === 'movies'}
             title={shown.title}
             coverURL={shown.posterURL}
+            series={pathname}
           />
         )
       }
@@ -187,6 +198,7 @@ export function SeasonPage({
           eps={data.eps}
           title={data.title}
           coverURL={data.posterURL}
+          series={pathname}
           names={data.names}
           saved={saved}
           onMark={(picked, on) => markEpisodes(key, data, picked, on)}

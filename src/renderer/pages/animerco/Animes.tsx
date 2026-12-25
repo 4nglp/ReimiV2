@@ -61,6 +61,7 @@ export default function Animes() {
             season={season.label}
             title={`${data.title} ${season.label}`}
             coverURL={season.posterURL}
+            series={`/animerco/seasons/${season.path}`}
           />
         )
       }

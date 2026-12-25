@@ -4,7 +4,7 @@ import useCategoryMenu from './useCategoryMenu';
 import Backdrop from '../banner/Backdrop';
 import { MoreIcon } from '../ui/icons';
 import { useArt } from '../../lib/art';
-import { coverOf, Kind, kindOf } from '../../lib/continue';
+import { Kind, kindOf, useCovers } from '../../lib/continue';
 import { SeriesItem, banners } from '../../lib/store';
 import { countSeries } from '../../lib/text';
 
@@ -21,6 +21,7 @@ export default function CategoryHeader({
   items: SeriesItem[];
 }) {
   const { openMenu, openName, menu } = useCategoryMenu();
+  const coverOf = useCovers();
   const [broken, setBroken] = useState<string[]>([]);
   const choice = banners.use()[name];
   // It counts while its title is in here.

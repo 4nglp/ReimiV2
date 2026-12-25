@@ -1,5 +1,5 @@
 import Cover from '../ui/Cover';
-import { coverOf } from '../../lib/continue';
+import { useCovers } from '../../lib/continue';
 import { SeriesItem } from '../../lib/store';
 
 type Place = { rest: string; spread: string };
@@ -46,6 +46,7 @@ export default function Fan({
   /** Its height; the covers follow */
   className: string;
 }) {
+  const coverOf = useCovers();
   const [front, ...behind] = items.slice(0, 3);
   // The first one goes in front.
   const cards = front ? [...behind, front] : [];

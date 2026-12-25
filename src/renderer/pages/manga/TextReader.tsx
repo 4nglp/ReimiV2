@@ -30,6 +30,7 @@ import {
 import useDiscord from '../../lib/discord';
 import { load } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
+import { usePosters } from '../../lib/posters';
 import { isRead, prefs, progress } from '../../lib/store';
 import {
   chapterLabel,
@@ -204,11 +205,15 @@ export default function TextReader({
   const { name } = splitChapterTitle(title);
   const label = chapterLabel(title);
   const read = percent(page, total);
+  const cover = usePosters()(
+    details?.posterURL ?? saved?.posterURL,
+    `/${source}/manga/${manga}`,
+  );
   useDiscord({
     kind: 'reading',
     title: details?.title ?? saved?.title ?? '',
     label,
-    coverURL: details?.posterURL ?? saved?.posterURL,
+    coverURL: cover,
   });
 
   return (
@@ -246,7 +251,7 @@ export default function TextReader({
             <ChapterEnd
               title={title}
               series={details?.title}
-              posterURL={details?.posterURL}
+              posterURL={cover}
               next={next}
               onNext={openNext}
               onLeave={onDetails}

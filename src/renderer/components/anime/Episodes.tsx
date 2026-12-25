@@ -26,6 +26,7 @@ export default function Episodes({
   eps,
   title,
   coverURL,
+  series,
   names = {},
   saved,
   onMark,
@@ -34,6 +35,8 @@ export default function Episodes({
   /** Of the season */
   title: string;
   coverURL: string;
+  /** The page this is on */
+  series: string;
   /** Known names, by episode number */
   names?: Record<string, string>;
   saved?: Watching;
@@ -207,6 +210,7 @@ export default function Episodes({
                     coverURL,
                     pictureURL: ep.coverURL,
                     name: names[ep.number],
+                    series,
                   }}
                   title={ep.label}
                   posterURL={ep.coverURL}

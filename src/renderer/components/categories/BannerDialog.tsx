@@ -3,7 +3,7 @@ import Cover from '../ui/Cover';
 import Dialog from '../ui/Dialog';
 import { useArt } from '../../lib/art';
 import { isIn, setBanner } from '../../lib/categories';
-import { coverOf, usePlaces } from '../../lib/continue';
+import { useCovers, usePlaces } from '../../lib/continue';
 import { Banner, banners, library } from '../../lib/store';
 
 /** AniList answers 30 titles a minute. */
@@ -11,6 +11,7 @@ const STEP = 12;
 
 function Form({ name, onDone }: { name: string; onDone: () => void }) {
   const placeOf = usePlaces();
+  const coverOf = useCovers();
   const [limit, setLimit] = useState(STEP);
   const [saved] = useState(() => banners.get()[name]);
   // Last opened first, like the page behind it, after the one it has now

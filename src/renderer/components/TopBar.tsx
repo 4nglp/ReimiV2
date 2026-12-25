@@ -6,6 +6,7 @@ import { BarButton } from './ui/Bar';
 import { BackIcon, ForwardIcon } from './ui/icons';
 import { SearchField, useSlash } from './ui/SearchField';
 import { useLoad } from '../lib/load';
+import { usePosters } from '../lib/posters';
 import { animeSources, findAnime, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
@@ -52,6 +53,7 @@ function SearchBox({ source }: { source: string }) {
   const input = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const posterOf = usePosters();
 
   const term = useDebounced(query.trim(), 300);
   const live = canSearch(source) && open && term.length >= 2;
@@ -149,7 +151,7 @@ function SearchBox({ source }: { source: string }) {
               className={`flex w-full items-center gap-3 rounded-lg p-2 text-start ${i === active ? 'bg-ink/10' : ''}`}
             >
               <Cover
-                src={entry.posterURL}
+                src={posterOf(entry.posterURL, entry.to)}
                 title={entry.title}
                 eager
                 className="h-14 w-10 !rounded"

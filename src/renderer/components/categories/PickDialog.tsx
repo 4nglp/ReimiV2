@@ -10,7 +10,7 @@ import {
   namedLike,
   put,
 } from '../../lib/categories';
-import { coverOf } from '../../lib/continue';
+import { useCovers } from '../../lib/continue';
 import { categories, library } from '../../lib/store';
 import { countSeries } from '../../lib/text';
 
@@ -26,6 +26,7 @@ export default function PickDialog({
 }) {
   const names = categories.use();
   const series = library.use();
+  const coverOf = useCovers();
   const item = series.find((entry) => entry.path === path);
   const [draft, setDraft] = useState('');
   const clean = cleanName(draft);

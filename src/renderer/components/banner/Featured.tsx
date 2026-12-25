@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Banner, { Slide } from './Banner';
 import { Artwork, findArtwork, widePictures } from '../../lib/artwork';
 import { usePlaces } from '../../lib/continue';
+import { usePosters } from '../../lib/posters';
 import { Opening } from '../../types';
 
 export type Feature = Slide & {
@@ -76,6 +77,7 @@ export default function Featured({
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const placeOf = usePlaces();
+  const posterOf = usePosters();
 
   const index = Math.max(
     0,
@@ -98,19 +100,26 @@ export default function Featured({
     path: item.about,
   });
   const goesOn = going && !going.caughtUp ? going : undefined;
-  const opening: Opening = { title: item.title, coverURL: item.coverURL };
+  const opening: Opening = {
+    title: item.title,
+    coverURL: item.coverURL,
+    series: item.about,
+  };
 
   return (
     <Banner
       label={heading}
       heading={heading}
-      slides={items}
+      slides={items.map((slide) => ({
+        ...slide,
+        coverURL: posterOf(slide.coverURL, slide.about),
+      }))}
       index={index}
       onOpen={setOpen}
       art={{
         // Of an anime another one would show first, and then change.
         pictures: art?.pictures ?? (kind === 'manga' ? own.pictures : []),
-        coverURL: item.largeCoverURL,
+        coverURL: posterOf(item.largeCoverURL, item.about),
         logo: art?.logo,
         description: item.description,
         facts: item.facts.filter(isFilled),

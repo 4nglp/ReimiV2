@@ -37,6 +37,7 @@ import useDiscord from '../../lib/discord';
 import { useGoToSeries } from '../../lib/history';
 import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
+import { usePosters } from '../../lib/posters';
 import { isRead, prefs, progress } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
@@ -218,11 +219,15 @@ function Reader({
     return () => window.removeEventListener('keydown', listener);
   }, []);
 
+  const cover = usePosters()(
+    details?.posterURL ?? saved?.posterURL,
+    `/${source}/manga/${manga}`,
+  );
   const end = (
     <ChapterEnd
       title={title}
       series={details?.title}
-      posterURL={details?.posterURL}
+      posterURL={cover}
       next={next}
       onNext={() => openNext()}
       onLeave={onDetails}
@@ -235,7 +240,7 @@ function Reader({
     kind: 'reading',
     title: details?.title ?? saved?.title ?? '',
     label: `${chapterLabel(title)} (${shown} / ${total})`,
-    coverURL: details?.posterURL ?? saved?.posterURL,
+    coverURL: cover,
   });
   return (
     <div
@@ -471,6 +476,7 @@ export default function Read() {
   const empty = (text ?? chapter.data?.pages)?.length === 0;
   // A series read before has its title and cover here already.
   const known = progress.get()[`${s}/${m}`];
+  const posterOf = usePosters();
 
   // The reader handles its own keys once a chapter is showing.
   useEffect(() => {
@@ -572,9 +578,12 @@ export default function Read() {
           {source && !chapter.error && !empty && !images.missing && (
             <ChapterLoading
               title={details.data?.title ?? known?.title ?? opening?.title}
-              posterURL={
-                opening?.coverURL ?? details.data?.posterURL ?? known?.posterURL
-              }
+              posterURL={posterOf(
+                opening?.coverURL ??
+                  details.data?.posterURL ??
+                  known?.posterURL,
+                `/${s}/manga/${m}`,
+              )}
               chapter={current || chapter.data ? title : ''}
               settled={images.settled}
               total={chapter.data?.pages.length}

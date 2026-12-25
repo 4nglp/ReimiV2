@@ -72,6 +72,15 @@ export const banners = createStore<Record<string, Banner>>(
       : {},
 );
 
+/** Posters chosen over the sources' own, by the path of the title */
+export const posters = createStore<Record<string, string>>(
+  'posters',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, string>)
+      : {},
+);
+
 /** The wide pictures of titles in the library, by their path */
 export const art = createStore<
   Record<string, { at: number; version?: number; pictures: string[] }>

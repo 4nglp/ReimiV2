@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react';
-import { fallbackOf } from '../../lib/pictures';
 
 type CoverProps = {
   src: string;
@@ -15,9 +14,10 @@ export default function Cover({
   className = '',
   eager = false,
 }: CoverProps) {
-  const [missingSrc, setMissingSrc] = useState<string | null>(null);
-  const src = (missingSrc === wanted && fallbackOf(wanted)) || wanted;
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // The first of them that loads: the others follow it after a `#`.
+  const [failed, setFailed] = useState({ wanted, count: 0 });
+  const src =
+    wanted.split('#')[failed.wanted === wanted ? failed.count : 0] ?? '';
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   // An image that is already here must not fade in again.
   const checkLoaded = useCallback(
@@ -26,7 +26,7 @@ export default function Cover({
     },
     [src],
   );
-  const missing = !src || failedSrc === src;
+  const missing = !src;
 
   return (
     <span
@@ -49,10 +49,12 @@ export default function Cover({
           referrerPolicy="no-referrer"
           draggable={false}
           onLoad={() => setLoadedSrc(src)}
-          onError={() => {
-            if (src === wanted && fallbackOf(wanted)) setMissingSrc(wanted);
-            else setFailedSrc(src);
-          }}
+          onError={() =>
+            setFailed((last) => ({
+              wanted,
+              count: last.wanted === wanted ? last.count + 1 : 1,
+            }))
+          }
           className={`motion-move h-full w-full object-cover transition-[opacity,transform] duration-300 ease-out ${loadedSrc === src ? '' : 'opacity-0'}`}
         />
       )}

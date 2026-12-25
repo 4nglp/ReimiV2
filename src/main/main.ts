@@ -24,6 +24,7 @@ import log from 'electron-log';
 import connectDiscord from './discord';
 import startFastDNS from './dns';
 import MenuBuilder from './menu';
+import keepPosters, { POSTER_SCHEME } from './posters';
 import { resolveHtmlPath } from './util';
 import videoFile from './videoFile';
 
@@ -37,6 +38,7 @@ protocol.registerSchemesAsPrivileged([
     scheme: 'reimi-video',
     privileges: { standard: true, secure: true, stream: true },
   },
+  { scheme: POSTER_SCHEME, privileges: { standard: true, secure: true } },
 ]);
 
 ipcMain.handle(
@@ -286,6 +288,7 @@ app
   .whenReady()
   .then(() => {
     startFastDNS();
+    keepPosters();
     session.defaultSession.webRequest.onBeforeSendHeaders(
       {
         urls: ['*://*.mp4upload.com/*'],

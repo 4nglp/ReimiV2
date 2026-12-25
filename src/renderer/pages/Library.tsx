@@ -4,6 +4,7 @@ import CategoryHeader from '../components/categories/CategoryHeader';
 import Showcase from '../components/categories/Showcase';
 import { pickCategories } from '../components/categories/dialogs';
 import { dragProps } from '../components/categories/useDrop';
+import { changePoster } from '../components/PosterDialog';
 import Continue from '../components/continue/Continue';
 import { ProgressCard } from '../components/continue/GoingCard';
 import Menu from '../components/ui/Menu';
@@ -12,7 +13,14 @@ import { Message } from '../components/ui/States';
 import { sayUndo } from '../components/ui/Toast';
 import { normalize } from '../lib/anilist';
 import { isIn, put } from '../lib/categories';
-import { Kind, coverOf, kindOf, usePlaces, withNewest } from '../lib/continue';
+import {
+  Kind,
+  kindOf,
+  ownCoverOf,
+  useCovers,
+  usePlaces,
+  withNewest,
+} from '../lib/continue';
 import { useRefreshed } from '../lib/marks';
 import { SeriesItem, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
@@ -49,6 +57,7 @@ export default function Library() {
   const query = (params.get('q') ?? '').trim();
   const { libraryOrder } = prefs.use();
   const placeOf = usePlaces();
+  const coverOf = useCovers();
 
   // Last opened first, for the covers that stand for a category
   const latest = [...all].sort(
@@ -274,6 +283,15 @@ export default function Library() {
                 ? `In ${menu.item.categories.length}`
                 : undefined,
               onSelect: () => pickCategories(menu.item),
+            },
+            {
+              label: 'Change poster',
+              onSelect: () =>
+                changePoster({
+                  title: menu.item.title,
+                  own: ownCoverOf(menu.item),
+                  paths: [menu.item.path],
+                }),
             },
             ...(categoryName
               ? [

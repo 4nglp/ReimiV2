@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Cover from '../ui/Cover';
 import { readNext } from '../../lib/continue';
+import { usePosters } from '../../lib/posters';
 import { progress } from '../../lib/store';
 import { chapterLabel, safeDecode, shortDate } from '../../lib/text';
 import { ChapterLink, MangaEntry, Opening } from '../../types';
@@ -36,6 +37,7 @@ function QuickLink({
  */
 function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
   const place = progress.use()[`${source}/${safeDecode(entry.path)}`];
+  const posterOf = usePosters();
   const chapters = entry.chapters ?? [];
   const newest = chapters[0] as ChapterLink | undefined;
   const about = `/${source}/manga/${entry.path}`;
@@ -69,7 +71,7 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
       <div className="relative overflow-hidden rounded-lg">
         <Link to={about} tabIndex={-1} aria-hidden className="block">
           <Cover
-            src={entry.posterUrl}
+            src={posterOf(entry.posterUrl, about)}
             title={entry.title}
             className="aspect-[2/3] w-full !rounded-lg [&>img]:group-hover:scale-105"
           />

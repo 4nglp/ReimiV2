@@ -16,6 +16,7 @@ import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
+import PosterDialog from './components/PosterDialog';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
@@ -159,6 +160,7 @@ function AppRoutes() {
         </main>
       </div>
       <CategoryDialogs />
+      <PosterDialog />
       <Toast />
     </div>
   );

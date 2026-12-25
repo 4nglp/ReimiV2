@@ -1,4 +1,5 @@
 import { sharp } from './pictures';
+import { seasonPage, usePosters } from './posters';
 import {
   Progress,
   SeriesItem,
@@ -64,12 +65,15 @@ export function readNext(item: Progress) {
     : { chapterPath, chapterTitle, page, total, caughtUp: finished };
 }
 
-function readingOn([key, item]: [string, Progress]): Going {
+type PosterOf = ReturnType<typeof usePosters>;
+
+function readingOn([key, item]: [string, Progress], posterOf: PosterOf): Going {
   const slash = key.indexOf('/');
   const source = key.slice(0, slash);
   const manga = encodeURIComponent(key.slice(slash + 1));
   const { chapterPath, chapterTitle, page, total, caughtUp } = readNext(item);
   const novel = isNovel(key);
+  const about = `/${source}/manga/${manga}`;
   const place = novel ? percent(page, total) : `${page} / ${total}`;
   return {
     key,
@@ -77,9 +81,9 @@ function readingOn([key, item]: [string, Progress]): Going {
     path: chapterPath,
     to: `/${source}/read/${manga}/${encodeURIComponent(chapterPath)}`,
     opening: { title: item.title, coverURL: item.posterURL },
-    about: `/${source}/manga/${manga}`,
+    about,
     title: item.title,
-    coverURL: item.posterURL,
+    coverURL: posterOf(item.posterURL, about),
     wide: false,
     label: chapterLabel(chapterTitle),
     newest: item.newest,
@@ -93,10 +97,19 @@ function readingOn([key, item]: [string, Progress]): Going {
   };
 }
 
-function watchingOn([key, item]: [string, Watching]): Going {
+function watchingOn(
+  [key, item]: [string, Watching],
+  posterOf: PosterOf,
+): Going {
   const { path, time, duration } = upNext(item);
   const caughtUp = isFinished(time, duration);
   const picture = sharp(item.posterURL);
+  const about = pageOf(key);
+  const coverURL = posterOf(
+    item.coverURL,
+    ...(key.startsWith('animes/') ? [seasonPage(path)] : []),
+    about,
+  );
   return {
     key,
     kind: 'anime',
@@ -106,11 +119,12 @@ function watchingOn([key, item]: [string, Watching]): Going {
       title: item.title,
       coverURL: item.coverURL,
       pictureURL: picture,
+      series: about,
     },
-    about: pageOf(key),
+    about,
     title: item.title,
-    coverURL: item.coverURL || picture,
-    wide: !item.coverURL,
+    coverURL: coverURL || picture,
+    wide: !coverURL,
     label: key.startsWith('movies/') ? 'Movie' : episodeOf(path),
     newest: item.newest,
     position:
@@ -124,9 +138,15 @@ function watchingOn([key, item]: [string, Watching]): Going {
 }
 
 /** Most recent first */
-export const useReading = () => inProgress(progress.use()).map(readingOn);
+export function useReading() {
+  const posterOf = usePosters();
+  return inProgress(progress.use()).map((item) => readingOn(item, posterOf));
+}
 
-export const useWatching = () => inProgress(watching.use()).map(watchingOn);
+export function useWatching() {
+  const posterOf = usePosters();
+  return inProgress(watching.use()).map((item) => watchingOn(item, posterOf));
+}
 
 /** "Ch. 12 / 40"; with both numbers the whole word doesn't fit under a cover */
 export const withNewest = ({ label, newest }: Going) =>
@@ -154,30 +174,37 @@ export function kindOf(item: SeriesItem): Kind {
 export function usePlaces() {
   const read = progress.use();
   const seen = watching.use();
+  const posterOf = usePosters();
   return (item: SeriesItem): Going | undefined => {
     const [, source, kind, ...rest] = safeDecode(item.path).split('/');
     const slug = rest.join('/');
     if (!isAnime(item)) {
       const key = `${source}/${slug}`;
-      return read[key] && readingOn([key, read[key]]);
+      return read[key] && readingOn([key, read[key]], posterOf);
     }
     if (source === 'shahiid') {
       const key = `${source}/${kind}/${slug}`;
-      return seen[key] && watchingOn([key, seen[key]]);
+      return seen[key] && watchingOn([key, seen[key]], posterOf);
     }
     if (kind !== 'seasons') {
       const key = `${kind}/${slug}`;
-      return seen[key] && watchingOn([key, seen[key]]);
+      return seen[key] && watchingOn([key, seen[key]], posterOf);
     }
     // Kept under the series; the episode says which season it was.
     const entry = Object.entries(seen).find(([, { path }]) =>
       path.startsWith(`${slug}-الحلقة`),
     );
-    return entry && watchingOn(entry);
+    return entry && watchingOn(entry, posterOf);
   };
 }
 
-/** The cover of a title in the library, sharp */
-export const coverOf = (item: SeriesItem) =>
+/** The source's own cover of a title in the library, sharp */
+export const ownCoverOf = (item: SeriesItem) =>
   // Saved before sharper covers were used
   isAnime(item) ? sharp(item.posterURL) : item.posterURL;
+
+/** The covers to show: what was chosen, or else the source's own */
+export function useCovers() {
+  const posterOf = usePosters();
+  return (item: SeriesItem) => posterOf(ownCoverOf(item), item.path);
+}

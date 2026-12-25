@@ -1,11 +1,13 @@
 import { ReactNode, useState } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import About from './About';
+import { changePoster } from './PosterDialog';
 import { pickCategories } from './categories/dialogs';
 import Cover from './ui/Cover';
 import { say, sayUndo } from './ui/Toast';
 import useDiscord from '../lib/discord';
 import { fallbackOf } from '../lib/pictures';
+import { usePosters } from '../lib/posters';
 import { SeriesItem, library } from '../lib/store';
 import { animeSources, isAnimeSource } from '../sources/anime';
 import { isNovel, mangaSources } from '../sources/manga';
@@ -81,6 +83,8 @@ export type Fact = { label: string; value?: string };
 
 type TitlePageProps = {
   item: SeriesItem;
+  /** Other pages that show the same title */
+  alsoAt?: string[];
   bannerURL?: string;
   altTitle?: string;
   /** Shown under the title; the ones without a value are left out */
@@ -128,6 +132,7 @@ export function Banner({
 /** The page of one series: its cover, facts and whatever it lists below */
 export default function TitlePage({
   item,
+  alsoAt = [],
   bannerURL,
   altTitle,
   facts,
@@ -136,6 +141,8 @@ export default function TitlePage({
   action,
   children,
 }: TitlePageProps) {
+  const paths = [item.path, ...alsoAt];
+  const poster = usePosters()(item.posterURL, ...paths);
   const [, source, kind] = item.path.split('/');
   const type = kind === 'movies' ? 'Movie' : 'Anime';
   const site = mangaSources[source]?.name ?? source;
@@ -146,23 +153,40 @@ export default function TitlePage({
       kind === 'manga'
         ? `${isNovel(source) ? 'One of' : 'Manga on'} ${site}`
         : `${type} on ${isAnimeSource(source) ? animeSources[source] : source}`,
-    coverURL: item.posterURL,
+    coverURL: poster,
   });
   // Going back should feel like the page never left.
   const enter = useNavigationType() === 'POP' ? '' : 'rise-in';
 
   return (
     <div className="-mt-16 pb-20">
-      <Banner src={bannerURL} poster={item.posterURL} />
+      <Banner src={bannerURL} poster={poster} />
       <div className="mx-auto max-w-[1240px] px-8">
         <header className="flex gap-8">
-          <div className={`relative -mt-24 shrink-0 xl:-mt-32 ${enter}`}>
+          <div
+            className={`group relative -mt-24 shrink-0 self-start xl:-mt-32 ${enter}`}
+          >
             <Cover
-              src={item.posterURL}
+              src={poster}
               title={item.title}
               eager
               className="h-[285px] w-[190px] !rounded-lg ring-4 ring-paper xl:h-[360px] xl:w-60"
             />
+            <div className="motion-move pointer-events-none absolute inset-x-0 bottom-0 translate-y-3 rounded-b-lg bg-gradient-to-t from-black/90 to-transparent p-2 pt-14 opacity-0 transition-[transform,opacity] duration-200 ease-out group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
+              <button
+                type="button"
+                onClick={() =>
+                  changePoster({
+                    title: item.title,
+                    own: item.posterURL,
+                    paths,
+                  })
+                }
+                className="btn btn-primary pointer-events-auto h-10 w-full"
+              >
+                Change poster
+              </button>
+            </div>
           </div>
           <div
             className={`min-w-0 flex-1 pt-6 ${enter}`}

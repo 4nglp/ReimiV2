@@ -14,7 +14,7 @@ import {
   namedLike,
   renameCategory,
 } from '../../lib/categories';
-import { coverOf, isAnime, kindOf, usePlaces } from '../../lib/continue';
+import { isAnime, kindOf, useCovers, usePlaces } from '../../lib/continue';
 import { SeriesItem, library } from '../../lib/store';
 import { countSeries, safeDecode } from '../../lib/text';
 
@@ -71,6 +71,7 @@ function Form({
   // The ones in it come first, and stay where they are while choosing.
   const [first] = useState(picked);
   const placeOf = usePlaces();
+  const coverOf = useCovers();
   const ordered = useMemo(
     () =>
       [...series]

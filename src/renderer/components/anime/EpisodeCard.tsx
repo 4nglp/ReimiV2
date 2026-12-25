@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Still from './Still';
 import Cover from '../ui/Cover';
+import { usePosters } from '../../lib/posters';
 import { safeDecode } from '../../lib/text';
 import { Opening } from '../../types';
 
@@ -34,6 +35,7 @@ export default function EpisodeCard({
   watched = false,
   share = 0,
 }: EpisodeCardProps) {
+  const posterOf = usePosters();
   const shape = `${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full [&_img]:group-hover:scale-105 ${watched ? 'opacity-50' : ''}`;
 
   return (
@@ -47,7 +49,11 @@ export default function EpisodeCard({
             className={shape}
           />
         ) : (
-          <Cover src={posterURL} title={title} className={shape} />
+          <Cover
+            src={posterOf(posterURL, to)}
+            title={title}
+            className={shape}
+          />
         )}
         {badge && (
           <span className="absolute start-2 top-2 rounded bg-ink px-2 py-0.5 text-[13px] font-semibold text-paper">

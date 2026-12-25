@@ -45,7 +45,12 @@ export default function Continue() {
         }))}
         index={index}
         onOpen={setOpen}
-        art={scene}
+        // Its own cover, but larger; not over one that was chosen
+        art={
+          scene && !item.wide && item.coverURL !== item.opening.coverURL
+            ? { ...scene, coverURL: item.coverURL }
+            : scene
+        }
         settled={settled}
         onMenu={(e, i) => openMenu(e, items[i])}
       >

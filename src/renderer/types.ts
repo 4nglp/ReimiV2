@@ -95,4 +95,6 @@ export type Opening = {
   pictureURL?: string;
   /** The episode's own name */
   name?: string;
+  /** The page of its series, whose poster may have been changed */
+  series?: string;
 };
