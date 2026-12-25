@@ -59,6 +59,16 @@ export default function Settings() {
           />
         </Setting>
         <Setting
+          title="Delete downloads after reading"
+          hint="Removes a downloaded chapter once you finish it and leave it."
+        >
+          <Switch
+            label="Delete downloads after reading"
+            on={settings.deleteRead}
+            onChange={(deleteRead) => change({ deleteRead })}
+          />
+        </Setting>
+        <Setting
           title="Reading history"
           hint="Chapters you finished and the page you stopped on."
         >

@@ -111,7 +111,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'chapter lists'` (`chapterLists`): the full pages of long chapter lists on Kolnovel, by novel.
 - `'scenes'` (`scenes`): what the Continue banner shows for each series.
 - `'homes'` (`homes`): the last banner and first page of each source, by `load` key. Read it through `lib/load.ts`.
-- `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, the order of the lists, the player's volume, speed, fullscreen, audio and subtitles, and whether Discord and AniList are told.
+- `'reader settings'` (`prefs`): view mode, fit, direction, strip zoom, fullscreen, whether read downloads are deleted, the order of the lists, the player's volume, speed, fullscreen, audio and subtitles, and whether Discord and AniList are told.
 
 `lib/load.ts` is a 10-minute in-memory cache for scraped data (`useLoad`), which is what makes going back instant. Only the sources' own pages outlive it.
 
@@ -125,7 +125,7 @@ Routing uses `MemoryRouter`, so there is no URL to inspect or deep-link to. `App
 
 Chapters of manga and novels can be saved and read offline; episodes can't. `lib/downloads.ts` has the queue: one chapter after another, four pages at a time, tried three times. It is kept (`downloadQueue`), goes on when the app opens again (`resumeDownloads`), and waits while there is no connection. A chapter whose pages are partly gone isn't saved but stays there with an `error`. `main/downloads.ts` keeps the files in the app's data folder, in folders named by the hash of series and chapter, and serves them as `reimi-download://`. A chapter's `chapter` file (its `ChapterPages`, with the addresses of the saved pages) is written last, so one that has it is whole.
 
-`withDownloads` in `sources/manga.ts` is what makes everything work offline: `chapter` looks for a saved one first (`lib/downloaded.ts`), and `details` falls back to the saved page of the title when the site can't be reached. So the reader, title pages and Continue know nothing of it. Removing takes chapters off the list at once and their files 10 seconds later, for the undo (`discarded`; what is left there is dropped at the next start). `DownloadMenu` is the button over the chapters; `other` in `useMarks` adds it to a chapter's menu and the range bar. `src/__tests__/downloads.test.ts` covers the rules.
+`withDownloads` in `sources/manga.ts` is what makes everything work offline: `chapter` looks for a saved one first (`lib/downloaded.ts`), and `details` falls back to the saved page of the title when the site can't be reached. So the reader, title pages and Continue know nothing of it. Removing takes chapters off the list at once and their files 10 seconds later, for the undo (`discarded`; what is left there is dropped at the next start). With `prefs.deleteRead` both readers do so with a chapter read to its end, when it is left (`useDeleteRead`). `DownloadMenu` is the button over the chapters; `other` in `useMarks` adds it to a chapter's menu and the range bar. `src/__tests__/downloads.test.ts` covers the rules.
 
 ### Without a connection
 

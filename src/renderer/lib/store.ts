@@ -281,6 +281,8 @@ export type Prefs = {
   textSpacing: number;
   textWidth: number;
   fullscreen: boolean;
+  /** Whether a downloaded chapter goes once it was read to its end */
+  deleteRead: boolean;
   /** How chapter lists are sorted */
   chapterOrder: 'newest' | 'oldest';
   episodeOrder: 'newest' | 'oldest';
@@ -311,6 +313,7 @@ const defaultPrefs: Prefs = {
   textSpacing: 2.1,
   textWidth: 760,
   fullscreen: true,
+  deleteRead: false,
   chapterOrder: 'newest',
   episodeOrder: 'oldest',
   libraryOrder: 'opened',

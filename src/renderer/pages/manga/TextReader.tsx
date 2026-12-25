@@ -28,6 +28,7 @@ import {
   ZoomOutIcon,
 } from '../../components/ui/icons';
 import useDiscord from '../../lib/discord';
+import { useDeleteRead } from '../../lib/downloads';
 import { load } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
 import { usePosters } from '../../lib/posters';
@@ -65,6 +66,7 @@ export default function TextReader({
   const progressKey = `${source}/${manga}`;
   const saved = progress.use()[progressKey];
   const total = text.length;
+  const onFinish = useDeleteRead(progressKey, path);
 
   // Resume where this chapter was left; a finished one starts over.
   const [page, setPage] = useState(() => {
@@ -97,6 +99,7 @@ export default function TextReader({
   const save = (finished = page > total) => {
     // Without the details there is no title or cover to list it by.
     if (!details) return;
+    if (finished) onFinish();
     progress.update((all) => {
       const read = all[progressKey]?.read ?? [];
       return {

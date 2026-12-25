@@ -34,6 +34,7 @@ import {
   useChapterImages,
 } from '../../lib/chapterImages';
 import useDiscord from '../../lib/discord';
+import { useDeleteRead } from '../../lib/downloads';
 import { useGoToSeries } from '../../lib/history';
 import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
@@ -61,6 +62,7 @@ function Reader({
   const progressKey = `${source}/${manga}`;
   const saved = progress.use()[progressKey];
   const total = pages.length;
+  const onFinish = useDeleteRead(progressKey, path);
 
   // Resume where this chapter was left; a finished one starts over.
   const [page, setPage] = useState(() => {
@@ -101,6 +103,7 @@ function Reader({
     const shown = Math.min(page, total);
     // Going on from the last page finishes it; seeing that page doesn't yet.
     const finished = page > total;
+    if (finished) onFinish();
     progress.update((all) => {
       const read = all[progressKey]?.read ?? [];
       return {
@@ -120,7 +123,7 @@ function Reader({
         },
       };
     });
-  }, [details, next, page, path, progressKey, title, total]);
+  }, [details, next, onFinish, page, path, progressKey, title, total]);
 
   useEffect(() => {
     if (details) syncChapters(progressKey, details);
@@ -145,6 +148,7 @@ function Reader({
   const openNext = () => {
     // From the last page straight on, without the screen after it
     if (next && details && page >= total) {
+      onFinish();
       progress.update((all) => ({
         ...all,
         [progressKey]: {

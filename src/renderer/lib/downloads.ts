@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { dropFiles, keepDetails, keepFile, unlist } from './downloaded';
 import fetchFile from './fetchFile';
 import { forget, load } from './load';
@@ -12,6 +12,7 @@ import {
   discarded,
   downloadQueue,
   downloads,
+  prefs,
 } from './store';
 import { safeDecode } from './text';
 import { mangaSources } from '../sources/manga';
@@ -296,6 +297,31 @@ export function removeDownloads(key: string, paths: string[]) {
       },
     }));
   };
+}
+
+/**
+ * For the readers: drops a chapter that was read to its end, once it is left,
+ * if that is wanted. Marking one as read is no reason to, and neither is
+ * opening one again that was read before. Returns what to call at its end.
+ */
+export function useDeleteRead(key: string, path: string) {
+  const finished = useRef(false);
+  useEffect(() => {
+    const leave = () => {
+      if (!finished.current || !prefs.get().deleteRead) return;
+      finished.current = false;
+      removeDownloads(key, [path]);
+    };
+    // Closing the app from the end of a chapter leaves it, too.
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
+  }, [key, path]);
+  return useCallback(() => {
+    finished.current = true;
+  }, []);
 }
 
 /* For the screens */
