@@ -98,7 +98,9 @@ export function plainTitle(title: string) {
     .replace(/(?:[\s:–-]|\s\+)+$/, '')
     .trim();
   if (!/[A-Za-z0-9]/.test(latin)) return text;
-  const at = ordinals.findIndex((word) => text.includes(`الموسم ${word}`));
+  const says = (part: string) =>
+    ordinals.findIndex((word) => text.includes(`${part} ${word}`));
+  const at = text.includes('الموسم') ? says('الموسم') : says('الجزء');
   const said = /\bseason\b|\b\d+(?:st|nd|rd|th)\b|\s(?:\d+|I{2,}|IV)$|:/i;
   return at < 0 || said.test(latin) ? latin : `${latin} Season ${at + 2}`;
 }

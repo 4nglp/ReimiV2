@@ -14,7 +14,7 @@ const KEEP = 7 * DAY;
 const KEEP_INCOMPLETE = 10 * 60 * 1000;
 const MAX_KEPT = 40;
 /** Raise it when what is kept changes, or what novels are listed as */
-const VERSION = 8;
+const VERSION = 9;
 
 const filled = (values: (string | undefined | false)[]) =>
   values.filter((value): value is string => !!value);

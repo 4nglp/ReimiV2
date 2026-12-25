@@ -5,7 +5,8 @@ import {
   AniListAnime,
   findMovie,
   findMovieOf,
-  findSeasons,
+  findListed,
+  Listed,
 } from '../lib/anilistAnime';
 import { normalize } from '../lib/anilist';
 import { Artwork, findArtwork, namesFrom } from '../lib/artwork';
@@ -100,31 +101,43 @@ function withAniList(anime: Scraped, media: AniListAnime | null): AnimeInfo {
 const whole = <T extends object>(value: T, complete: boolean) =>
   complete ? value : markIncomplete(value);
 
+/** The site's number, or that of the anime found by its name */
+const numberOf = (season: Listed, media: AniListAnime | null) =>
+  season.malId ?? media?.malId ?? null;
+
 /** `null` if ani.zip didn't answer; the page can do without */
 const artOf = async (malId?: number | null): Promise<Artwork | null> =>
   malId ? findArtwork(malId).catch(() => null) : {};
+
+/** Asked for together when the number is known, which it nearly always is */
+async function lookUp(season: Listed) {
+  const known = season.malId ? artOf(season.malId) : null;
+  const {
+    found: [media],
+    complete,
+  } = await findListed([season]);
+  const art = await (known ?? artOf(media?.malId));
+  return { media, art, complete };
+}
 
 const scrapeSeason = (path: string) =>
   load(`scraped:animerco/seasons/${path}`, () => animerco.getSeason(path));
 
 export async function getSeason(path: string): Promise<AnimeSeason> {
   const season = await scrapeSeason(path);
-  const [{ found, complete }, art] = await Promise.all([
-    findSeasons([season.malId]),
-    artOf(season.malId),
-  ]);
+  const { media, art, complete } = await lookUp(season);
   return whole(
     {
       ...withAniList(
         { ...season, bannerURL: art?.fanart || season.bannerURL },
-        found[0],
+        media,
       ),
       // AniList has few; ani.zip nearly all.
-      names: namesFrom(art ?? {}, found[0]?.names),
+      names: namesFrom(art ?? {}, media?.names),
       path,
       key: `animes/${season.series}`,
       eps: season.eps,
-      malId: season.malId,
+      malId: numberOf(season, media),
     },
     complete,
   );
@@ -148,23 +161,25 @@ function fromShahiid(
   media: AniListAnime | null,
   art: Artwork = {},
 ): AnimeSeason {
+  // The older pages have a thumbnail, or the cover of the manga or novel. Not
+  // ani.zip's: that is the series'.
+  const posterURL =
+    !anime.malId && media?.cover
+      ? `${media.cover}#${anime.posterURL.split('#').pop()}`
+      : anime.posterURL;
   return {
-    ...withAniList({ ...anime, bannerURL: art.fanart ?? '' }, media),
+    ...withAniList({ ...anime, posterURL, bannerURL: art.fanart ?? '' }, media),
     ...(kind === 'movies' && {
       type: 'Movie',
       aired: media?.aired || String(anime.year ?? ''),
       length: (media?.type !== 'TV' && media?.length) || anime.length,
-      // The older ones only have a thumbnail. Not ani.zip's: that is the series'.
-      ...(!anime.malId &&
-        media?.cover && {
-          posterURL: `${media.cover}#${anime.posterURL.split('#').pop()}`,
-        }),
     }),
     names: namesFrom(art, media?.names),
     path,
     key: `shahiid/${kind}/${path}`,
     eps: withEpisodes(anime.eps, art),
-    malId: anime.malId,
+    // Movies are matched less strictly, too much so to tell AniList of them.
+    malId: kind === 'movies' ? anime.malId : numberOf(anime, media),
   };
 }
 
@@ -184,12 +199,9 @@ async function describe(
       complete && !!art,
     );
   }
-  const [{ found, complete }, art] = await Promise.all([
-    findSeasons([anime.malId]),
-    artOf(anime.malId),
-  ]);
+  const { media, art, complete } = await lookUp(anime);
   return whole(
-    fromShahiid(path, kind, anime, found[0], art ?? {}),
+    fromShahiid(path, kind, anime, media, art ?? {}),
     complete && !!art,
   );
 }
@@ -245,16 +257,14 @@ export async function getFeatured(): Promise<AnimeSeason[]> {
   if (paths.length > 0 && seasons.length === 0) {
     throw new Error('No featured season could be opened');
   }
-  const { found, complete } = await findSeasons(
-    seasons.map(({ malId }) => malId),
-  );
+  const { found, complete } = await findListed(seasons);
   return whole(
     seasons.map((season, i) => ({
       ...withAniList(season, found[i]),
       path: season.path,
       key: `animes/${season.series}`,
       eps: season.eps,
-      malId: season.malId,
+      malId: numberOf(season, found[i]),
     })),
     complete && seasons.length === paths.length,
   );
@@ -280,9 +290,7 @@ export async function getSeries(path: string): Promise<AnimeSeries> {
   const details = pages.map((page) =>
     page.status === 'fulfilled' ? page.value : null,
   );
-  const { found, complete } = await findSeasons(
-    details.map((season) => season?.malId ?? null),
-  );
+  const { found, complete } = await findListed(details);
   return whole(
     {
       ...withAniList(series, found[0] ?? null),
@@ -387,9 +395,7 @@ export async function getShahiidFeatured(): Promise<AnimeSeason[]> {
         }
       : [],
   );
-  const { found, complete } = await findSeasons(
-    list.map(({ anime }) => anime.malId),
-  );
+  const { found, complete } = await findListed(list.map(({ anime }) => anime));
   return whole(
     list.map(({ path, kind, anime }, i) =>
       fromShahiid(path, kind, anime, found[i]),

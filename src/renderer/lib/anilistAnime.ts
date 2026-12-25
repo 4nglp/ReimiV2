@@ -225,6 +225,135 @@ export async function findSeasons(ids: (number | null)[]): Promise<Answer> {
   };
 }
 
+/** A season as its site has it; `eps` is empty while a long list loads. */
+export type Listed = { title: string; malId: number | null; eps: unknown[] };
+
+const NUMBERS: Record<string, string> = {
+  zero: '0',
+  ii: '2',
+  iii: '3',
+  iv: '4',
+  v: '5',
+};
+
+/** "Overlord II", "Overlord 2nd Season" and "Overlord Season 2" are one name */
+const nameKey = (name: string) =>
+  normalize(
+    name
+      .toLowerCase()
+      .replace(/\b(\d+)(?:st|nd|rd|th)\b/g, '$1')
+      .replace(/\bseason\b/g, ' ')
+      .replace(/\b(?:zero|ii|iii|iv|v)\b/g, (n) => NUMBERS[n]),
+  );
+const digits = (name: string) => name.replace(/\D/g, '');
+
+/** Room for a typo, but not for another season */
+const SAME = 0.95;
+/** At least as many episodes as a list has that takes several pages */
+const LONG_LIST = 21;
+
+/**
+ * Which of what AniList found is the season called `title`: what it is about
+ * is shown and what is watched of it is sent there, so only the same name will
+ * do. Of several, the one with as many episodes.
+ */
+export function pickSeason<
+  T extends Pick<Media, 'title' | 'synonyms' | 'episodes'>,
+>(title: string, count: number, candidates: T[]): T | null {
+  const wanted = nameKey(title);
+  const alike = (name?: string | null) => {
+    const key = nameKey(name ?? '');
+    if (!wanted || !key) return 0;
+    if (key === wanted) return 1;
+    const score = similarity(wanted, key);
+    return score >= SAME && digits(key) === digits(wanted) ? score : 0;
+  };
+  const off = ({ episodes }: T) =>
+    episodes ? Math.abs(episodes - (count || LONG_LIST)) : Infinity;
+  const [best] = candidates
+    .map((media) => ({
+      media,
+      score: Math.max(
+        alike(media.title.romaji),
+        alike(media.title.english),
+        // Other names are shared more often.
+        ...media.synonyms.map((name) => alike(name) - 0.02),
+      ),
+    }))
+    .filter(({ score }) => score > 0)
+    .sort(
+      (a, b) => b.score - a.score || (off(a.media) < off(b.media) ? -1 : 1),
+    );
+  return best?.media ?? null;
+}
+
+/** AniList needs the words split as it has them, so the first few go too. */
+const termsOf = (title: string) => [
+  ...new Set([title, title.split(/\s+/).slice(0, 4).join(' ')]),
+];
+
+/**
+ * Seasons by their number, or by their names where the site doesn't say it:
+ * Shahiid's older pages. Only among anime, never the manga or novel.
+ */
+export async function findListed(list: (Listed | null)[]): Promise<Answer> {
+  const keyOf = ({ title }: Listed) => `name:${title}`;
+  const unnumbered = list.flatMap((season) =>
+    season && !season.malId && season.title ? season : [],
+  );
+  const unknown = unnumbered.filter(
+    (season) => saved(keyOf(season)) === undefined,
+  );
+  const byName = async () => {
+    if (!unknown.length) return true;
+    const searches = unknown.flatMap(({ title }, i) =>
+      termsOf(title).map((term, n) => ({ name: `r${i}_${n}`, i, term })),
+    );
+    try {
+      const data = await askAniList<Record<string, { media: Media[] }>>(
+        `query (${searches.map(({ name }) => `$${name}: String`).join(', ')}) { ${searches
+          .map(
+            ({ name }) =>
+              `${name}: Page(perPage: 15) { media(search: $${name}, type: ANIME, format_not: MUSIC) { ${FIELDS} } }`,
+          )
+          .join('\n')} }`,
+        Object.fromEntries(searches.map(({ name, term }) => [name, term])),
+      );
+      keep(
+        new Map(
+          unknown.map((season, i) => {
+            const candidates = searches
+              .filter((search) => search.i === i)
+              .flatMap(({ name }) => data[name].media);
+            const match = pickSeason(
+              season.title,
+              season.eps.length,
+              candidates,
+            );
+            return [keyOf(season), match && toAnime(match)];
+          }),
+        ),
+      );
+      return true;
+    } catch (err) {
+      console.error(err);
+      return false;
+    }
+  };
+  const [numbered, named] = await Promise.all([
+    findSeasons(list.map((season) => season?.malId ?? null)),
+    byName(),
+  ]);
+  return {
+    found: list.map(
+      (season, i) =>
+        numbered.found[i] ??
+        (season && !season.malId ? (saved(keyOf(season)) ?? null) : null),
+    ),
+    complete: numbered.complete && named,
+  };
+}
+
 /** "One Piece Movie 13 : Gold" -> "One Piece: Gold" */
 const withoutNumber = (name: string) =>
   name
