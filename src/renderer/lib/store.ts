@@ -105,6 +105,18 @@ export const longLists = createStore<
     : {},
 );
 
+/** A chapter on Kolnovel: its number there, its own number, title and date */
+export type ChapterRow = [number, string, string, string];
+
+/** The pages of long chapter lists on Kolnovel that are full, by novel */
+export const chapterLists = createStore<
+  Record<string, { at: number; pages: ChapterRow[][] }>
+>('chapter lists', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, { at: number; pages: ChapterRow[][] }>)
+    : {},
+);
+
 /** Pictures of episodes whose site has none, by path; empty when there is none */
 export const stills = createStore<Record<string, { at: number; url: string }>>(
   'stills',

@@ -52,6 +52,8 @@ export type MangaEntry = {
   animeId?: number;
   /** Only where the source knows it itself */
   anilistId?: number;
+  /** Or else what a novel may be called there */
+  names?: string[];
 };
 export type MangaInfo = {
   title: string;
@@ -71,6 +73,8 @@ export type MangaInfo = {
   totalChapters?: string;
   /** Its number on AniList */
   anilistId?: number;
+  /** What a novel may be called there, if its number isn't known */
+  names?: string[];
   /** Its page there, or that of the manga or anime a novel became */
   anilistURL?: string;
   /** Around 1000 pixels wide, where the site has it */

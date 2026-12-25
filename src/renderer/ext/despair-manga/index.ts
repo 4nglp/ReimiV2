@@ -6,6 +6,7 @@ import {
   MangaEntry,
 } from '../../types';
 import { readable } from '../../lib/novelText';
+import { dateOf } from '../../lib/text';
 import { KnownNovel, knownNovel } from './novels';
 
 const baseURL = 'https://despair-world.com';
@@ -16,7 +17,6 @@ const VISITOR_KEY =
 const KEEP_CATALOGUE = 10 * 60 * 1000;
 const PER_PAGE = 24;
 const MAX_PINNED = 10;
-const MINUTE = 60 * 1000;
 
 /** The site sends each table as column names and rows of values */
 type Table = { c: string[]; r: unknown[][] };
@@ -134,19 +134,6 @@ async function getSeries(shelf: Shelf, path: string) {
   );
   if (!series) throw new Error(`Despair has no ${path}`);
   return series;
-}
-
-function dateOf(createdAt: string) {
-  const minutes = Math.floor((Date.now() - Date.parse(createdAt)) / MINUTE);
-  const ago = (n: number, unit: string) =>
-    `${n} ${unit}${n === 1 ? '' : 's'} ago`;
-  if (minutes < 60) return ago(Math.max(1, minutes), 'minute');
-  if (minutes < 24 * 60) return ago(Math.floor(minutes / 60), 'hour');
-  return new Date(createdAt).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
 }
 
 /** Titles repeat the series' name; only a name of the chapter's own is kept */

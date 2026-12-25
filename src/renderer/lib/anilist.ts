@@ -64,6 +64,8 @@ export const TIMEOUT = 10000;
 /** Every search in a request counts against AniList's 30 a minute. */
 const BATCH = 10;
 const SIMILAR_ENOUGH = 0.78;
+/** "True Martial World" is another novel than "Martial World". */
+const SAME_NOVEL = 0.92;
 
 const FIELDS = `
   id title { romaji english native } synonyms bannerImage
@@ -138,22 +140,41 @@ const notListed = new Set(['unordinary']);
 
 const MANHWA = ' (Manhwa)';
 
-/** What to look a series up by; some manga and manhwa share a name */
+const NOVEL = ' (Novel)';
+
+/**
+ * What to look a series up by; some manga and manhwa share a name. For a novel
+ * its manga will do, but not the other way around.
+ */
 export const anilistTitle = (title: string, type?: string) =>
-  type === 'Manhwa' ? title + MANHWA : title;
+  title + ((type === 'Manhwa' && MANHWA) || (type === 'Novel' && NOVEL) || '');
 
 /** Settles which one is meant when several have the very same name */
 function preference(title: string, media: Media) {
   const korean = title.endsWith(MANHWA) && media.countryOfOrigin === 'KR';
-  return (korean ? 0.002 : 0) + (media.format === 'ONE_SHOT' ? 0 : 0.001);
+  const novel = title.endsWith(NOVEL) && media.format === 'NOVEL';
+  return (
+    (korean ? 0.002 : 0) +
+    (novel ? 0.01 : 0) +
+    (media.format === 'ONE_SHOT' ? 0 : 0.001)
+  );
 }
 
 function bestMatch(title: string, candidates: Media[]) {
   const wanted = normalize(searchTitle(title));
   if (notListed.has(wanted)) return null;
   let best: Media | null = null;
-  let bestScore = SIMILAR_ENOUGH;
-  candidates.forEach((media) => {
+  let bestScore = title.endsWith(NOVEL) ? SAME_NOVEL : SIMILAR_ENOUGH;
+  // One word is a name that something else may well have too.
+  const only =
+    title.endsWith(NOVEL) && !/\s/.test(searchTitle(title))
+      ? candidates.filter(
+          ({ format, title: { romaji, english } }) =>
+            format === 'NOVEL' ||
+            [romaji, english].some((name) => normalize(name ?? '') === wanted),
+        )
+      : candidates;
+  only.forEach((media) => {
     const names = [
       media.title.romaji,
       media.title.english,
@@ -264,12 +285,12 @@ export async function askAniList<T>(
   return (await response.json()).data;
 }
 
-async function search(terms: string[]): Promise<Media[][]> {
+async function search(terms: string[], novels: boolean[]): Promise<Media[][]> {
   const params = terms.map((_, i) => `$s${i}: String`).join(', ');
   const fields = terms
     .map(
       (_, i) =>
-        `r${i}: Page(perPage: 10) { media(search: $s${i}, type: MANGA, format_not: NOVEL) { ${FIELDS} } }`,
+        `r${i}: Page(perPage: 10) { media(search: $s${i}, type: MANGA${novels[i] ? '' : ', format_not: NOVEL'}) { ${FIELDS} } }`,
     )
     .join('\n');
   const data = await askAniList<Record<string, { media: Media[] }>>(
@@ -288,7 +309,10 @@ async function searchAll(
     const batch = titles.slice(i, i + BATCH);
     // One at a time: a refused batch means the next would be refused too.
     // eslint-disable-next-line no-await-in-loop
-    const results = await search(batch.map(term));
+    const results = await search(
+      batch.map(term),
+      batch.map((title) => title.endsWith(NOVEL)),
+    );
     batch.forEach((title, j) => {
       const match = bestMatch(title, results[j]);
       found.set(title, match && toMedia(match));

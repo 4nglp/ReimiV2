@@ -220,6 +220,7 @@ export default function Library() {
             '3asq',
             'despair',
             'despair-novels',
+            'kolnovel',
             'animerco',
             'shahiid',
           ].map((source) => (

@@ -1,10 +1,16 @@
-import { ChapterPages, MangaDetails, MangaEntry } from '../types';
+import { ChapterLink, ChapterPages, MangaDetails, MangaEntry } from '../types';
 import * as asq from '../ext/3asq';
 import * as despair from '../ext/despair-manga';
+import * as kolnovel from '../ext/kolnovel';
 import * as lekmanga from '../ext/lekmanga';
-import { anilistTitle, findOnAniList, getFromAniList } from '../lib/anilist';
+import {
+  anilistPage,
+  anilistTitle,
+  findOnAniList,
+  getFromAniList,
+} from '../lib/anilist';
 import { Artwork, findArtwork } from '../lib/artwork';
-import { markIncomplete } from '../lib/load';
+import { isIncomplete, load, markIncomplete } from '../lib/load';
 import {
   englishDetails,
   englishEntry,
@@ -23,6 +29,13 @@ export type MangaSource = {
   pinned: () => Promise<MangaEntry[]>;
   latest: (page: number) => Promise<MangaEntry[]>;
   details: (manga: string) => Promise<MangaDetails>;
+  /**
+   * All of them, where they take long to get. `details` then has only the
+   * newest here, and becomes `about` in `mangaSources`.
+   */
+  chapters?: (manga: string) => Promise<ChapterLink[]>;
+  /** All but its chapters, to show while those load; as `about:<id>/<manga>` */
+  about?: (manga: string) => Promise<MangaDetails>;
   chapter: (manga: string, chapter: string) => Promise<ChapterPages>;
   search?: (query: string) => Promise<MangaEntry[]>;
 };
@@ -70,6 +83,16 @@ const sites: Record<string, MangaSource> = {
     details: despair.getNovel,
     chapter: despair.getNovelChapter,
     search: despair.searchNovels,
+  },
+  kolnovel: {
+    name: 'Kolnovel',
+    novel: true,
+    pinned: kolnovel.getPopular,
+    latest: kolnovel.getLatest,
+    details: kolnovel.getDetails,
+    chapters: kolnovel.getChapters,
+    chapter: kolnovel.getChapter,
+    search: kolnovel.search,
   },
   lekmanga: {
     name: 'Lek Manga',
@@ -123,38 +146,86 @@ const withAniList = (site: MangaSource): MangaSource => ({
       )),
 });
 
-/** Novels say themselves which one they are there, if they are known. */
+type Novel = Pick<MangaDetails, 'anilistId' | 'names'>;
+
+/**
+ * Some novels say themselves which one they are there. The others are looked
+ * for by their names, the likelier one first.
+ */
+async function findNovels(novels: Novel[]) {
+  const { found, complete } = await getFromAniList(
+    novels.map(({ anilistId }) => anilistId),
+  );
+  let whole = complete;
+  const search = async (nth: number) => {
+    const missing = novels.flatMap(({ anilistId, names }, i) =>
+      !anilistId && !found[i] && names?.[nth] ? [{ i, name: names[nth] }] : [],
+    );
+    if (!missing.length || !whole) return;
+    const answer = await findOnAniList(
+      missing.map(({ name }) => anilistTitle(name, 'Novel')),
+    );
+    whole &&= answer.complete;
+    missing.forEach(({ i }, n) => {
+      found[i] = answer.found[n];
+    });
+  };
+  await search(0);
+  await search(1);
+  return { found, complete: whole };
+}
+
 const withNovels = (site: MangaSource): MangaSource => ({
   ...site,
   pinned: async () => {
     const entries = await site.pinned();
-    const { found, complete } = await getFromAniList(
-      entries.map(({ anilistId }) => anilistId),
-    );
+    const { found, complete } = await findNovels(entries);
     const result = entries.map((entry, i) => withNovelInfo(entry, found[i]));
     return complete ? result : markIncomplete(result);
   },
   details: async (novel) => {
     const details = await site.details(novel);
-    const { animeId } = details;
-    const [{ found, complete }, art] = await Promise.all([
-      getFromAniList([details.anilistId]),
-      // Without it the page still has everything but its banner.
-      animeId ? findArtwork(animeId).catch(() => null) : ({} as Artwork),
-    ]);
-    const result = withNovelInfo(details, found[0]);
+    // Without it the page still has everything but its banner.
+    const artOf = (animeId?: number) =>
+      animeId ? findArtwork(animeId).catch(() => null) : ({} as Artwork);
+    const known = artOf(details.animeId);
+    const {
+      found: [media],
+      complete,
+    } = await findNovels([details]);
+    const result = withNovelInfo(details, media);
+    result.anilistURL ||= anilistPage('manga', media?.id);
+    const art = await (details.animeId ? known : artOf(result.animeId));
     result.bannerURL ||= art?.fanart;
     return complete && art ? result : markIncomplete(result);
   },
 });
 
-const complete = (site: MangaSource) => {
-  if (site.novel) return withNovels(inEnglish(site));
-  return site.anilist ? withAniList(inEnglish(site)) : inEnglish(site);
+/** Its chapters come on their own, so the rest can be shown before them. */
+const inTwoSteps = (id: string, site: MangaSource): MangaSource => ({
+  ...site,
+  about: site.details,
+  details: async (manga) => {
+    const [about, chapters] = await Promise.all([
+      load(`about:${id}/${manga}`, () => site.details(manga)),
+      site.chapters!(manga),
+    ]);
+    const result = { ...about, chapters };
+    return isIncomplete(about) ? markIncomplete(result) : result;
+  },
+});
+
+const complete = (id: string, site: MangaSource) => {
+  const english = inEnglish(site);
+  if (site.novel) {
+    const novels = withNovels(english);
+    return site.chapters ? inTwoSteps(id, novels) : novels;
+  }
+  return site.anilist ? withAniList(english) : english;
 };
 
 export const mangaSources: Record<string, MangaSource> = Object.fromEntries(
-  Object.entries(sites).map(([id, site]) => [id, complete(site)]),
+  Object.entries(sites).map(([id, site]) => [id, complete(id, site)]),
 );
 
 /** Of a source, or of a key or a route that begins with one */

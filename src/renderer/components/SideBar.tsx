@@ -157,6 +157,9 @@ export default function SideBar() {
             <Item to="/despair-novels" note={ARABIC}>
               Despair
             </Item>
+            <Item to="/kolnovel" note={ARABIC}>
+              {mangaSources.kolnovel.name}
+            </Item>
           </Section>
 
           <Section

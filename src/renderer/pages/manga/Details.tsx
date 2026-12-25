@@ -25,12 +25,30 @@ function factsOf(details: MangaDetails): Fact[] {
   ];
 }
 
+function ChaptersSkeleton() {
+  return (
+    <section aria-label="Loading chapters" className="min-w-0">
+      <h2 className="mb-5 flex min-h-11 items-center text-2xl font-bold">
+        Loading chapters
+      </h2>
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="border-b border-line py-5">
+          <div className="skeleton h-4 w-1/3" />
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function Loaded({
   details,
   source,
   manga,
+  loading,
 }: {
   details: MangaDetails;
+  /** Its chapters are still on their way. */
+  loading: boolean;
   source: string;
   manga: string;
 }) {
@@ -40,9 +58,13 @@ function Loaded({
   const path = `/${source}/manga/${manga}`;
 
   // Another cover or name, chapters that came out since
-  useEffect(() => syncChapters(key, details), [key, details]);
+  useEffect(() => {
+    if (!loading) syncChapters(key, details);
+  }, [key, details, loading]);
 
-  const first = details.chapters[details.chapters.length - 1];
+  const first = loading
+    ? undefined
+    : details.chapters[details.chapters.length - 1];
   const going = saved && readNext(saved);
 
   return (
@@ -61,7 +83,7 @@ function Loaded({
       action={
         (saved || first) && (
           <Link
-            to={`${base}/${going ? encodeURIComponent(going.chapterPath) : first.path}`}
+            to={`${base}/${going ? encodeURIComponent(going.chapterPath) : first!.path}`}
             className="btn btn-primary"
           >
             {going ? (
@@ -76,13 +98,17 @@ function Loaded({
         )
       }
     >
-      <Chapters
-        chapters={details.chapters}
-        base={base}
-        saved={saved}
-        novel={mangaSources[source].novel}
-        onMark={(chapters, on) => markChapters(key, details, chapters, on)}
-      />
+      {loading ? (
+        <ChaptersSkeleton />
+      ) : (
+        <Chapters
+          chapters={details.chapters}
+          base={base}
+          saved={saved}
+          novel={mangaSources[source].novel}
+          onMark={(chapters, on) => markChapters(key, details, chapters, on)}
+        />
+      )}
     </TitlePage>
   );
 }
@@ -93,6 +119,10 @@ export default function Details() {
   const { data, error, retry } = useLoad(
     source ? `details:${s}/${m}` : null,
     () => source.details(m),
+  );
+  // Thousands of chapters take a while; the rest needn't wait for them.
+  const about = useLoad(source?.about && !data ? `about:${s}/${m}` : null, () =>
+    source.about!(m),
   );
 
   if (!source) {
@@ -111,6 +141,15 @@ export default function Details() {
       </div>
     );
   }
-  if (!data) return <TitlePageSkeleton />;
-  return <Loaded key={`${s}/${m}`} details={data} source={s} manga={m} />;
+  const shown = data ?? about.data;
+  if (!shown) return <TitlePageSkeleton />;
+  return (
+    <Loaded
+      key={`${s}/${m}`}
+      details={shown}
+      source={s}
+      manga={m}
+      loading={!data}
+    />
+  );
 }

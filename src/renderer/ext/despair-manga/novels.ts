@@ -196,3 +196,15 @@ export const knownNovel = (work: {
   id: string;
   slug: string | null;
 }): KnownNovel | undefined => novels[work.id] ?? novels[work.slug ?? ''];
+
+const plain = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/\bthe\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+
+/** The same ones on another site, by any of the names it has for them */
+export function novelCalled(names: string[]): KnownNovel | undefined {
+  const wanted = new Set(names.map(plain).filter(Boolean));
+  return Object.values(novels).find(({ title }) => wanted.has(plain(title)));
+}

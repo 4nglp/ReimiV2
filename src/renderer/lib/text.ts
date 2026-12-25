@@ -109,6 +109,20 @@ export function ago(time: number) {
   return span ? `${Math.floor(passed / span[1])}${span[0]} ago` : 'Just now';
 }
 
+/** When a chapter came out, as the sources' own dates are written */
+export function dateOf(createdAt: string) {
+  const minutes = Math.floor((Date.now() - Date.parse(createdAt)) / MINUTE);
+  const before = (n: number, unit: string) =>
+    `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (minutes < 60) return before(Math.max(1, minutes), 'minute');
+  if (minutes < 24 * 60) return before(Math.floor(minutes / 60), 'hour');
+  return new Date(createdAt).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
 /** "16 hours ago" -> "16h ago", "Dec 18, 2026" -> "6d ago" */
 export function shortDate(date: string) {
   const relative = date.match(

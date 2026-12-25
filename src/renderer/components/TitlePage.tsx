@@ -155,7 +155,7 @@ export default function TitlePage({
     title: item.title,
     label:
       kind === 'manga'
-        ? `${isNovel(source) ? 'One of' : 'Manga on'} ${site}`
+        ? `${isNovel(source) ? 'Novel' : 'Manga'} on ${site.replace(/ novels$/, '')}`
         : `${type} on ${isAnimeSource(source) ? animeSources[source] : source}`,
     coverURL: poster,
   });
