@@ -1,3 +1,5 @@
+import { Subtitle } from '../../types';
+
 export type Episode = {
   ext: string;
   title: string;
@@ -68,6 +70,8 @@ export type Copy = {
   page: string;
   /** `page` is the embed itself */
   direct?: boolean;
+  /** Where they aren't part of the picture */
+  subtitles?: Subtitle[];
 };
 export type Movie = {
   title: string;

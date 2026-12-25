@@ -1,6 +1,11 @@
 import { useEffect } from 'react';
 import { say } from '../components/ui/Toast';
-import { getMovie, getSeasonOf, getShahiid } from '../sources/anime';
+import {
+  getMovie,
+  getSeasonOf,
+  getTitle,
+  isSeasonSource,
+} from '../sources/anime';
 import { isNovel, mangaSources } from '../sources/manga';
 import { AniListError, askAniList } from './anilist';
 import { about } from './art';
@@ -209,10 +214,9 @@ async function findAnime(key: string, episodes: string[]): Promise<Found[]> {
   const film = group === 'movies' || rest[0] === 'movies';
   if (film) {
     const path = rest[rest.length - 1];
-    const movie =
-      group === 'movies'
-        ? await load(`details:animerco/movies/${path}`, () => getMovie(path))
-        : await getShahiid(path, 'movies');
+    const movie = isSeasonSource(group)
+      ? await getTitle(group, path, 'movies')
+      : await load(`details:animerco/movies/${path}`, () => getMovie(path));
     if (!movie.malId) {
       unsure(movie);
       return [];
@@ -228,17 +232,16 @@ async function findAnime(key: string, episodes: string[]): Promise<Found[]> {
   }
   const found: Found[] = [];
   const seen = new Set<string>();
-  const paths = group === 'shahiid' ? [''] : episodes;
+  const paths = isSeasonSource(group) ? [''] : episodes;
   for (const episode of paths) {
     // One after another, so the site isn't asked for everything at once
-    const season =
-      group === 'shahiid'
-        ? // eslint-disable-next-line no-await-in-loop
-          await getShahiid(rest.slice(1).join('/'), 'seasons')
-        : // eslint-disable-next-line no-await-in-loop
-          await load(`season of:${rest.join('/')}/${episode}`, () =>
-            getSeasonOf(rest.join('/'), episode),
-          );
+    const season = isSeasonSource(group)
+      ? // eslint-disable-next-line no-await-in-loop
+        await getTitle(group, rest.slice(1).join('/'), 'seasons')
+      : // eslint-disable-next-line no-await-in-loop
+        await load(`season of:${rest.join('/')}/${episode}`, () =>
+          getSeasonOf(rest.join('/'), episode),
+        );
     if (season && !seen.has(season.path)) {
       seen.add(season.path);
       if (season.malId) {

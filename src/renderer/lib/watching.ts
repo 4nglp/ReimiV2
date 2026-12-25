@@ -1,6 +1,7 @@
 import { Watching, watching } from './store';
 import { episodeLabel, safeDecode } from './text';
-import { labelOf } from '../ext/shahiid';
+import * as anizone from '../ext/anizone';
+import * as shahiid from '../ext/shahiid';
 
 /** From here on it counts as watched */
 const FINISHED = 0.8;
@@ -15,10 +16,11 @@ export const isFinished = (time: number, duration: number) =>
 export const watchPath = (key: string, path: string) =>
   `/es/${key.startsWith('movies/') ? 'movies/' : ''}${encodeURIComponent(path)}`;
 
-/** "bleach-الحلقة-29" and "shahiid:29:bleach" -> "Episode 29" */
+/** "bleach-الحلقة-29", "shahiid:29:bleach" and "anizone:29:ul5zmckr" -> "Episode 29" */
 export function episodeOf(path: string) {
-  const number = safeDecode(path).match(/^shahiid:([^:]+):/)?.[1];
-  if (number) return labelOf(number);
+  const [, site, number] =
+    safeDecode(path).match(/^(shahiid|anizone):([^:]+):/) ?? [];
+  if (site) return (site === 'anizone' ? anizone : shahiid).labelOf(number);
   const words = safeDecode(path).match(/الحلقة-.*$/)?.[0];
   return words ? episodeLabel(words.replace(/-/g, ' ')) : 'Episode';
 }

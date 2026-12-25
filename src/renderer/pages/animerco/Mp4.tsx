@@ -12,6 +12,7 @@ import ChapterCard from '../../components/reader/ChapterCard';
 import EpisodeDrawer from '../../components/player/EpisodeDrawer';
 import NextUp from '../../components/player/NextUp';
 import SettingsPanel from '../../components/player/SettingsPanel';
+import Subtitles from '../../components/player/Subtitles';
 import Timeline from '../../components/player/Timeline';
 import Video from '../../components/player/Video';
 import {
@@ -42,6 +43,7 @@ import { seasonPage, usePosters } from '../../lib/posters';
 import { getSkips } from '../../lib/skipTimes';
 import { useStill } from '../../lib/stills';
 import { prefs, watching } from '../../lib/store';
+import { Track, languageOf, pickTrack } from '../../lib/subtitles';
 import {
   episodeLabel,
   episodeNumber,
@@ -63,6 +65,7 @@ import {
   keyOf,
   pageOf,
   siteOf,
+  sourceOf,
   renews,
 } from '../../sources/anime';
 import { Opening } from '../../types';
@@ -97,13 +100,15 @@ export default function Mp4() {
   const kind = movie ? 'movies' : 'episodes';
   const navigate = useNavigate();
   const goToSeries = useGoToSeries();
-  const { volume, speed } = prefs.use();
+  const { volume, speed, ...chosen } = prefs.use();
   const progress = watching.use();
   const posterOf = usePosters();
 
   const [url, setUrl] = useState('');
   const [copies, setCopies] = useState<Copy[]>([]);
   const [server, setServer] = useState('');
+  /** What the stream can be heard in */
+  const [audios, setAudios] = useState<Track[]>([]);
   const [failed, setFailed] = useState(false);
   /** The first picture is there; until then the loading screen covers it */
   const [ready, setReady] = useState(false);
@@ -177,7 +182,12 @@ export default function Mp4() {
   // What it was opened with comes first, so it doesn't change while loading.
   const ownCover =
     opening?.coverURL || season?.posterURL || about?.coverURL || '';
-  const animerco = !t.startsWith('shahiid:');
+  const animerco = sourceOf(t) === 'animerco';
+  // Elsewhere only its page says so.
+  const film =
+    movie ||
+    series.startsWith('movies/') ||
+    !!opening?.series?.includes('/movies/');
   const cover = posterOf(
     ownCover,
     ...[
@@ -194,7 +204,7 @@ export default function Mp4() {
   const picture =
     still.src || opening?.pictureURL || about?.posterURL || opening?.coverURL;
   coverNow.current = ownCover;
-  const label = movie
+  const label = film
     ? 'Movie'
     : [episodeOf(t), name].filter(Boolean).join(' - ');
 
@@ -450,6 +460,8 @@ export default function Mp4() {
   const seek = (to: number) => {
     if (!vid.current) return;
     vid.current.currentTime = to;
+    // Kept even if one leaves before the video is there.
+    position.current.time = to;
     setTime(to);
     setEnded(false);
   };
@@ -498,6 +510,39 @@ export default function Mp4() {
     vid.current.playbackRate = speed;
   }, [volume, muted, speed, url]);
 
+  /* What is heard and read, where the stream has several */
+
+  useEffect(() => setAudios([]), [url]);
+
+  const written = copies.find((copy) => copy.label === server)?.subtitles ?? [];
+  const readable = pickTrack(written, chosen.subtitles, 'en');
+  const subtitle = chosen.subtitlesOn ? readable : undefined;
+  const audio = pickTrack(audios, chosen.audio, 'ja');
+
+  const pickSubtitles = (track?: Track) =>
+    prefs.update((all) => ({
+      ...all,
+      subtitlesOn: !!track,
+      ...(track && {
+        subtitles: { language: track.language, name: track.name },
+      }),
+    }));
+  const pickAudio = (track?: Track) =>
+    track &&
+    prefs.update((all) => ({
+      ...all,
+      audio: { language: track.language, name: track.name },
+    }));
+
+  const toggleSubtitles = () => {
+    if (!readable) {
+      flash('No subtitles', 'to turn on or off', 1500);
+      return;
+    }
+    prefs.update((all) => ({ ...all, subtitlesOn: !subtitle }));
+    flash(subtitle ? 'Off' : languageOf(readable.language), 'Subtitles');
+  };
+
   const skipAhead = () => {
     if (offerNext) open(next);
     else if (skip) seek(skip.end);
@@ -544,6 +589,7 @@ export default function Mp4() {
       ArrowDown: () => changeVolume(volume - 0.1),
       KeyS: () => changeVolume(volume - 0.1),
       KeyM: toggleMute,
+      KeyC: toggleSubtitles,
     }),
   };
   const handlers = useRef({
@@ -635,7 +681,7 @@ export default function Mp4() {
       return (
         <div className="mx-auto flex h-full max-w-3xl flex-col justify-center px-8">
           <Message
-            title={`This ${movie ? 'movie' : 'episode'} can't be played here`}
+            title={`This ${film ? 'movie' : 'episode'} can't be played here`}
             action={
               <div className="flex gap-3">
                 <a
@@ -722,6 +768,8 @@ export default function Mp4() {
             className="h-full w-full bg-black"
             autoPlay
             preload="auto"
+            audio={audio}
+            onAudios={setAudios}
             onClick={togglePlay}
             onDoubleClick={toggleFullscreen}
             onTimeUpdate={(e) => {
@@ -770,6 +818,16 @@ export default function Mp4() {
           />
         )}
 
+        {url && ready && subtitle && (
+          <Subtitles
+            key={subtitle.url}
+            video={vid}
+            url={subtitle.url}
+            raised={showBottom}
+            onFail={() => flash('Subtitles', "couldn't be loaded", 2500)}
+          />
+        )}
+
         <div
           className={`pointer-events-none absolute inset-0 overflow-hidden bg-black transition-opacity duration-500 ease-out ${ready ? 'opacity-0' : ''}`}
         >
@@ -810,8 +868,8 @@ export default function Mp4() {
                   )}
                 </>
               }
-              above={<bdi>{movie ? 'Movie' : shownTitle}</bdi>}
-              heading={<bdi>{movie ? shownTitle : episodeOf(t)}</bdi>}
+              above={<bdi>{film ? 'Movie' : shownTitle}</bdi>}
+              heading={<bdi>{film ? shownTitle : episodeOf(t)}</bdi>}
               name={name}
             >
               <span
@@ -1016,6 +1074,12 @@ export default function Mp4() {
           onServer={pick}
           speed={speed}
           onSpeed={embedded ? undefined : setSpeed}
+          audio={{ list: audios, current: audio, onPick: pickAudio }}
+          subtitles={{
+            list: written,
+            current: subtitle,
+            onPick: pickSubtitles,
+          }}
           onClose={closeSettings}
         />
       )}

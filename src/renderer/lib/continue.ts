@@ -13,7 +13,7 @@ import {
 } from './store';
 import { chapterLabel, percent, safeDecode, splitChapterTitle } from './text';
 import { episodeOf, isFinished, playTime, upNext, watchPath } from './watching';
-import { isAnimeSource, pageOf } from '../sources/anime';
+import { isAnimeSource, isSeasonSource, pageOf } from '../sources/anime';
 import { isNovel } from '../sources/manga';
 import { Opening } from '../types';
 
@@ -135,7 +135,7 @@ function watchingOn(
     title: item.title,
     coverURL: coverURL || picture,
     wide: !coverURL,
-    label: key.startsWith('movies/') ? 'Movie' : episodeOf(path),
+    label: /(^|\/)movies\//.test(key) ? 'Movie' : episodeOf(path),
     newest: item.newest,
     position:
       duration && !caughtUp ? `${playTime(time)} / ${playTime(duration)}` : '',
@@ -209,7 +209,7 @@ export function usePlaces() {
       const key = `${source}/${slug}`;
       return read[key] && readingOn([key, read[key]], posterOf);
     }
-    if (source === 'shahiid') {
+    if (isSeasonSource(source)) {
       const key = `${source}/${kind}/${slug}`;
       return seen[key] && watchingOn([key, seen[key]], posterOf);
     }

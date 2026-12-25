@@ -29,7 +29,7 @@ import TopBar from './components/TopBar';
 import SearchPage from './pages/animerco/AnimeRcoSearchResults';
 import Animes from './pages/animerco/Animes';
 import Movies from './pages/animerco/Movies';
-import Seasons, { ShahiidPage } from './pages/animerco/Season';
+import Seasons, { TitleOf } from './pages/animerco/Season';
 import Mp4 from './pages/animerco/Mp4';
 import Home from './pages/manga/Home';
 import Details from './pages/manga/Details';
@@ -127,6 +127,23 @@ function AppRoutes() {
             <Route path="/animerco/seasons/:s" element={<Seasons />} />
             <Route path="/es/:t" element={<Mp4 />} />
             <Route path="/es/movies/:t" element={<Mp4 />} />
+            {/* AniZone */}
+            <Route
+              path="/anizone"
+              element={<AnimeHome key="anizone" source="anizone" />}
+            />
+            <Route
+              path="/anizone/search"
+              element={<SearchPage source="anizone" />}
+            />
+            <Route
+              path="/anizone/seasons/:a"
+              element={<TitleOf source="anizone" kind="seasons" />}
+            />
+            <Route
+              path="/anizone/movies/:a"
+              element={<TitleOf source="anizone" kind="movies" />}
+            />
             {/* Shahiid */}
             <Route
               path="/shahiid"
@@ -138,11 +155,11 @@ function AppRoutes() {
             />
             <Route
               path="/shahiid/seasons/:a"
-              element={<ShahiidPage kind="seasons" />}
+              element={<TitleOf source="shahiid" kind="seasons" />}
             />
             <Route
               path="/shahiid/movies/:a"
-              element={<ShahiidPage kind="movies" />}
+              element={<TitleOf source="shahiid" kind="movies" />}
             />
             {/* Manga */}
             <Route path="/:s" element={<Home />} />

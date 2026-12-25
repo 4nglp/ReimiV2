@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AniListMedia } from './anilist';
 import type { AniListAnime } from './anilistAnime';
+import type { Wanted } from './subtitles';
 import type { Title } from '../types';
 
 /** A localStorage key that components can subscribe to. */
@@ -233,6 +234,10 @@ export type Prefs = {
   /** 0 to 1 */
   volume: number;
   speed: number;
+  /** The language chosen last, and what the track was called */
+  audio: Wanted;
+  subtitles: Wanted;
+  subtitlesOn: boolean;
   /** Whether the Discord profile shows what is watched and read */
   discord: boolean;
   /** Whether AniList is told what is finished */
@@ -256,6 +261,9 @@ const defaultPrefs: Prefs = {
   playerFullscreen: true,
   volume: 1,
   speed: 1,
+  audio: { language: 'ja', name: '' },
+  subtitles: { language: 'en', name: '' },
+  subtitlesOn: true,
   discord: true,
   track: true,
   catchUp: true,

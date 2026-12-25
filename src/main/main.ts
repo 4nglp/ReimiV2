@@ -305,6 +305,27 @@ app
       },
     );
 
+    // AniZone only gives the next page of a list to the visitor who has the
+    // first one, which it knows by its cookie. Coming from our page, that
+    // would neither be kept nor sent.
+    session.defaultSession.webRequest.onHeadersReceived(
+      { urls: ['https://anizone.to/*'] },
+      ({ responseHeaders = {} }, callback) =>
+        callback({
+          responseHeaders: Object.fromEntries(
+            Object.entries(responseHeaders).map(([name, values]) => [
+              name,
+              name.toLowerCase() === 'set-cookie'
+                ? values.map(
+                    (cookie) =>
+                      `${cookie.replace(/;\s*(?:samesite=\w+|secure)/gi, '')}; SameSite=None; Secure`,
+                  )
+                : values,
+            ]),
+          ),
+        }),
+    );
+
     protocol.handle('reimi-video', async ({ url, headers }) => {
       const address = new URL(url).searchParams.get('of') ?? '';
       if (!/^https?:/.test(address)) return new Response(null, { status: 400 });

@@ -11,6 +11,7 @@ import { animeSources } from '../../sources/anime';
 const sourcesOf = ({ type }: Title) =>
   type === 'ANIME'
     ? [
+        ['anizone', animeSources.anizone],
         ['shahiid', animeSources.shahiid],
         ['animerco', animeSources.animerco],
       ]

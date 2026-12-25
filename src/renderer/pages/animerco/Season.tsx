@@ -15,10 +15,12 @@ import { episodeLabel, safeDecode } from '../../lib/text';
 import { playTime, resumeTime, upNext, watchPath } from '../../lib/watching';
 import {
   AnimeSeason,
+  SeasonKind,
+  SeasonSource,
   animeSources,
   getSeason,
-  getShahiid,
-  getShahiidAbout,
+  getTitle,
+  getTitleAbout,
 } from '../../sources/anime';
 import { Opening } from '../../types';
 
@@ -121,27 +123,27 @@ function EpisodesSkeleton() {
   );
 }
 
-/** `shahiid` says what kind of page it is there */
+/** Without a `source`, one of Animerco's seasons */
 export function SeasonPage({
   path,
-  shahiid,
+  source,
+  kind = 'seasons',
 }: {
   path: string;
-  shahiid?: 'seasons' | 'movies';
+  source?: SeasonSource;
+  kind?: SeasonKind;
 }) {
   const { pathname } = useLocation();
   const all = watching.use();
   const { data, error, retry } = useLoad(
-    shahiid
-      ? `details:shahiid/${shahiid}/${path}`
-      : `details:animerco/seasons/${path}`,
-    () => (shahiid ? getShahiid(path, shahiid) : getSeason(path)),
+    `details:${source ?? 'animerco'}/${kind}/${path}`,
+    () => (source ? getTitle(source, path, kind) : getSeason(path)),
   );
 
   // Hundreds of episodes take a while; the rest needn't wait for them.
   const about = useLoad(
-    shahiid === 'seasons' && !data ? `about:shahiid/${path}` : null,
-    () => getShahiidAbout(path, 'seasons'),
+    source && kind === 'seasons' && !data ? `about:${source}/${path}` : null,
+    () => getTitleAbout(source!, path, 'seasons'),
   );
 
   const key = data?.key ?? '';
@@ -155,10 +157,7 @@ export function SeasonPage({
   if (error) {
     return (
       <div className="px-8">
-        <LoadError
-          source={animeSources[shahiid ? 'shahiid' : 'animerco']}
-          retry={retry}
-        />
+        <LoadError source={animeSources[source ?? 'animerco']} retry={retry} />
       </div>
     );
   }
@@ -176,10 +175,10 @@ export function SeasonPage({
         path: safeDecode(pathname),
       }}
       // A series with one season shows it on its own page.
-      alsoAt={shahiid ? [] : [`/animerco/seasons/${safeDecode(path)}`]}
+      alsoAt={source ? [] : [`/animerco/seasons/${safeDecode(path)}`]}
       bannerURL={shown.bannerURL}
       altTitle={shown.altTitle}
-      facts={shahiid === 'movies' ? movieFacts(shown) : factsOf(shown)}
+      facts={kind === 'movies' ? movieFacts(shown) : factsOf(shown)}
       tags={shown.genres}
       description={shown.description}
       anilistURL={anilistPage('anime', shown.id)}
@@ -188,7 +187,7 @@ export function SeasonPage({
           <WatchButton
             episode={episode}
             going={going}
-            movie={shahiid === 'movies'}
+            movie={kind === 'movies'}
             title={shown.title}
             coverURL={shown.posterURL}
             series={pathname}
@@ -197,7 +196,7 @@ export function SeasonPage({
       }
     >
       {!data && <EpisodesSkeleton />}
-      {data && shahiid !== 'movies' && (
+      {data && kind !== 'movies' && (
         <Episodes
           key={path}
           eps={data.eps}
@@ -213,9 +212,16 @@ export function SeasonPage({
   );
 }
 
-export function ShahiidPage({ kind }: { kind: 'seasons' | 'movies' }) {
+/** A page of a site where each season is a title of its own */
+export function TitleOf({
+  source,
+  kind,
+}: {
+  source: SeasonSource;
+  kind: SeasonKind;
+}) {
   const { a = '' } = useParams();
-  return <SeasonPage key={a} path={a} shahiid={kind} />;
+  return <SeasonPage key={a} path={a} source={source} kind={kind} />;
 }
 
 export default function Seasons() {

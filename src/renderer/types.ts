@@ -105,6 +105,17 @@ export type Opening = {
   series?: string;
 };
 
+/** What is said, as text over the video */
+export type Subtitle = {
+  /** "English (US) (CC)" */
+  name: string;
+  /** "en", "es-419" */
+  language: string;
+  url: string;
+  /** Only what is written in the picture, for those who follow the words */
+  signs: boolean;
+};
+
 /** A title as AniList has it */
 export type Title = {
   id: number;

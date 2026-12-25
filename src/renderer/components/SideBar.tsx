@@ -11,6 +11,7 @@ import { useGiven } from '../lib/given';
 import { favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
 import { useAvatar } from '../lib/profile';
+import { animeSources } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 /** The language a source is translated into */
@@ -148,6 +149,9 @@ export default function SideBar() {
           </Item>
 
           <Section title="Anime">
+            <Item to="/anizone" note={ENGLISH}>
+              {animeSources.anizone}
+            </Item>
             <Item to="/shahiid" note={ARABIC}>
               Shahiid
             </Item>

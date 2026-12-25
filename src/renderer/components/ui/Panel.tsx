@@ -35,6 +35,26 @@ export type Shortcut = {
   keys: string[][];
 };
 
+/** Of a page behind a row: its name, and back to the others */
+export function PanelHead({
+  name,
+  onBack,
+}: {
+  name: string;
+  onBack: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onBack}
+      className={`${ROW} mb-1 font-semibold`}
+    >
+      {name}
+      <span className="ms-auto text-sm font-normal text-muted">Back</span>
+    </button>
+  );
+}
+
 function Shortcuts({
   groups,
   hint,
@@ -46,14 +66,7 @@ function Shortcuts({
 }) {
   return (
     <section aria-label="Shortcuts">
-      <button
-        type="button"
-        onClick={onBack}
-        className={`${ROW} mb-1 font-semibold`}
-      >
-        Shortcuts
-        <span className="ms-auto text-sm font-normal text-muted">Back</span>
-      </button>
+      <PanelHead name="Shortcuts" onBack={onBack} />
       {groups.map((group) => (
         <dl
           key={group[0].what}
@@ -127,6 +140,7 @@ export default function Panel({
   at,
   shortcuts,
   hint = '',
+  view = '',
   onClose,
   children,
 }: {
@@ -135,6 +149,8 @@ export default function Panel({
   shortcuts?: Shortcut[][];
   /** Said under the shortcuts */
   hint?: string;
+  /** Which page it shows, as each has its own height */
+  view?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -153,7 +169,7 @@ export default function Panel({
       origin: `${at.x - left}px ${above ? '100%' : '0'}`,
     });
     ref.current!.focus();
-  }, [at, helping]);
+  }, [at, helping, view]);
 
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {

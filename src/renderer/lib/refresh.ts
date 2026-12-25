@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getSeasonOf } from '../sources/anime';
+import { getSeasonOf, isSeasonSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 import { catchUpAnime, catchUpManga } from './catchUp';
 import { load } from './load';
@@ -13,7 +13,7 @@ async function refresh(key: string) {
   const [group, ...rest] = key.split('/');
   const path = rest.join('/');
   if (group === 'movies') return;
-  if (group === 'animes' || group === 'shahiid') {
+  if (group === 'animes' || isSeasonSource(group)) {
     const { path: episode } = watching.get()[key];
     const season = await load(`season of:${path}/${episode}`, () =>
       getSeasonOf(path, episode),

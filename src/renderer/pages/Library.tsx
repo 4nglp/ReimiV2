@@ -272,6 +272,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
             '3asq',
             'despair-novels',
             'kolnovel',
+            'anizone',
             'animerco',
             'shahiid',
           ].map((source) => (

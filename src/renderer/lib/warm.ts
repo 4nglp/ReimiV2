@@ -1,5 +1,10 @@
 import { load } from './load';
-import { getFeatured, getLatest, getShahiidFeatured } from '../sources/anime';
+import {
+  getAniZoneFeatured,
+  getFeatured,
+  getLatest,
+  getShahiidFeatured,
+} from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
 /** What the sources' pages open with, under the names they load it by */
@@ -9,6 +14,7 @@ const lists: [string, () => Promise<unknown>][] = [
   ['latest:despair-novels/1', () => mangaSources['despair-novels'].latest(1)],
   ['latest:kolnovel/1', () => mangaSources.kolnovel.latest(1)],
   ['latest:3asq/1', () => mangaSources['3asq'].latest(1)],
+  ['latest:anizone/1', () => getLatest('anizone', 1)],
   ['latest:shahiid/1', () => getLatest('shahiid', 1)],
   ['latest:animerco/1', () => getLatest('animerco', 1)],
 ];
@@ -18,6 +24,7 @@ const banners: [string, () => Promise<unknown>][] = [
   ['pinned:despair-novels', mangaSources['despair-novels'].pinned],
   ['pinned:despair', mangaSources.despair.pinned],
   ['pinned:3asq', mangaSources['3asq'].pinned],
+  ['featured:anizone', getAniZoneFeatured],
   ['featured:shahiid', getShahiidFeatured],
   ['featured:animerco', getFeatured],
   // Looks up all of its titles by name, which leaves the least for others.

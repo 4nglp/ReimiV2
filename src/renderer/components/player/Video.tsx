@@ -1,6 +1,7 @@
 import Hls from 'hls.js';
 import { VideoHTMLAttributes, forwardRef, useEffect, useRef } from 'react';
 import piecesAhead from '../../lib/piecesAhead';
+import { Track } from '../../lib/subtitles';
 import { IN_PARALLEL } from '../../lib/videoHosts';
 
 const isStream = (src: string) => /\.m3u8([?#]|$)/.test(src);
@@ -18,6 +19,9 @@ type VideoProps = VideoHTMLAttributes<HTMLVideoElement> & {
   src: string;
   /** Only jumps around, so it downloads no more than the picture it is at */
   preview?: boolean;
+  /** Which of those `onAudios` told of; the stream's own choice before that */
+  audio?: Track;
+  onAudios?: (tracks: Track[]) => void;
 };
 
 /**
@@ -26,9 +30,12 @@ type VideoProps = VideoHTMLAttributes<HTMLVideoElement> & {
  * called, as it is for a file.
  */
 const Video = forwardRef<HTMLVideoElement, VideoProps>(
-  ({ src, preview = false, ...props }, ref) => {
+  ({ src, preview = false, audio, onAudios, ...props }, ref) => {
     const own = useRef<HTMLVideoElement | null>(null);
     const stream = isStream(src);
+    const playing = useRef<Hls | null>(null);
+    const tell = useRef(onAudios);
+    tell.current = onAudios;
 
     useEffect(() => {
       const el = own.current;
@@ -56,9 +63,15 @@ const Video = forwardRef<HTMLVideoElement, VideoProps>(
           : { backBufferLength: 60 }),
         ...(ahead && { fLoader: ahead.Loader }),
       });
-      if (slow) {
+      playing.current = hls;
+      hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_, { audioTracks }) =>
+        tell.current?.(
+          audioTracks.map(({ name, lang = '' }) => ({ name, language: lang })),
+        ),
+      );
+      if (slow || preview) {
         // One connection says nothing about the speed, so it isn't left to
-        // hls.js to pick the quality.
+        // hls.js to pick the quality. The preview needs no more than a little.
         hls.on(Hls.Events.MANIFEST_PARSED, (_, { levels }) => {
           const heights = levels.map(({ height }) => height);
           const best = Math.max(...heights);
@@ -81,10 +94,21 @@ const Video = forwardRef<HTMLVideoElement, VideoProps>(
       hls.loadSource(src.replace(IN_PARALLEL, ''));
       hls.attachMedia(el);
       return () => {
+        playing.current = null;
         hls.destroy();
         ahead?.stop();
       };
     }, [src, stream, preview]);
+
+    const wanted = audio && `${audio.language}/${audio.name}`;
+    useEffect(() => {
+      const hls = playing.current;
+      if (!hls || !wanted) return;
+      const at = hls.audioTracks.findIndex(
+        ({ name, lang }) => `${lang}/${name}` === wanted,
+      );
+      if (at >= 0 && at !== hls.audioTrack) hls.audioTrack = at;
+    }, [wanted]);
 
     return (
       // eslint-disable-next-line jsx-a11y/media-has-caption

@@ -226,7 +226,15 @@ export async function findSeasons(ids: (number | null)[]): Promise<Answer> {
 }
 
 /** A season as its site has it; `eps` is empty while a long list loads. */
-export type Listed = { title: string; malId: number | null; eps: unknown[] };
+export type Listed = {
+  title: string;
+  malId: number | null;
+  eps: unknown[];
+  /** What else it is called there */
+  also?: string[];
+  /** When it came out, where the site says it */
+  year?: number;
+};
 
 const NUMBERS: Record<string, string> = {
   zero: '0',
@@ -241,6 +249,7 @@ const nameKey = (name: string) =>
   normalize(
     name
       .toLowerCase()
+      .replace(/×/g, 'x')
       .replace(/\b(\d+)(?:st|nd|rd|th)\b/g, '$1')
       .replace(/\bseason\b/g, ' ')
       .replace(/\b(?:zero|ii|iii|iv|v)\b/g, (n) => NUMBERS[n]),
@@ -287,27 +296,104 @@ export function pickSeason<
   return best?.media ?? null;
 }
 
+/** "Spy x Family (2023)" is one of several seasons called Spy x Family. */
+const YEAR = /\s*\(((?:19|20)\d\d)(?:\s+(\d) cour)?\)$/i;
+
+const LATER =
+  /[\s:–-]+(?:\d+(?:st|nd|rd|th) (?:season|cour)|(?:season|part|cour) \d+|ii|iii|iv|v|\d+)$/i;
+
+/** What a season is called without its number, or the number of its part */
+function seriesNames(name: string) {
+  const names: string[] = [];
+  let rest = name;
+  while (LATER.test(rest)) {
+    rest = rest.replace(LATER, '');
+    names.push(nameKey(rest));
+  }
+  return names;
+}
+
+const yearsOf = ({
+  seasonYear,
+  startDate,
+}: Pick<Media, 'seasonYear' | 'startDate'>) =>
+  [seasonYear, startDate.year].filter((year) => year !== undefined);
+
+/**
+ * The same for a site that says when a season came out. Some name later
+ * seasons by the year only: those are the one of that year with a number after
+ * the same name, and none if that could be several.
+ */
+export function pickDated<
+  T extends Pick<
+    Media,
+    'title' | 'synonyms' | 'episodes' | 'seasonYear' | 'startDate'
+  >,
+>({ title, also = [], year, eps }: Omit<Listed, 'malId'>, candidates: T[]) {
+  const names = [title, ...also];
+  const near = year
+    ? candidates.filter((media) =>
+        yearsOf(media).some((other) => Math.abs(other - year) <= 1),
+      )
+    : candidates;
+  const exact = names
+    .map((name) => pickSeason(name, eps.length, near))
+    .find((media) => media);
+  if (exact) return exact;
+
+  const dated = names.flatMap((name) => {
+    const [, said, cour] = name.match(YEAR) ?? [];
+    return said ? { key: nameKey(name.replace(YEAR, '')), said, cour } : [];
+  });
+  // Two searches can find the same one.
+  const once = new Map(
+    near.map((media) => [`${media.title.romaji} ${yearsOf(media)}`, media]),
+  );
+  const later = [...once.values()].filter((media) =>
+    dated.some(
+      ({ key, said }) =>
+        yearsOf(media).includes(Number(said)) &&
+        [media.title.romaji, media.title.english, ...media.synonyms].some(
+          (name) => name && seriesNames(name).includes(key),
+        ),
+    ),
+  );
+  const inParts = ({ title: { romaji, english } }: T) =>
+    /\b(?:part|cour) [2-9]\b|\b[2-9]nd cour\b/i.test(`${romaji} ${english}`);
+  const fitting = later.filter((media) => inParts(media) === !!dated[0]?.cour);
+  const [best, other] = fitting.length ? fitting : later;
+  if (!other) return best ?? null;
+  const sized = later.filter(({ episodes }) => episodes === eps.length);
+  return sized.length === 1 ? sized[0] : null;
+}
+
 /** AniList needs the words split as it has them, so the first few go too. */
 const termsOf = (title: string) => [
   ...new Set([title, title.split(/\s+/).slice(0, 4).join(' ')]),
 ];
 
+const nameOf = ({ title, year }: Listed) =>
+  year ? `name:${title}:${year}` : `name:${title}`;
+
 /**
  * Seasons by their number, or by their names where the site doesn't say it:
- * Shahiid's older pages. Only among anime, never the manga or novel.
+ * AniZone's, and Shahiid's older pages. Only among anime, never the manga or novel.
  */
 export async function findListed(list: (Listed | null)[]): Promise<Answer> {
-  const keyOf = ({ title }: Listed) => `name:${title}`;
   const unnumbered = list.flatMap((season) =>
     season && !season.malId && season.title ? season : [],
   );
   const unknown = unnumbered.filter(
-    (season) => saved(keyOf(season)) === undefined,
+    (season) => saved(nameOf(season)) === undefined,
   );
   const byName = async () => {
     if (!unknown.length) return true;
     const searches = unknown.flatMap(({ title }, i) =>
-      termsOf(title).map((term, n) => ({ name: `r${i}_${n}`, i, term })),
+      termsOf(title.replace(YEAR, '')).map((term, n) => ({
+        name: `r${i}_${n}`,
+        i,
+        term,
+      })),
     );
     try {
       const data = await askAniList<Record<string, { media: Media[] }>>(
@@ -325,12 +411,8 @@ export async function findListed(list: (Listed | null)[]): Promise<Answer> {
             const candidates = searches
               .filter((search) => search.i === i)
               .flatMap(({ name }) => data[name].media);
-            const match = pickSeason(
-              season.title,
-              season.eps.length,
-              candidates,
-            );
-            return [keyOf(season), match && toAnime(match)];
+            const match = pickDated(season, candidates);
+            return [nameOf(season), match && toAnime(match)];
           }),
         ),
       );
@@ -348,10 +430,37 @@ export async function findListed(list: (Listed | null)[]): Promise<Answer> {
     found: list.map(
       (season, i) =>
         numbered.found[i] ??
-        (season && !season.malId ? (saved(keyOf(season)) ?? null) : null),
+        (season && !season.malId ? (saved(nameOf(season)) ?? null) : null),
     ),
     complete: numbered.complete && named,
   };
+}
+
+/** How many of those most watched at the moment are looked through */
+const POPULAR = 50;
+
+/**
+ * Those of the list that are the most popular now, best first, in one request.
+ * Rejects when AniList can't be reached.
+ */
+export async function findPopular<T extends Listed>(
+  list: T[],
+): Promise<{ season: T; media: AniListAnime }[]> {
+  const data = await askAniList<{ Page: { media: Media[] } }>(
+    `query { Page(perPage: ${POPULAR}) { media(type: ANIME, sort: TRENDING_DESC, isAdult: false, format_not: MUSIC) { ${FIELDS} } } }`,
+    {},
+  );
+  const chosen = new Map<T, Media>();
+  data.Page.media.forEach((media) => {
+    const season = list.find((one) => pickDated(one, [media]));
+    if (season && !chosen.has(season)) chosen.set(season, media);
+  });
+  const found = [...chosen].map(([season, media]) => ({
+    season,
+    media: toAnime(media),
+  }));
+  keep(new Map(found.map(({ season, media }) => [nameOf(season), media])));
+  return found;
 }
 
 /** "One Piece Movie 13 : Gold" -> "One Piece: Gold" */

@@ -1,4 +1,5 @@
 import * as animerco from '../ext/animerco';
+import * as anizone from '../ext/anizone';
 import { Copy, Ep, Episode, Season } from '../ext/animerco/types';
 import * as shahiid from '../ext/shahiid';
 import {
@@ -6,6 +7,7 @@ import {
   findMovie,
   findMovieOf,
   findListed,
+  findPopular,
   Listed,
 } from '../lib/anilistAnime';
 import { normalize } from '../lib/anilist';
@@ -25,14 +27,25 @@ import {
  * episode's path tells which site it is from, so only this file has to know.
  */
 
-export type AnimeSource = 'animerco' | 'shahiid';
+export type AnimeSource = 'anizone' | 'animerco' | 'shahiid';
 /** By the first part of their pages' addresses */
 export const animeSources: Record<AnimeSource, string> = {
+  anizone: 'AniZone',
   animerco: 'Animerco',
   shahiid: 'Shahiid',
 };
 export const isAnimeSource = (source: string): source is AnimeSource =>
   source in animeSources;
+
+/**
+ * Where each season is a title of its own, and so is a movie: their pages are
+ * `/<source>/seasons/<path>` and `/<source>/movies/<path>`, and `watching` has
+ * them under the same names.
+ */
+export type SeasonSource = Exclude<AnimeSource, 'animerco'>;
+export const isSeasonSource = (source: string): source is SeasonSource =>
+  isAnimeSource(source) && source !== 'animerco';
+export type SeasonKind = 'seasons' | 'movies';
 
 export type AnimeInfo = Partial<AniListAnime> & {
   title: string;
@@ -206,26 +219,105 @@ async function describe(
   );
 }
 
-/** All but its episodes, to show while a long list of them loads */
-export const getShahiidAbout = async (path: string, kind: shahiid.Kind) =>
-  describe(path, kind, await shahiid.getAnime(path, kind, false));
+/** What AniList is asked for: its names are in Japanese, and so is the search */
+const listedFrom = ({
+  romaji,
+  title,
+  year,
+  eps,
+}: Pick<
+  anizone.AniZoneAnime,
+  'romaji' | 'title' | 'year' | 'eps'
+>): Listed => ({
+  title: romaji || title,
+  also: [title],
+  year,
+  malId: null,
+  eps,
+});
 
-/** Each season is a title of its own there, and so is a movie */
-export async function getShahiid(path: string, kind: shahiid.Kind) {
-  // First, as a long list slows down everything asked for with it. What it
-  // finds is kept, so it isn't asked for twice.
-  await load(`about:shahiid/${path}`, () => getShahiidAbout(path, kind));
-  return describe(path, kind, await scrapeShahiid(path, kind));
+function fromAniZone(
+  path: string,
+  anime: anizone.AniZoneAnime,
+  media: AniListAnime | null,
+  art: Artwork = {},
+): AnimeSeason {
+  const movie = anime.kind === 'movies';
+  return {
+    ...withAniList({ ...anime, bannerURL: art.fanart ?? '' }, media),
+    ...(movie && { type: 'Movie' }),
+    aired: media?.aired || String(anime.year ?? ''),
+    // Its own come first; ani.zip has them for more of the series.
+    names: { ...namesFrom(art, media?.names), ...anime.names },
+    path,
+    key: `anizone/${anime.kind}/${path}`,
+    eps: anime.eps,
+    malId: media?.malId ?? null,
+  };
 }
 
-const shahiidHome = (episode: string) =>
-  load(`home of:${episode}`, () => shahiid.homeOf(episode));
+async function describeAniZone(path: string, anime: anizone.AniZoneAnime) {
+  const { media, art, complete } = await lookUp(listedFrom(anime));
+  if (media || anime.kind !== 'movies' || !anime.year) {
+    return whole(fromAniZone(path, anime, media, art ?? {}), complete && !!art);
+  }
+  // Matched less strictly, which is enough to show but not to tell AniList.
+  const film = await findMovieOf([anime.romaji, anime.title], anime.year);
+  return whole(
+    {
+      ...fromAniZone(path, anime, film.found[0]),
+      malId: null,
+    },
+    complete && film.complete,
+  );
+}
+
+/** All but its episodes, to show while a long list of them loads */
+export const getTitleAbout = async (
+  source: SeasonSource,
+  path: string,
+  kind: SeasonKind,
+) =>
+  source === 'anizone'
+    ? describeAniZone(path, await anizone.getAnime(path, false))
+    : describe(path, kind, await shahiid.getAnime(path, kind, false));
+
+/** A season or a movie, on a site where each is a title of its own */
+export async function getTitle(
+  source: SeasonSource,
+  path: string,
+  kind: SeasonKind,
+) {
+  // First, as a long list slows down everything asked for with it. What it
+  // finds is kept, so it isn't asked for twice.
+  await load(`about:${source}/${path}`, () =>
+    getTitleAbout(source, path, kind),
+  );
+  return source === 'anizone'
+    ? describeAniZone(
+        path,
+        await load(`scraped:anizone/${path}`, () => anizone.getAnime(path)),
+      )
+    : describe(path, kind, await scrapeShahiid(path, kind));
+}
+
+const sites = { anizone, shahiid };
+
+/** Which site an episode is from */
+export function sourceOf(episode: string): AnimeSource {
+  if (anizone.isAniZone(episode)) return 'anizone';
+  return shahiid.isShahiid(episode) ? 'shahiid' : 'animerco';
+}
+
+const homeOf = (source: SeasonSource, episode: string) =>
+  load(`home of:${episode}`, () => sites[source].homeOf(episode));
 
 /** The season an episode is in, which its own page doesn't say */
 export async function getSeasonOf(series: string, episode: string) {
-  if (shahiid.isShahiid(episode)) {
-    const { path, kind } = await shahiidHome(episode);
-    return getShahiid(path, kind);
+  const source = sourceOf(episode);
+  if (source !== 'animerco') {
+    const { path, kind } = await homeOf(source, episode);
+    return getTitle(source, path, kind);
   }
   const { seasons } = await load(`scraped:animerco/animes/${series}`, () =>
     animerco.getAnimes(series),
@@ -323,7 +415,7 @@ export type LatestEpisode = Pick<Ep, 'title' | 'path' | 'coverURL'> & {
   caption: string;
 };
 
-/** Animerco's own number; Shahiid's long pages are divided into as many */
+/** Animerco's own number; Shahiid's long pages are divided into as many. */
 export const EPISODES_PER_PAGE = 20;
 
 /** The first season goes without saying */
@@ -344,6 +436,15 @@ export async function getLatest(
       caption: captionOf(episode),
     }));
   }
+  if (source === 'anizone') {
+    const episodes = await anizone.getLatestEpisodes(page);
+    return episodes.map(({ title, path, coverURL, label }) => ({
+      title,
+      path,
+      coverURL,
+      caption: label,
+    }));
+  }
   const from = (page - 1) * EPISODES_PER_PAGE;
   const to = from + EPISODES_PER_PAGE;
   const size = shahiid.LATEST_ON_PAGE;
@@ -362,6 +463,62 @@ export async function getLatest(
     .flatMap((episode) =>
       episode ? { ...episode, caption: episode.label } : [],
     );
+}
+
+/** The newest episodes of about two weeks, which is all that is being shown */
+const LATEST_PARTS = [1, 2, 3, 4];
+
+/**
+ * AniZone doesn't say what is popular, but AniList does: of what came out there
+ * lately, that which is watched most at the moment.
+ */
+export async function getAniZoneFeatured(): Promise<AnimeSeason[]> {
+  const parts = await Promise.all(LATEST_PARTS.map(anizone.getLatestEpisodes));
+  const newest = new Map<string, anizone.AniZoneEpisode>();
+  parts.flat().forEach((episode) => {
+    if (!newest.has(episode.anime)) newest.set(episode.anime, episode);
+  });
+  const list = [...newest.values()].map((episode) => ({
+    ...listedFrom({ ...episode, eps: [] }),
+    episode,
+  }));
+  const popular = await findPopular(list).catch((error) => {
+    console.error(error);
+    return null;
+  });
+  // Without AniList, what the site itself added last
+  if (!popular?.length) {
+    const entries = await anizone.getNewest();
+    return markIncomplete(
+      entries.slice(0, MAX_FEATURED).map((entry) => ({
+        title: entry.title,
+        posterURL: entry.posterURL,
+        description: '',
+        genres: [],
+        type: entry.type,
+        aired: String(entry.year ?? ''),
+        path: entry.path,
+        key: `anizone/${entry.kind}/${entry.path}`,
+        eps: [],
+      })),
+    );
+  }
+  return popular.slice(0, MAX_FEATURED).map(({ season, media }) => ({
+    ...media,
+    title: season.episode.title,
+    // Its page has the site's own.
+    posterURL: media.cover ?? '',
+    bannerURL: media.banner,
+    path: season.episode.anime,
+    key: `anizone/seasons/${season.episode.anime}`,
+    eps: [
+      {
+        title: season.episode.label,
+        path: season.episode.path,
+        coverURL: season.episode.coverURL,
+      },
+    ],
+  }));
 }
 
 /** What Shahiid puts forward */
@@ -423,6 +580,17 @@ export const findAnime = (
       if (normalize(title) === wanted) return 0;
       return note.startsWith('Movie') ? 2 : 1;
     };
+    if (source === 'anizone') {
+      const entries = await anizone.getResults(query);
+      return entries
+        .map(({ kind, path, title, posterURL, type, year }) => ({
+          to: `/anizone/${kind}/${encodeURIComponent(path)}`,
+          title,
+          posterURL,
+          note: [type, year].filter(Boolean).join(', '),
+        }))
+        .sort((a, b) => rank(a) - rank(b));
+    }
     if (source === 'shahiid') {
       const entries = await shahiid.getResults(query);
       return entries
@@ -466,26 +634,34 @@ export async function findStill(episode: string) {
 type Kind = 'episodes' | 'movies';
 
 /** What the progress of an episode's series is kept under */
-export const keyOf = (episode: string, series: string) =>
-  shahiid.isShahiid(episode) ? `shahiid/${series}` : `animes/${series}`;
+export function keyOf(episode: string, series: string) {
+  const source = sourceOf(episode);
+  return source === 'animerco' ? `animes/${series}` : `${source}/${series}`;
+}
 
 /** The page of what `watching` keeps under a key */
 export const pageOf = (key: string) =>
-  key.startsWith('shahiid/') ? `/${key}` : `/animerco/${key}`;
+  isSeasonSource(key.split('/')[0]) ? `/${key}` : `/animerco/${key}`;
 
-export const getCopies = (episode: string, kind: Kind) =>
-  shahiid.isShahiid(episode)
-    ? shahiid.getCopies(episode)
-    : animerco.getCopies(episode, kind);
+export function getCopies(episode: string, kind: Kind) {
+  const source = sourceOf(episode);
+  return source === 'animerco'
+    ? animerco.getCopies(episode, kind)
+    : sites[source].getCopies(episode);
+}
 
 /** Whether new copies are uploaded once the old ones are found to be gone */
 export const renews = async (episode: string) =>
   shahiid.isShahiid(episode) && shahiid.renews(episode);
 
 export async function getControls(episode: string) {
-  if (!shahiid.isShahiid(episode)) return animerco.getEpisodeControls(episode);
-  const { path, kind } = await shahiidHome(episode);
-  const controls = shahiid.controlsFrom(await getShahiid(path, kind), episode);
+  const source = sourceOf(episode);
+  if (source === 'animerco') return animerco.getEpisodeControls(episode);
+  const { path, kind } = await homeOf(source, episode);
+  const controls = shahiid.controlsFrom(
+    await getTitle(source, path, kind),
+    episode,
+  );
   return { ...controls, backToDetails: `${kind}/${path}` };
 }
 
@@ -493,6 +669,8 @@ const videos: Record<string, (embedURL: string) => Promise<string>> = {
   mp4upload: mp4uploadVideo,
   ok: okVideo,
   lulustream: lulustreamVideo,
+  // Its own server, whose address is the stream's
+  anizone: async (address) => address,
   vidmoly: vidmolyVideo,
 };
 
@@ -501,7 +679,13 @@ export const getVideo = (copy: Copy) =>
   copy.direct ? videos[copy.host](copy.page) : animerco.getVideo(copy);
 
 /** Where it can be watched on the site itself */
-export const siteOf = (episode: string, kind: Kind) =>
-  shahiid.isShahiid(episode)
-    ? { name: animeSources.shahiid, url: shahiid.pageURL(episode) }
-    : { name: animeSources.animerco, url: animerco.pageURL(episode, kind) };
+export function siteOf(episode: string, kind: Kind) {
+  const source = sourceOf(episode);
+  return {
+    name: animeSources[source],
+    url:
+      source === 'animerco'
+        ? animerco.pageURL(episode, kind)
+        : sites[source].pageURL(episode),
+  };
+}

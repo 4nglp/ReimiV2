@@ -1,4 +1,6 @@
-import Panel, { Choice, Corner, ROW, Shortcut } from '../ui/Panel';
+import { useState } from 'react';
+import Panel, { Choice, Corner, PanelHead, ROW, Shortcut } from '../ui/Panel';
+import { Track, languageOf } from '../../lib/subtitles';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
   value,
@@ -23,6 +25,7 @@ const shortcuts: Shortcut[][] = [
       ],
     },
     { what: 'Mute', keys: [['M']] },
+    { what: 'Subtitles on or off', keys: [['C']] },
     { what: 'Fullscreen', keys: [['F']] },
   ],
   [
@@ -32,6 +35,8 @@ const shortcuts: Shortcut[][] = [
     { what: 'Back to the anime', keys: [['B']] },
   ],
 ];
+
+const PICKED = `${ROW} bg-ink font-medium text-paper hover:!bg-ink`;
 
 export type Server = {
   /** "Mp4upload 1080p" */
@@ -55,13 +60,71 @@ function ServerRow({
       type="button"
       aria-pressed={active}
       onClick={onSelect}
-      className={
-        active ? `${ROW} bg-ink font-medium text-paper hover:!bg-ink` : ROW
-      }
+      className={active ? PICKED : ROW}
     >
       <span>{name}</span>
       {embed && <span className="text-sm opacity-60">Its own player</span>}
       <span className="ms-auto text-sm tabular-nums opacity-60">{quality}</span>
+    </button>
+  );
+}
+
+/** Its language too, where its name doesn't say it */
+function TrackRow({
+  track: { name, language },
+  active,
+  onSelect,
+}: {
+  track: Track;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const spoken = languageOf(language);
+  const said = name
+    .toLowerCase()
+    .includes(languageOf(language.split('-')[0]).toLowerCase());
+  return (
+    <button
+      ref={(el) => {
+        if (active) el?.scrollIntoView({ block: 'nearest' });
+      }}
+      type="button"
+      aria-pressed={active}
+      onClick={onSelect}
+      className={active ? PICKED : ROW}
+    >
+      <bdi className="truncate">{name || spoken}</bdi>
+      {name && !said && (
+        <span className="ms-auto shrink-0 text-sm opacity-60">{spoken}</span>
+      )}
+    </button>
+  );
+}
+
+/** What can be heard or read, and which of it is */
+export type Tracks = {
+  list: Track[];
+  current?: Track;
+  /** Subtitles can be off, too */
+  onPick: (track?: Track) => void;
+};
+
+/** Opens the page with all of them */
+function TracksRow({
+  name,
+  current,
+  onOpen,
+}: {
+  name: string;
+  current?: Track;
+  onOpen: () => void;
+}) {
+  return (
+    <button type="button" onClick={onOpen} className={ROW}>
+      {name}
+      <span className="ms-auto truncate text-sm text-muted">
+        {current ? languageOf(current.language) : 'Off'}
+      </span>
     </button>
   );
 }
@@ -73,6 +136,8 @@ export default function SettingsPanel({
   onServer,
   speed,
   onSpeed,
+  audio,
+  subtitles,
   onClose,
 }: {
   at: Corner;
@@ -82,8 +147,44 @@ export default function SettingsPanel({
   speed: number;
   /** Left out when the player isn't ours */
   onSpeed?: (speed: number) => void;
+  /** Empty where they are part of the video */
+  audio: Tracks;
+  subtitles: Tracks;
   onClose: () => void;
 }) {
+  const [page, setPage] = useState<'Audio' | 'Subtitles' | null>(null);
+  if (page) {
+    const { list, current, onPick } = page === 'Audio' ? audio : subtitles;
+    const pick = (track?: Track) => {
+      onPick(track);
+      onClose();
+    };
+    return (
+      <Panel at={at} view={page} onClose={onClose}>
+        <PanelHead name={page} onBack={() => setPage(null)} />
+        {page === 'Subtitles' && (
+          <button
+            type="button"
+            aria-pressed={!current}
+            onClick={() => pick()}
+            className={current ? ROW : PICKED}
+          >
+            Off
+          </button>
+        )}
+        {list.map((track, i) => (
+          <TrackRow
+            // Two can have the same name.
+            // eslint-disable-next-line react/no-array-index-key
+            key={`${track.language} ${track.name} ${i}`}
+            track={track}
+            active={track === current}
+            onSelect={() => pick(track)}
+          />
+        ))}
+      </Panel>
+    );
+  }
   return (
     <Panel
       at={at}
@@ -97,6 +198,20 @@ export default function SettingsPanel({
           value={speed}
           options={SPEEDS}
           onChange={onSpeed}
+        />
+      )}
+      {audio.list.length > 1 && (
+        <TracksRow
+          name="Audio"
+          current={audio.current}
+          onOpen={() => setPage('Audio')}
+        />
+      )}
+      {subtitles.list.length > 0 && (
+        <TracksRow
+          name="Subtitles"
+          current={subtitles.current}
+          onOpen={() => setPage('Subtitles')}
         />
       )}
       <section aria-label="Server">

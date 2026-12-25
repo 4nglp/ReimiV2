@@ -8,6 +8,7 @@ import {
   AnimeSeason,
   AnimeSource,
   animeSources,
+  getAniZoneFeatured,
   getFeatured,
   getShahiidFeatured,
 } from '../../sources/anime';
@@ -36,6 +37,10 @@ const sources: Record<
   AnimeSource,
   { featured: () => Promise<AnimeSeason[]>; about: (path: string) => string }
 > = {
+  anizone: {
+    featured: getAniZoneFeatured,
+    about: (path) => `/anizone/seasons/${path}`,
+  },
   animerco: {
     featured: getFeatured,
     about: (path) => `/animerco/seasons/${path}`,
