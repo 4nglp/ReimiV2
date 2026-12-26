@@ -24,6 +24,39 @@ const SEARCHED = {
   num_typos: '4,3,2,1,0',
 };
 
+/**
+ * Dark, but not for adults only. The site has them under the same genre and
+ * rating as those that are, and nothing else there tells them apart.
+ */
+const KEPT = [
+  'CM0wz', // Berserk
+  '1y53s', // Vagabond
+  'mNkF', // Homunculus
+  '3wmLm', // Homunculus, by volume
+  'P0w0P', // Kengan Omega
+  '2vSvB', // Heavenly Delusion
+  'HUkIL', // Jagaaan
+  '4PyNb', // Eden: It's an Endless World!
+  'N2VP0', // Gantz
+  'edM0n', // Gantz:G
+  'rnF4s', // Made in Abyss
+  'Clk52', // Goblin Slayer
+  'jixOg', // Goblin Slayer Side Story: Year One
+  'I4iVs', // Goblin Slayer: Brand New Day
+  'iMECO', // Darling in the Franxx
+  'vRnJJ', // Cherry Magic!
+  'upiTV', // Sweat and Soap
+  't4SJc', // Sun-Ken Rock
+  'uK2j4', // Shigurui
+  'mtLIf', // Elfen Lied
+  'Izh4k', // Battle Royale
+];
+/**
+ * `isAdult` is only set for the most explicit ones, so the genres Hentai (10),
+ * Smut (41) and Adult (46) are left out too, and what is rated as erotic.
+ */
+const FOR_ALL = `isAdult:=false && ((genreIds:!=[10,41,46] && mbContentRating:!=[Erotica,Pornographic]) || id:=[${KEPT}])`;
+
 type Poster = {
   image: string;
   mediumImage?: string | null;
@@ -33,7 +66,6 @@ type Item = Poster & {
   id: string;
   title: string;
   type?: string;
-  isAdult?: boolean;
 };
 export type Chapter = {
   id: string;
@@ -207,6 +239,15 @@ const toEntry = (item: Item): MangaEntry => ({
   type: item.type,
 });
 
+/** What the site's own search has, which is the only one that knows the rating */
+const find = async (query: Record<string, string | number>) =>
+  (
+    await ask<{ hits: { document: Found }[] }>(
+      '/collections/manga/documents/search',
+      query,
+    )
+  ).hits.map((hit) => hit.document);
+
 async function getList(
   name: 'popular' | 'recentlyUpdated',
   query: Record<string, string | number>,
@@ -215,16 +256,28 @@ async function getList(
     ...query,
     mediums: 'Comic',
   });
-  return items.filter(({ isAdult }) => !isAdult);
+  if (!items.length) return items;
+  // One that isn't found is left out, as nothing is known about it.
+  const allowed = await find({
+    q: '*',
+    query_by: 'title',
+    per_page: items.length,
+    include_fields: 'id',
+    filter_by: `id:=[${items.map(({ id }) => id)}] && ${FOR_ALL}`,
+  });
+  const ids = new Set(allowed.map(({ id }) => id));
+  return items.filter(({ id }) => ids.has(id));
 }
 
 /** What is read the most this week */
 export async function getPopular(): Promise<MangaEntry[]> {
-  const items = await getList('popular', {
+  const popular = await getList('popular', {
     offset: 0,
-    limit: MAX_PINNED,
+    // Some are left out.
+    limit: MAX_PINNED * 2,
     timeframe: 'weekly',
   });
+  const items = popular.slice(0, MAX_PINNED);
   return Promise.all(
     items.map(async (item) => {
       const entry = toEntry(item);
@@ -297,18 +350,14 @@ export async function getChapter(
 }
 
 export async function search(query: string): Promise<MangaEntry[]> {
-  const { hits } = await ask<{ hits: { document: Found }[] }>(
-    '/collections/manga/documents/search',
-    {
-      ...SEARCHED,
-      q: query,
-      per_page: MAX_FOUND,
-      include_fields: 'id,title,type,status,authors,poster,posterMedium',
-      filter_by:
-        'hidden:!=true && isAdult:=false && medium:=Comic && chapterCount:>0',
-    },
-  );
-  return hits.map(({ document: found }) => ({
+  const all = await find({
+    ...SEARCHED,
+    q: query,
+    per_page: MAX_FOUND,
+    include_fields: 'id,title,type,status,authors,poster,posterMedium',
+    filter_by: `hidden:!=true && medium:=Comic && chapterCount:>0 && ${FOR_ALL}`,
+  });
+  return all.map((found) => ({
     title: found.title,
     path: found.id,
     posterUrl: fileAt(found.posterMedium ?? found.poster),
