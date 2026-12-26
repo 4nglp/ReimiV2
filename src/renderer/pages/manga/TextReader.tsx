@@ -79,7 +79,7 @@ export default function TextReader({
   const [settingsAt, setSettingsAt] = useState<Corner | null>(null);
   const closeSettings = useCallback(() => setSettingsAt(null), []);
   const { top, bottom, cursor, reveal, onMouseMove, onMouseLeave } =
-    useControls(!!settingsAt);
+    useControls(!!settingsAt, drawer);
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<TextHandle>(null);
 

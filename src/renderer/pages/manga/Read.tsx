@@ -74,7 +74,7 @@ function Reader({
   const [settingsAt, setSettingsAt] = useState<Corner | null>(null);
   const closeSettings = useCallback(() => setSettingsAt(null), []);
   const { top, bottom, cursor, reveal, onMouseMove, onMouseLeave } =
-    useControls(!!settingsAt);
+    useControls(!!settingsAt, drawer);
   const [zoom, setZoom] = useState<Zoom>({ value: 1, min: 1, max: 1 });
   const [zoomed, setZoomed] = useState('');
   const lastZoom = useRef({ mode: '', value: 1 });

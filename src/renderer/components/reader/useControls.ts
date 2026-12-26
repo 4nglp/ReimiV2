@@ -1,4 +1,5 @@
-import { FocusEvent, MouseEvent, useEffect, useRef, useState } from 'react';
+import { FocusEvent, MouseEvent, useState } from 'react';
+import useIdleCursor from '../../lib/idleCursor';
 import { safeDecode } from '../../lib/text';
 import { ChapterLink, MangaDetails } from '../../types';
 
@@ -17,8 +18,6 @@ export type ReaderProps = {
   onDetails: () => void;
 };
 
-const HIDE_CURSOR_AFTER = 2000;
-
 /** The edge of the screen the pointer is at, which is where controls show */
 type Edge = 'top' | 'bottom' | null;
 
@@ -29,18 +28,16 @@ function edgeAt(y: number, open: Edge): Edge {
   return null;
 }
 
-/** `held` keeps the bottom ones, while something they opened is there */
-export default function useControls(held: boolean) {
+/**
+ * `held` keeps the bottom ones, while something they opened is there; `listing`
+ * is whether the list of chapters is open.
+ */
+export default function useControls(held: boolean, listing: boolean) {
   const [pointed, setPointed] = useState<Edge>(null);
   const [focused, setFocused] = useState<Edge>(null);
-  const [resting, setResting] = useState(false);
-  const restTimer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(restTimer.current), []);
+  const cursor = useIdleCursor(held || listing);
 
   const onMouseMove = (e: MouseEvent) => {
-    setResting(false);
-    clearTimeout(restTimer.current);
-    restTimer.current = setTimeout(() => setResting(true), HIDE_CURSOR_AFTER);
     // Dragging a page or the bar past an edge changes nothing.
     if (!e.buttons) setPointed(edgeAt(e.clientY, pointed));
   };
@@ -55,7 +52,7 @@ export default function useControls(held: boolean) {
   return {
     top,
     bottom,
-    cursor: resting && !top && !bottom ? 'cursor-none' : '',
+    cursor,
     reveal,
     onMouseMove,
     onMouseLeave: () => setPointed(null),

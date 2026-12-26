@@ -359,6 +359,12 @@
   }
 }
 
+/* Buttons have their own, which would stay. */
+.no-cursor,
+.no-cursor * {
+  cursor: none !important;
+}
+
 @keyframes skeleton {
   to {
     opacity: 0.5;

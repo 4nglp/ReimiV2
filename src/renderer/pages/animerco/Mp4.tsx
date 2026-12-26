@@ -37,6 +37,7 @@ import {
 } from '../../components/ui/icons';
 import useDiscord from '../../lib/discord';
 import { useGoToSeries } from '../../lib/history';
+import useIdleCursor from '../../lib/idleCursor';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
 import { seasonPage, usePosters } from '../../lib/posters';
@@ -72,7 +73,7 @@ import { Opening } from '../../types';
 
 /** How often the position is saved while playing, in milliseconds */
 const SAVE_EVERY = 5000;
-/** The controls and the pointer leave after this long without moving */
+/** The controls leave after the pointer hasn't moved for this long */
 const IDLE_AFTER = 2500;
 /** After this long, other servers are offered on the loading screen */
 const SLOW_AFTER = 8000;
@@ -656,6 +657,7 @@ export default function Mp4() {
 
   const paused = ready && !playing;
   const busy = !!settings || listing;
+  const cursor = useIdleCursor(busy || failed);
   const showTop = paused || busy || (edge === 'top' && !idle);
   const showBottom = paused || busy || (edge === 'bottom' && !idle);
   const hidden = 'pointer-events-none opacity-0 focus-within:opacity-100';
@@ -1043,7 +1045,7 @@ export default function Mp4() {
   return (
     <div
       ref={container}
-      className={`relative h-screen w-full select-none overflow-hidden bg-black ${idle && playing && !busy ? 'cursor-none' : ''}`}
+      className={`relative h-screen w-full select-none overflow-hidden bg-black ${cursor}`}
       onMouseMove={onMouseMove}
       onMouseLeave={() => setEdge(null)}
       onContextMenu={(e) => {
