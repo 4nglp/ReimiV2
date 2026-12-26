@@ -1,60 +1,66 @@
-import { MouseEvent, useState } from 'react';
-import { Link, useNavigationType } from 'react-router-dom';
+import { useState } from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router-dom';
 import { Banner } from '../components/TitlePage';
-import { PersonCard, TitleCard } from '../components/profile/Cards';
-import Statistics from '../components/profile/Statistics';
-import useTitleMenu from '../components/profile/useTitleMenu';
-import { LoginForm } from '../components/settings/AniList';
+import ContinueRow from '../components/continue/ContinueRow';
+import AniListPart from '../components/profile/AniListPart';
+import Avatar from '../components/profile/Avatar';
+import EditProfile from '../components/profile/EditProfile';
+import Totals from '../components/profile/Totals';
+import useLogIn from '../components/settings/useLogIn';
 import Cover from '../components/ui/Cover';
-import Dialog from '../components/ui/Dialog';
 import Row from '../components/ui/Row';
-import { LoadError, Message } from '../components/ui/States';
-import { Activity, Profile as Data, Title, useProfile } from '../lib/profile';
-import { ago } from '../lib/text';
+import Segmented from '../components/ui/Segmented';
+import { Message } from '../components/ui/States';
+import { hasCloud, stopSignIn } from '../lib/cloud';
+import {
+  useCovers,
+  useHistory,
+  useReading,
+  useWatching,
+} from '../lib/continue';
+import { useMe, useOwnBanner, useSince } from '../lib/me';
+import { online } from '../lib/online';
+import { Stats, statsOf, timeText } from '../lib/stats';
+import { favorites } from '../lib/store';
 
-const DAY = 24 * 60;
+const MAX_FAVORITES = 12;
 
-function Skeleton() {
-  return (
-    <div aria-hidden className="-mt-16">
-      <div className="h-60 bg-surface xl:h-[304px]" />
-      <div className="mx-auto max-w-[1240px] px-8">
-        <div className="flex gap-8">
-          <div className="relative -mt-16 h-40 w-40 shrink-0 rounded-lg bg-line ring-4 ring-paper xl:-mt-20 xl:h-48 xl:w-48" />
-          <div className="flex-1 pt-6">
-            <div className="skeleton h-11 w-1/3" />
-            <div className="skeleton mt-7 h-10 w-1/2" />
-          </div>
-        </div>
-        <div className="skeleton mb-4 mt-14 h-8 w-48" />
-        <div className="covers covers-row !overflow-hidden">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="skeleton aspect-[2/3] !rounded-lg" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Header({ data }: { data: Data }) {
-  const { anime, manga } = data;
-  const days = anime.minutes / DAY;
+function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
+  const { name = 'Your profile', bio, picture, since, user } = useMe();
+  const { waiting, start } = useLogIn();
+  const isOnline = online.use();
+  const { anime, manga, novels, minutes } = stats;
   const facts = [
     { label: 'Episodes', value: anime.parts },
-    { label: 'Days watched', value: Number(days.toFixed(days < 10 ? 1 : 0)) },
-    { label: 'Chapters', value: manga.parts },
-  ].filter(({ value }) => value > 0);
+    { label: 'Watched for', value: minutes && timeText(minutes) },
+    { label: 'Chapters', value: manga.parts + novels.parts },
+    {
+      label: 'Completed',
+      value: anime.completed + manga.completed + novels.completed,
+    },
+  ].filter(({ value }) => value);
+  const loggedOut = hasCloud && (!user || user.expired);
+  let under = since && `Member since ${since}`;
+  if (loggedOut) {
+    under = user
+      ? 'You were logged out. Log in again to keep your profile everywhere.'
+      : 'Only on this computer. Log in to have it on every one.';
+  }
+  if (waiting) under = 'Go on in your browser.';
   // Going back should feel like the page never left.
   const enter = useNavigationType() === 'POP' ? '' : 'rise-in';
   return (
     <header className="flex gap-8">
       <div className={`relative -mt-16 shrink-0 xl:-mt-20 ${enter}`}>
-        <Cover
-          src={data.avatarURL}
-          title={data.name}
-          eager
-          className="h-40 w-40 !rounded-lg !bg-surface ring-4 ring-paper xl:h-48 xl:w-48"
+        <Avatar
+          src={picture}
+          name={name}
+          className="h-40 w-40 !rounded-lg !bg-surface ring-4 ring-paper xl:h-48 xl:w-48 [&_bdi]:text-6xl"
         />
       </div>
       <div
@@ -64,23 +70,34 @@ function Header({ data }: { data: Data }) {
         <div className="flex items-start justify-between gap-8">
           <div className="min-w-0">
             <h1 className="truncate pb-1.5 text-4xl font-bold leading-[1.1] tracking-[-0.02em] xl:text-5xl">
-              <bdi>{data.name}</bdi>
+              <bdi>{name}</bdi>
             </h1>
-            {data.since > 0 && (
-              <p className="mt-0.5 text-lg text-muted">
-                On AniList since {data.since}
-              </p>
-            )}
+            {under && <p className="mt-0.5 text-lg text-muted">{under}</p>}
           </div>
-          <a
-            href={data.url}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-quiet"
-          >
-            Open on AniList
-          </a>
+          <div className="flex shrink-0 gap-3">
+            {loggedOut && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!isOnline}
+                onClick={waiting ? stopSignIn : start}
+              >
+                {waiting ? 'Cancel' : 'Log in with Google'}
+              </button>
+            )}
+            <button type="button" className="btn btn-quiet" onClick={onEdit}>
+              Edit profile
+            </button>
+          </div>
         </div>
+        {bio && (
+          <p
+            dir="auto"
+            className="mt-4 max-w-[72ch] whitespace-pre-line break-words text-[15px] leading-7 text-ink/85"
+          >
+            {bio}
+          </p>
+        )}
         {facts.length > 0 && (
           <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
             {facts.map(({ label, value }) => (
@@ -93,181 +110,124 @@ function Header({ data }: { data: Data }) {
             ))}
           </dl>
         )}
-        {data.bio && (
-          <p
-            dir="auto"
-            className="mt-5 line-clamp-4 max-w-[72ch] whitespace-pre-line text-[15px] leading-7 text-ink/85"
-          >
-            {data.bio}
-          </p>
-        )}
       </div>
     </header>
   );
 }
 
-function RecentActivity({
-  list,
-  onOpen,
-}: {
-  list: Activity[];
-  onOpen: (e: MouseEvent, title: Title) => void;
-}) {
-  if (!list.length) return null;
+function Favorites() {
+  const all = favorites.use();
+  const coverOf = useCovers();
+  if (!all.length) return null;
   return (
-    <section aria-label="Recent activity" className="mb-14">
-      <h2 className="mb-3 font-heading text-2xl font-semibold">
-        Recent activity
-      </h2>
-      <ul className="-mx-3 grid gap-x-10 lg:grid-cols-2">
-        {list.map(({ id, text, at, title }) => (
-          <li key={id}>
-            <button
-              type="button"
-              aria-haspopup="menu"
-              onClick={(e) => onOpen(e, title)}
-              onContextMenu={(e) => onOpen(e, title)}
-              className="flex w-full items-center gap-4 rounded-lg px-3 py-2.5 text-start transition-colors duration-150 hover:bg-surface"
+    <Row
+      title="Favorites"
+      action={
+        all.length > MAX_FAVORITES && (
+          <Link to="/favorites" className="btn btn-quiet">
+            See all
+          </Link>
+        )
+      }
+    >
+      {all
+        .slice(-MAX_FAVORITES)
+        .reverse()
+        .map((item) => (
+          <li key={item.path} className="group min-w-0">
+            <Link
+              to={item.path}
+              draggable={false}
+              className="block rounded-lg"
+              title={item.title}
             >
               <Cover
-                src={title.coverURL}
-                title=""
-                className="h-16 w-11 !rounded"
+                src={coverOf(item)}
+                title={item.title}
+                className="aspect-[2/3] w-full !rounded-lg [&_img]:duration-300 group-hover:[&_img]:scale-[1.04]"
               />
-              <span className="min-w-0 flex-1">
-                <bdi className="block truncate font-medium">{title.name}</bdi>
-                <span className="mt-0.5 block truncate text-sm text-muted">
-                  {text}
-                </span>
-              </span>
-              <span className="shrink-0 text-sm tabular-nums text-muted">
-                {ago(at)}
-              </span>
-            </button>
+              <bdi className="mt-3 line-clamp-2 text-[15px] font-medium leading-5">
+                {item.title}
+              </bdi>
+            </Link>
           </li>
         ))}
-      </ul>
-    </section>
+    </Row>
   );
 }
 
-function Everything({ data }: { data: Data }) {
-  const { openMenu, menu } = useTitleMenu();
-  const { watching, reading, favorites } = data;
-  const titles = (name: string, list: Title[]) =>
-    list.length > 0 && (
-      <Row title={name}>
-        {list.map((title) => (
-          <TitleCard key={title.id} title={title} onOpen={openMenu} />
-        ))}
-      </Row>
+function Overview({ stats }: { stats: Stats }) {
+  const seen = useWatching();
+  const read = useReading();
+  const hearts = favorites.use().length;
+  if (!seen.length && !read.length && !hearts && !stats.minutes) {
+    return (
+      <Message
+        title="Nothing here yet"
+        action={
+          <>
+            <Link to="/anizone" className="btn btn-primary">
+              Find an anime
+            </Link>
+            <Link to="/atsumaru" className="btn btn-quiet">
+              Find a manga
+            </Link>
+          </>
+        }
+      >
+        What you watch, read and give a heart shows here, with statistics of all
+        of it.
+      </Message>
     );
-  const people = (name: string, list: Data['favorites']['staff']) =>
-    list.length > 0 && (
-      <Row title={name}>
-        {list.map((person) => (
-          <PersonCard key={person.id} person={person} />
-        ))}
-      </Row>
-    );
-  const going = (name: string, list: Data['watching']) =>
-    list.length > 0 && (
-      <Row title={name}>
-        {list.map((item) => (
-          <TitleCard
-            key={item.id}
-            title={item}
-            going={item}
-            onOpen={openMenu}
-          />
-        ))}
-      </Row>
-    );
+  }
+  return (
+    <>
+      <ContinueRow title="Last watched" items={seen} />
+      <ContinueRow title="Last read" items={read} />
+      <Favorites />
+      <Totals stats={stats} />
+    </>
+  );
+}
+
+type Tab = 'reimi' | 'anilist';
+
+/** Whoever uses the app: their account, what they did, and their AniList */
+export default function Profile() {
+  const stats = statsOf(useHistory());
+  const banner = useOwnBanner();
+  const { picture = '' } = useMe();
+  const [editing, setEditing] = useState(false);
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  useSince();
+  const tab: Tab =
+    new URLSearchParams(search).get('tab') === 'anilist' ? 'anilist' : 'reimi';
 
   return (
     <div className="-mt-16 pb-10">
-      <Banner src={data.bannerURL} poster={data.avatarURL} />
+      <Banner key={banner ?? picture} src={banner} poster={picture} />
       <div className="mx-auto max-w-[1240px] px-8">
-        <Header data={data} />
-        <div className="mt-12">
-          {going('Watching now', watching)}
-          {going('Reading now', reading)}
-          {titles('Favorite anime', favorites.anime)}
-          {titles('Favorite manga', favorites.manga)}
-          {people('Favorite characters', favorites.characters)}
-          {people('Favorite staff', favorites.staff)}
-          {favorites.studios.length > 0 && (
-            <section aria-label="Favorite studios" className="mb-14">
-              <h2 className="mb-4 font-heading text-2xl font-semibold">
-                Favorite studios
-              </h2>
-              <ul className="flex flex-wrap gap-2.5">
-                {favorites.studios.map(({ id, name, url }) => (
-                  <li key={id}>
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn btn-quiet"
-                    >
-                      <bdi>{name}</bdi>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <Statistics anime={data.anime} manga={data.manga} />
-          <RecentActivity list={data.activity} onOpen={openMenu} />
+        <Header stats={stats} onEdit={() => setEditing(true)} />
+        <div className="mb-8 mt-10">
+          <Segmented<Tab>
+            label="Part of the profile"
+            value={tab}
+            options={[
+              { value: 'reimi', label: 'Overview' },
+              { value: 'anilist', label: 'AniList' },
+            ]}
+            onChange={(to) =>
+              navigate(to === 'anilist' ? '?tab=anilist' : '/profile', {
+                replace: true,
+                state: { keepScroll: true },
+              })
+            }
+          />
         </div>
+        {tab === 'anilist' ? <AniListPart /> : <Overview stats={stats} />}
       </div>
-      {menu}
+      <EditProfile open={editing} onClose={() => setEditing(false)} />
     </div>
   );
-}
-
-/** The AniList account of whoever is logged in */
-export default function Profile() {
-  const { data, error, retry, user, active } = useProfile();
-  const [asking, setAsking] = useState(false);
-  const close = () => setAsking(false);
-
-  if (!active) {
-    return (
-      <div className="px-8">
-        <Message
-          title={user ? 'AniList logged you out' : 'Your AniList profile'}
-          action={
-            <>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setAsking(true)}
-              >
-                Log in
-              </button>
-              <Link to="/settings" className="btn btn-quiet">
-                Settings
-              </Link>
-            </>
-          }
-        >
-          {user
-            ? 'Log in again to see your profile and keep your list up to date.'
-            : 'Log in to see your lists, favorites and statistics here, and to keep them up to date with what you finish.'}
-        </Message>
-        <Dialog open={asking} onClose={close} title="Log in with AniList">
-          {asking && <LoginForm onDone={close} />}
-        </Dialog>
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div className="px-8">
-        <LoadError source="AniList" retry={retry} />
-      </div>
-    );
-  }
-  return data ? <Everything data={data} /> : <Skeleton />;
 }

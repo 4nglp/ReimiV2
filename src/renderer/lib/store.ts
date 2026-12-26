@@ -371,6 +371,23 @@ export const account = createStore<{
     : null,
 );
 
+/**
+ * What someone made of their profile. The pictures are addresses, or the
+ * picture itself, so that it is the same on every computer.
+ */
+export type Me = {
+  name?: string;
+  bio?: string;
+  picture?: string;
+  banner?: string;
+};
+
+export const me = createStore<Me>('profile', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Me)
+    : {},
+);
+
 /** Who is logged in to Reimi's own account. Never show the tokens. */
 export const cloudUser = createStore<{
   token: string;
@@ -380,6 +397,8 @@ export const cloudUser = createStore<{
   email: string;
   name: string;
   picture?: string;
+  /** When the account was made */
+  since?: string;
   /** It can't be renewed any more */
   expired?: boolean;
 } | null>('reimi account', (value) =>

@@ -49,8 +49,15 @@ export type Going = {
   /** How many pages it has, where it has any */
   pages: number;
   updatedAt: number;
+  /** How many chapters or episodes are read or watched */
+  done: number;
+  /** About how long that took to watch */
+  minutes: number;
   hide: () => void;
 };
+
+/** An episode's length where it isn't known */
+const USUAL_MINUTES = 24;
 
 /** What to read for someone coming back: the same chapter, or the one after */
 export function readNext(item: Progress) {
@@ -103,6 +110,8 @@ function readingOn([key, item]: [string, Progress], posterOf: PosterOf): Going {
     share: total ? page / total : 0,
     pages: novel ? 0 : total,
     updatedAt: item.updatedAt,
+    done: new Set(item.read).size,
+    minutes: 0,
     hide: () => hideProgress(key),
   };
 }
@@ -115,6 +124,7 @@ function watchingOn(
   const caughtUp = isFinished(time, duration);
   const picture = sharp(item.posterURL);
   const about = pageOf(key);
+  const count = new Set(item.watched).size;
   const coverURL = posterOf(
     item.coverURL,
     ...(key.startsWith('animes/') ? [seasonPage(path)] : []),
@@ -150,6 +160,8 @@ function watchingOn(
     share: duration ? time / duration : 0,
     pages: 0,
     updatedAt: item.updatedAt,
+    done: count,
+    minutes: count * (item.duration ? item.duration / 60 : USUAL_MINUTES),
     hide: () => hideWatching(key),
   };
 }
@@ -185,6 +197,17 @@ export function useGoing() {
   const reading = useReading();
   const seen = useWatching();
   return [...reading, ...seen].sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** Everything ever opened, also what was taken off the lists */
+export function useHistory() {
+  const posterOf = usePosters();
+  const read = Object.entries(progress.use());
+  const seen = Object.entries(watching.use());
+  return [
+    ...read.map((item) => readingOn(item, posterOf)),
+    ...seen.map((item) => watchingOn(item, posterOf)),
+  ];
 }
 
 export const isAnime = ({ path }: SeriesItem) =>

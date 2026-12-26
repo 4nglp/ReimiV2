@@ -7,9 +7,12 @@ import { NextIcon, PreviousIcon } from './icons';
  */
 export default function Row({
   title,
+  action = null,
   children,
 }: {
   title: string;
+  /** Beside the arrows */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const list = useRef<HTMLUListElement>(null);
@@ -46,6 +49,7 @@ export default function Row({
     <section aria-label={title} className="mb-12">
       <div className="mb-4 flex h-11 items-center gap-2">
         <h2 className="me-auto font-heading text-2xl font-semibold">{title}</h2>
+        {action}
         {(more.before || more.after) && (
           <>
             <button

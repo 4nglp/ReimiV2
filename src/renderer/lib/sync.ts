@@ -10,6 +10,7 @@ import {
   cloudUser,
   favorites,
   library,
+  me,
   posters,
   prefs,
   progress,
@@ -247,6 +248,7 @@ const stores = [
   progress,
   watching,
   prefs,
+  me,
 ];
 
 /** Mounted once: keeps the account and this computer the same */

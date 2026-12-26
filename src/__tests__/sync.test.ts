@@ -6,6 +6,7 @@ import {
   cloudUser,
   favorites,
   library,
+  me,
   prefs,
   progress,
   synced,
@@ -129,6 +130,22 @@ test('a new computer gets everything, in order', async () => {
   expect(prefs.get().mode).toBe('strip');
   expect(prefs.get().volume).toBe(1);
   expect(isAhead()).toBe(false);
+});
+
+test('the profile follows, each part of it on its own', async () => {
+  me.set({ name: 'One', picture: 'data:image/webp;base64,AAAA' });
+  await agree();
+  expect(me.get()).toEqual({
+    name: 'One',
+    picture: 'data:image/webp;base64,AAAA',
+  });
+  me.set({ ...me.get(), bio: 'From two' });
+  goTo('one');
+  me.set({ name: 'New' });
+  await both();
+  expect(me.get()).toEqual({ name: 'New', bio: 'From two' });
+  goTo('two');
+  expect(me.get()).toEqual({ name: 'New', bio: 'From two' });
 });
 
 test('a title that changed keeps its place on a new computer', async () => {

@@ -69,6 +69,7 @@ test('the app itself and what is downloaded open without one', () => {
     '/category/Watching',
     '/downloads',
     '/settings',
+    '/profile',
     '/atsumaru/manga/one%20piece',
     '/atsumaru/read/one%20piece/1',
   ].forEach((path) => expect([path, opensOffline(path)]).toEqual([path, true]));
@@ -79,7 +80,6 @@ test('the app itself and what is downloaded open without one', () => {
     '/atsumaru/manga/naruto',
     '/anizone/seasons/abc',
     '/es/anizone:1:abc',
-    '/profile',
     'https://anilist.co/manga/1',
   ].forEach((path) =>
     expect([path, opensOffline(path)]).toEqual([path, false]),

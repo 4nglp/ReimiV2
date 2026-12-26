@@ -73,7 +73,7 @@ const SITE_PAGE = /^\/([^/]+)(?:\/search)?\/?$/;
 const nameOf = (source: string) =>
   isAnimeSource(source) ? animeSources[source] : mangaSources[source]?.name;
 
-/** The sites' own pages and the profile have nothing to show without one. */
+/** The sites' own pages have nothing to show without one. */
 export function NeedsConnection({ children }: { children: ReactNode }) {
   const isOnline = online.use();
   const { pathname } = useLocation();
@@ -94,8 +94,8 @@ export function NeedsConnection({ children }: { children: ReactNode }) {
           </>
         }
       >
-        {nameOf(page) ?? 'Your profile'} needs a connection, and opens here as
-        soon as there is one.
+        {nameOf(page) ?? 'This page'} needs a connection, and opens here as soon
+        as there is one.
       </Message>
     </div>
   );

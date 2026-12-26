@@ -56,6 +56,7 @@ type Session = {
   user: {
     id: string;
     email?: string;
+    created_at?: string;
     user_metadata?: { full_name?: string; avatar_url?: string };
   };
 };
@@ -69,6 +70,7 @@ const keep = ({ access_token: token, user, ...session }: Session) =>
     email: user.email ?? '',
     name: user.user_metadata?.full_name ?? user.email ?? 'You',
     picture: user.user_metadata?.avatar_url,
+    since: user.created_at,
   });
 
 let renewing: Promise<string> | undefined;
@@ -115,6 +117,13 @@ export async function askCloud<T>(path: string, body?: unknown): Promise<T> {
     if (!(error instanceof CloudError) || error.status !== 401) throw error;
     return ask<T>(path, { token: await renew(), body });
   }
+}
+
+/** For those who logged in before it was kept */
+export async function findSince() {
+  const { id, created_at: since } =
+    await askCloud<Session['user']>('/auth/v1/user');
+  cloudUser.update((user) => (user?.id === id ? { ...user, since } : user));
 }
 
 /** Opens the browser. Null when it was given up. */

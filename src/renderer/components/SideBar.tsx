@@ -6,13 +6,13 @@ import useCategoryMenu from './categories/useCategoryMenu';
 import useDrop from './categories/useDrop';
 import useSort, { useCategoryNames, useSlide } from './categories/useSort';
 import { OfflineNote } from './Offline';
-import Cover from './ui/Cover';
+import Avatar from './profile/Avatar';
 import { AddIcon } from './ui/icons';
 import { useGiven } from '../lib/given';
 import { downloadQueue, downloads, favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
 import { online } from '../lib/online';
-import { useAvatar } from '../lib/profile';
+import { useMe } from '../lib/me';
 import { animeSources } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
@@ -150,7 +150,7 @@ export default function SideBar() {
   // Only one that was just made animates in.
   const [known] = useState(() => new Set(names));
   const { openMenu, menu } = useCategoryMenu();
-  const user = useAvatar();
+  const user = useMe();
   const waiting = downloadQueue.use().filter(({ error }) => !error).length;
 
   const isOnline = online.use();
@@ -256,23 +256,16 @@ export default function SideBar() {
         <div className="flex shrink-0 flex-col gap-0.5 px-3 pb-3 pt-2">
           {isOnline && toDownloads}
           <Item to="/settings">Settings</Item>
-          {isOnline && (
-            <Item
-              to="/profile"
-              start={
-                user?.avatar && (
-                  <Cover
-                    src={user.avatar}
-                    title=""
-                    eager
-                    className="-mx-0.5 h-6 w-6"
-                  />
-                )
-              }
-            >
-              <bdi>{user?.name ?? 'Profile'}</bdi>
-            </Item>
-          )}
+          <Item
+            to="/profile"
+            start={
+              user.picture && (
+                <Avatar src={user.picture} name="" className="-mx-0.5 h-6 w-6" />
+              )
+            }
+          >
+            <bdi>{user.name ?? 'Profile'}</bdi>
+          </Item>
         </div>
       </nav>
       {/* The sidebar's fade would cut it off. */}

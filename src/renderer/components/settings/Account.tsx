@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import Section from './Section';
 import Setting from './Setting';
+import useLogIn from './useLogIn';
 import Cover from '../ui/Cover';
 import Dialog from '../ui/Dialog';
 import { say } from '../ui/Toast';
 import { deleteAccount, hasCloud, stopSignIn } from '../../lib/cloud';
 import { online } from '../../lib/online';
 import { cloudUser } from '../../lib/store';
-import { OtherAccount, logIn, logOut, syncNow, syncing } from '../../lib/sync';
+import { logOut, syncNow, syncing } from '../../lib/sync';
 import { ago } from '../../lib/text';
 
 /** The account that keeps the library the same on every computer */
@@ -15,27 +16,11 @@ export default function Account() {
   const user = cloudUser.use();
   const { busy, failed, at } = syncing.use();
   const isOnline = online.use();
-  const [waiting, setWaiting] = useState(false);
+  const { waiting, start } = useLogIn();
   const [leaving, setLeaving] = useState(false);
   const [deleting, setDeleting] = useState<'asked' | 'busy' | null>(null);
   if (!hasCloud) return null;
   const active = user && !user.expired;
-
-  const start = async () => {
-    setWaiting(true);
-    try {
-      const name = await logIn();
-      if (name) say(`Logged in as ${name}`);
-    } catch (error) {
-      console.error(error);
-      say(
-        error instanceof OtherAccount
-          ? 'Changes here belong to the last account. Log in to that one first.'
-          : "Couldn't log in. Try again in a minute.",
-      );
-    }
-    setWaiting(false);
-  };
 
   const stop = async () => {
     setLeaving(true);
