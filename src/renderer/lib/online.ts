@@ -36,23 +36,25 @@ async function answers(url: string) {
 let checking: Promise<boolean> | undefined;
 let checkedAt = 0;
 
+async function look() {
+  const found = await Promise.any(HOSTS.map(answers)).then(
+    () => true,
+    () => false,
+  );
+  checkedAt = Date.now();
+  if (online.get() !== found) online.set(found);
+  return found;
+}
+
 /**
- * Windows only knows whether there is a network, which may lead nowhere. So
- * this asks a few places, and it takes all of them to fail.
+ * Windows only knows whether there is a network, which may lead nowhere, and
+ * can be late to notice one. So this asks a few places, whatever Windows says,
+ * and it takes all of them to fail.
  */
 export function checkOnline() {
-  checking ??= (async () => {
-    const found =
-      navigator.onLine &&
-      (await Promise.any(HOSTS.map(answers)).then(
-        () => true,
-        () => false,
-      ));
-    checkedAt = Date.now();
+  checking ??= look().finally(() => {
     checking = undefined;
-    if (online.get() !== found) online.set(found);
-    return found;
-  })();
+  });
   return checking;
 }
 

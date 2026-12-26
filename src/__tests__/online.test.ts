@@ -27,6 +27,19 @@ test('it is offline only when nothing at all answers', async () => {
   expect(online.get()).toBe(false);
 });
 
+test('it comes back after there was no network at all', async () => {
+  const network = jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  answer(() => false);
+  expect(await checkOnline()).toBe(false);
+  network.mockReturnValue(true);
+  answer(() => true);
+  expect(await checkOnline()).toBe(true);
+  // Windows can be late to notice, or wrong.
+  network.mockReturnValue(false);
+  expect(await checkOnline()).toBe(true);
+  network.mockRestore();
+});
+
 test('what waits for a connection goes on once it is back', async () => {
   online.set(false);
   let back = false;
