@@ -304,7 +304,7 @@ export type Prefs = {
   catchUp: boolean;
 };
 
-const defaultPrefs: Prefs = {
+export const defaultPrefs: Prefs = {
   mode: 'paged',
   fit: 'screen',
   forward: 'right',
@@ -365,6 +365,46 @@ export const account = createStore<{
 } | null>('anilist account', (value) =>
   value && typeof value === 'object' && 'token' in value
     ? (value as { token: string; id: number; name: string })
+    : null,
+);
+
+/** Who is logged in to Reimi's own account. Never show the tokens. */
+export const cloudUser = createStore<{
+  token: string;
+  refresh: string;
+  until: number;
+  id: string;
+  email: string;
+  name: string;
+  picture?: string;
+  /** It can't be renewed any more */
+  expired?: boolean;
+} | null>('reimi account', (value) =>
+  value && typeof value === 'object' && 'refresh' in value
+    ? (value as {
+        token: string;
+        refresh: string;
+        until: number;
+        id: string;
+        email: string;
+        name: string;
+      })
+    : null,
+);
+
+/** How everything was when this computer and the account last agreed */
+export type Synced = {
+  user: string;
+  since: string;
+  /** `KINDS` at the time */
+  kinds: number;
+  /** Without a value it was removed */
+  items: Record<string, { value?: unknown; rev: number }>;
+};
+
+export const synced = createStore<Synced | null>('reimi synced', (value) =>
+  value && typeof value === 'object' && 'items' in value
+    ? (value as Synced)
     : null,
 );
 

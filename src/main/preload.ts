@@ -5,6 +5,8 @@ export type Channels =
   | 'ipc-example'
   | 'get-data'
   | 'discord'
+  | 'sign-in'
+  | 'stop-sign-in'
   | 'keep-poster'
   | 'keep-download'
   | 'read-download'

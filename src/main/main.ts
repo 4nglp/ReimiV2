@@ -26,6 +26,7 @@ import startFastDNS from './dns';
 import keepDownloads, { DOWNLOAD_SCHEME } from './downloads';
 import MenuBuilder from './menu';
 import keepPosters, { POSTER_SCHEME } from './posters';
+import letSignIn from './signIn';
 import { resolveHtmlPath } from './util';
 import videoFile from './videoFile';
 
@@ -177,6 +178,7 @@ app
     startFastDNS();
     keepPosters();
     keepDownloads();
+    letSignIn();
     session.defaultSession.webRequest.onBeforeSendHeaders(
       {
         urls: ['*://*.mp4upload.com/*'],

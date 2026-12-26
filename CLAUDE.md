@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Reimi is an Electron + React desktop app for streaming Arabic-subtitled anime and reading Arabic manga and novels. It has no backend: everything is scraped live from third-party sites. It is built on electron-react-boilerplate, and `README.md` and `CHANGELOG.md` are still the boilerplate's, not this app's.
+Reimi is an Electron + React desktop app for streaming Arabic-subtitled anime and reading Arabic manga and novels. Everything is scraped live from third-party sites; the only backend is an optional one for accounts (see Accounts). It is built on electron-react-boilerplate, and `README.md` and `CHANGELOG.md` are still the boilerplate's, not this app's.
 
 ## Commands
 
@@ -77,6 +77,16 @@ The other way around, `lib/catchUp.ts` marks a title here up to where AniList sa
 
 **The profile**: `pages/Profile.tsx` at `/profile` (the name at the bottom of the sidebar) shows the account's banner, bio, lists, favorites, statistics and activity. `lib/profile.ts` asks for it in two requests, plus one per 25 favorites up to four pages; a list that has ended repeats itself on further pages, so repeats are dropped. AniList doesn't know where a title is here, so `useTitleMenu` searches a source for its first words (`searchTermOf`). The manga sites use Japanese, English or other names, so there `lib/findManga.ts` tries all that AniList has (`?also=` on the search page), the closest first; characters, staff and studios open on AniList. `src/__tests__/profile.test.ts` covers the text handling.
 
+### Accounts
+
+Reimi's own accounts (not AniList's) keep the library, favorites, categories, their banners, posters, progress and settings the same on every computer. They are in a Supabase project, asked without a package; `supabase/README.md` says how one is made and `supabase/setup.sql` is all it has. While `PROJECT` and `KEY` in `lib/cloud.ts` are empty there are none, and Settings shows nothing of them. The key is public; the secret one must never be in the app.
+
+- Logging in happens in the browser (Google refuses inside of apps): `main/signIn.ts` waits for the code at `http://127.0.0.1:47823/`, with PKCE.
+- `lib/syncRules.ts` splits the stores into single things (`itemsHere`, `putHere`), and `merge` puts together what two computers changed by comparing both with what they last agreed on (`synced`). What was changed on one and removed on the other is kept. A new store that should follow needs its place there, in `stores` in `lib/sync.ts`, and `KINDS` raised.
+- `lib/sync.ts` (`useSync`, mounted once in `App`) looks for changes first and sends its own after, 30 seconds after a change, when the window loses or gets the focus, and every 5 minutes. Each row has a `rev`: the database refuses a change to one that somebody else changed since, and it is merged again. Rows are only written through `save`, and everyone can read only their own.
+- Downloads, pictures from the computer, the volume and AniList's login stay on the computer. When another account logs in, what is here makes room for theirs, but only if the last account has all of it.
+- `src/__tests__/sync.test.ts` has two computers and a stand-in for the database, `signIn.test.ts` the login.
+
 ### Library and Continue
 
 `lib/continue.ts` turns `progress` and `watching` into one shape (`Going`) for the Continue lists, and tells the library how far each title is (`usePlaces`). A finished chapter or episode counts as the one after it (`readNext`, `upNext`), which is why the reader and the player save `next`.
@@ -108,6 +118,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'watch progress'` (`watching`): keyed `animes/<series>` or `movies/<movie>` for Animerco, `shahiid/seasons/<season>` or `shahiid/movies/<movie>` for Shahiid, and the same with `anizone`; last episode and position, and the episodes watched. Written by the player through `lib/watching.ts`; paths are kept decoded.
 - `'anilist'` (`anilistMatches`) and `'anilist anime'` (`animeMatches`): AniList's answer per title or MyAnimeList number, `null` when it has none.
 - `'anilist account'` (`account`), `'anilist waiting'` (`waiting`), `'anilist sent'` (`sent`) and `'anilist caught'` (`caught`): who is logged in, what is still to be sent, the last updates, and how far AniList was when that was last marked here.
+- `'reimi account'` (`cloudUser`) and `'reimi synced'` (`synced`): who is logged in to Reimi, and how everything was when this computer and the account last agreed.
 - `'chapter lists'` (`chapterLists`): the full pages of long chapter lists on Kolnovel, by novel.
 - `'scenes'` (`scenes`): what the Continue banner shows for each series.
 - `'homes'` (`homes`): the last banner and first page of each source, by `load` key. Read it through `lib/load.ts`.

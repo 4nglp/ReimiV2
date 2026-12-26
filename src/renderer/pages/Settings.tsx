@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Account from '../components/settings/Account';
 import AniList from '../components/settings/AniList';
 import Section from '../components/settings/Section';
 import Setting from '../components/settings/Setting';
@@ -18,6 +19,8 @@ export default function Settings() {
   return (
     <div className="max-w-5xl px-8 pb-16 pt-6">
       <h1 className="font-heading text-3xl font-semibold">Settings</h1>
+
+      <Account />
 
       <Section title="Reader">
         <Setting
@@ -105,7 +108,8 @@ export default function Settings() {
       >
         <p className="mb-6 leading-7 text-muted">
           You will lose your place and the read marks in every manga. This can't
-          be undone. Your library is not affected.
+          be undone, and also counts for your other computers if you are logged
+          in. Your library is not affected.
         </p>
         <div className="flex gap-3">
           <button

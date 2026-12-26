@@ -1,0 +1,23 @@
+# Accounts
+
+Reimi's accounts and what they save are in a Supabase project. Until the app
+knows of one, there is no Account in Settings and nothing leaves the computer.
+
+1. Make a project on [supabase.com](https://supabase.com/dashboard).
+2. In its **SQL Editor**, paste all of `setup.sql` and run it.
+3. In **Authentication > URL Configuration**, add `http://127.0.0.1:47823/` to
+   the redirect URLs. The app waits there for the browser.
+4. In **Authentication > Providers > Google**, copy the callback URL.
+5. In the [Google Cloud console](https://console.cloud.google.com/auth/clients),
+   make an OAuth client of the type **Web application**, with that callback URL
+   among its authorized redirect URIs. Paste its client ID and secret into the
+   Google page in Supabase, and turn it on. The secret goes nowhere else.
+6. In Google's **Audience**, add who may log in as test users, up to 100.
+   Publishing the app opens it to everyone, but Google asks for the addresses
+   of a homepage and a privacy policy first (under **Branding**).
+7. Put the project's URL and its **publishable** key (`sb_publishable_...`) into
+   `PROJECT` and `KEY` in `src/renderer/lib/cloud.ts`. Both may be public. The
+   secret key (`sb_secret_...`) must never be in the app.
+
+A free project is paused after a week in which nobody uses it, and is started
+again from its dashboard. The app goes on without it meanwhile.
