@@ -29,12 +29,20 @@ const ENGLISH = (
   </abbr>
 );
 
+/** Its subtitles come in up to about 15 languages */
+const MULTI = (
+  <abbr title="Several languages" className="no-underline">
+    Multi
+  </abbr>
+);
+
 function Item({
   to,
   children,
   start,
   note,
   end,
+  recommended = false,
 }: {
   to: string;
   children: ReactNode;
@@ -42,6 +50,8 @@ function Item({
   /** Said quietly at the end of the row */
   note?: ReactNode;
   end?: boolean;
+  /** The one to begin with, of its kind */
+  recommended?: boolean;
 }) {
   return (
     <NavLink
@@ -53,12 +63,17 @@ function Item({
         `flex h-9 shrink-0 [@media(max-height:900px)]:h-8 items-center gap-3 rounded-lg px-3 text-sm font-medium -outline-offset-2 transition-colors duration-150 ${
           isActive
             ? 'bg-line/80 text-ink'
-            : 'text-muted hover:bg-surface hover:text-ink'
+            : `${recommended ? 'text-ink' : 'text-muted'} hover:bg-surface hover:text-ink`
         }`
       }
     >
       {start}
       <span className="min-w-0 flex-1 truncate">{children}</span>
+      {recommended && (
+        <span className="-mx-1 rounded-md bg-ink/10 px-1.5 text-[11px] leading-[18px] text-ink">
+          Top pick
+        </span>
+      )}
       {!!note && (
         <span className="text-xs font-normal tabular-nums text-muted">
           {note}
@@ -169,7 +184,7 @@ export default function SideBar() {
           {isOnline ? (
             <>
               <Section title="Anime">
-                <Item to="/anizone" note={ENGLISH}>
+                <Item to="/anizone" note={MULTI} recommended>
                   {animeSources.anizone}
                 </Item>
                 <Item to="/shahiid" note={ARABIC}>
@@ -181,7 +196,7 @@ export default function SideBar() {
               </Section>
 
               <Section title="Manga">
-                <Item to="/atsumaru" note={ENGLISH}>
+                <Item to="/atsumaru" note={ENGLISH} recommended>
                   {mangaSources.atsumaru.name}
                 </Item>
                 <Item to="/despair" note={ARABIC}>

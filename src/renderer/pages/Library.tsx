@@ -291,7 +291,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
                 <Link to="/atsumaru" className="btn btn-primary">
                   Browse manga
                 </Link>
-                <Link to="/animerco" className="btn btn-quiet">
+                <Link to="/anizone" className="btn btn-quiet">
                   Browse anime
                 </Link>
               </>
