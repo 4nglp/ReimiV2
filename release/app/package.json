@@ -1,7 +1,7 @@
 {
   "author": "4nglp",
   "name": "Reimi",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "An arabic anime streaming and manga reading app",
   "license": "MIT",
   "main": "./dist/main/main.js",
