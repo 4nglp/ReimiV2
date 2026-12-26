@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Account from '../components/settings/Account';
 import AniList from '../components/settings/AniList';
+import Changelog from '../components/settings/Changelog';
 import Section from '../components/settings/Section';
 import Setting from '../components/settings/Setting';
 import Dialog from '../components/ui/Dialog';
@@ -100,6 +101,8 @@ export default function Settings() {
           />
         </Setting>
       </Section>
+
+      <Changelog />
 
       <Dialog
         open={clearing}

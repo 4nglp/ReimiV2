@@ -179,4 +179,6 @@ Novels open in `pages/manga/TextReader.tsx`, which `Read.tsx` shows instead when
 
 ### Dependencies
 
-This uses the boilerplate's two-`package.json` structure: native modules go in `release/app/package.json`, everything else in the root one. The app version is in both files.
+This uses the boilerplate's two-`package.json` structure: native modules go in `release/app/package.json`, everything else in the root one. The app version is in both files, and in both `package-lock.json`. A release is a commit with the new number and a tag `v<version>` on it.
+
+**The changelog** at the bottom of Settings is the last 40 commits: `.erb/configs/changes.ts` asks git for them when the app is built (`LAST_CHANGES`, read through `lib/changes.ts`). So the first line of a commit message is read by everyone who uses the app, and in development it takes a restart of `npm start` to see new ones.
