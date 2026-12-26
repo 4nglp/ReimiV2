@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import PageImage from './PageImage';
+import useDragScroll from './useDragScroll';
 import { LoadedPage } from '../../lib/chapterImages';
 import { prefs } from '../../lib/store';
 import { ViewHandle, Zoom } from './PagedView';
@@ -30,6 +31,7 @@ const StripView = forwardRef<ViewHandle, StripViewProps>(function StripView(
   ref,
 ) {
   const scroller = useRef<HTMLDivElement>(null);
+  useDragScroll(scroller);
   /** The page last seen by scrolling, to tell jumps apart from scrolling */
   const visible = useRef(0);
   const { stripZoom } = prefs.use();
