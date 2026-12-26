@@ -87,6 +87,19 @@ export default function Settings() {
         </Setting>
       </Section>
 
+      <Section title="Browsing">
+        <Setting
+          title="Hide 18+ titles"
+          hint="Leaves them out of Atsumaru's lists and search. Your library keeps what is in it."
+        >
+          <Switch
+            label="Hide 18+ titles"
+            on={settings.hideAdult}
+            onChange={(hideAdult) => change({ hideAdult })}
+          />
+        </Setting>
+      </Section>
+
       <AniList />
 
       <Section title="Discord" logo={DiscordLogo}>

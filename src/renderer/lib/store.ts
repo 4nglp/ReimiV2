@@ -287,6 +287,8 @@ export type Prefs = {
   chapterOrder: 'newest' | 'oldest';
   episodeOrder: 'newest' | 'oldest';
   libraryOrder: 'opened' | 'added' | 'title';
+  /** Whether Atsumaru leaves out what is for adults */
+  hideAdult: boolean;
   /** Whether episodes open in fullscreen */
   playerFullscreen: boolean;
   /** 0 to 1 */
@@ -317,6 +319,7 @@ export const defaultPrefs: Prefs = {
   chapterOrder: 'newest',
   episodeOrder: 'oldest',
   libraryOrder: 'opened',
+  hideAdult: true,
   playerFullscreen: true,
   volume: 1,
   speed: 1,

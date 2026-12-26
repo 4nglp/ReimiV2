@@ -1,11 +1,14 @@
 import {
   Chapter,
+  allowedOf,
   getChapter,
   newestOf,
   oneOfEach,
   pathOf,
   plainText,
 } from '../renderer/ext/atsumaru';
+import { load, recall, remember } from '../renderer/lib/load';
+import { homes, prefs } from '../renderer/lib/store';
 
 const chapter = (
   title: string,
@@ -50,6 +53,32 @@ test('prologues are not the chapters with the same number', () => {
 test('chapters without pages are left out, and none is no problem', () => {
   expect(paths([{ ...chapter('Chapter 1', 1, 0), pageCount: 0 }])).toEqual([]);
   expect(paths([])).toEqual([]);
+});
+
+test('the most explicit titles are left out, whatever the setting', () => {
+  expect(allowedOf(false)).toBe('isAdult:=false');
+  expect(allowedOf(true)).toMatch(/^isAdult:=false && \(\(genreIds:!=/);
+});
+
+test('changing the setting drops the lists, also those still loading', async () => {
+  let answer: (list: string[]) => void = () => {};
+  const late = load(
+    'latest:atsumaru/2',
+    () =>
+      new Promise<string[]>((resolve) => {
+        answer = resolve;
+      }),
+  );
+  remember('latest:atsumaru/1', ['old']);
+  remember('latest:despair/1', ['kept']);
+  prefs.update((all) => ({ ...all, volume: 0.5 }));
+  expect(recall('latest:atsumaru/1')).toEqual(['old']);
+  prefs.update((all) => ({ ...all, hideAdult: false }));
+  answer(['old']);
+  await late;
+  expect(recall('latest:atsumaru/1')).toBeUndefined();
+  expect(recall('latest:atsumaru/2')).toBeUndefined();
+  expect(homes.get()).toEqual({ 'latest:despair/1': ['kept'] });
 });
 
 test('descriptions lose their marks and their source', () => {

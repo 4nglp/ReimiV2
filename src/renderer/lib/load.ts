@@ -41,6 +41,18 @@ export function remember(key: string, value: unknown) {
 /** For what isn't so any more */
 export const forget = (key: string) => cache.delete(key);
 
+/** For a source that has to be asked again for all of its lists */
+export function forgetLists(source: string) {
+  const isList = (key: string) =>
+    [`pinned:${source}`, `latest:${source}/`, `search:${source}:`].some(
+      (start) => key.startsWith(start),
+    );
+  [cache, inFlight, kept].forEach((all) =>
+    [...all.keys()].filter(isList).forEach((key) => all.delete(key)),
+  );
+  homes.set(Object.fromEntries(kept));
+}
+
 /** What is known, however old: only to show until the new one is here */
 export const recall = <T>(key: string) =>
   peek<T>(key) ?? (kept.get(key) as T | undefined);
@@ -54,14 +66,17 @@ export function load<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
     .then((value) => {
       const partial =
         typeof value === 'object' && value !== null && incomplete.has(value);
-      if (!partial) remember(key, value);
+      // Not one that was forgotten in the meantime
+      if (!partial && inFlight.get(key) === request) remember(key, value);
       return value;
     })
     .catch((error) => {
       doubt();
       throw error;
     })
-    .finally(() => inFlight.delete(key));
+    .finally(() => {
+      if (inFlight.get(key) === request) inFlight.delete(key);
+    });
   inFlight.set(key, request);
   return request;
 }

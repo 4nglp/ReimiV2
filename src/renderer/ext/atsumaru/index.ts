@@ -4,7 +4,8 @@ import {
   MangaDetails,
   MangaEntry,
 } from '../../types';
-import { load } from '../../lib/load';
+import { forgetLists, load } from '../../lib/load';
+import { prefs } from '../../lib/store';
 import { dateOf } from '../../lib/text';
 
 /**
@@ -55,7 +56,19 @@ const KEPT = [
  * `isAdult` is only set for the most explicit ones, so the genres Hentai (10),
  * Smut (41) and Adult (46) are left out too, and what is rated as erotic.
  */
-const FOR_ALL = `isAdult:=false && ((genreIds:!=[10,41,46] && mbContentRating:!=[Erotica,Pornographic]) || id:=[${KEPT}])`;
+const FOR_ALL = `((genreIds:!=[10,41,46] && mbContentRating:!=[Erotica,Pornographic]) || id:=[${KEPT}])`;
+/** The most explicit ones never show. */
+export const allowedOf = (hideAdult: boolean) =>
+  `isAdult:=false${hideAdult ? ` && ${FOR_ALL}` : ''}`;
+const allowed = () => allowedOf(prefs.get().hideAdult);
+
+let { hideAdult: wasHiding } = prefs.get();
+prefs.subscribe(() => {
+  const { hideAdult } = prefs.get();
+  if (hideAdult === wasHiding) return;
+  wasHiding = hideAdult;
+  forgetLists('atsumaru');
+});
 
 type Poster = {
   image: string;
@@ -258,14 +271,14 @@ async function getList(
   });
   if (!items.length) return items;
   // One that isn't found is left out, as nothing is known about it.
-  const allowed = await find({
+  const shown = await find({
     q: '*',
     query_by: 'title',
     per_page: items.length,
     include_fields: 'id',
-    filter_by: `id:=[${items.map(({ id }) => id)}] && ${FOR_ALL}`,
+    filter_by: `id:=[${items.map(({ id }) => id)}] && ${allowed()}`,
   });
-  const ids = new Set(allowed.map(({ id }) => id));
+  const ids = new Set(shown.map(({ id }) => id));
   return items.filter(({ id }) => ids.has(id));
 }
 
@@ -355,7 +368,7 @@ export async function search(query: string): Promise<MangaEntry[]> {
     q: query,
     per_page: MAX_FOUND,
     include_fields: 'id,title,type,status,authors,poster,posterMedium',
-    filter_by: `hidden:!=true && medium:=Comic && chapterCount:>0 && ${FOR_ALL}`,
+    filter_by: `hidden:!=true && medium:=Comic && chapterCount:>0 && ${allowed()}`,
   });
   return all.map((found) => ({
     title: found.title,
