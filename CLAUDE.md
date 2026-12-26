@@ -179,6 +179,6 @@ Novels open in `pages/manga/TextReader.tsx`, which `Read.tsx` shows instead when
 
 ### Dependencies
 
-This uses the boilerplate's two-`package.json` structure: native modules go in `release/app/package.json`, everything else in the root one. The app version is in both files, and in both `package-lock.json`. A release is a commit with the new number and a tag `v<version>` on it.
+This uses the boilerplate's two-`package.json` structure: native modules go in `release/app/package.json`, everything else in the root one. The app version is in both files, and in both `package-lock.json`. A release is a commit with the new number, a tag `v<version>` on it, and a release on GitHub with the three files `npm run package` leaves in `release/build`: the installer, its `.blockmap` and `latest.yml`, which installed copies read to update themselves. The name of the installer has no spaces (`artifactName`), as GitHub would change them and `latest.yml` would lead nowhere. If packaging ends with "Cannot create symbolic link", rename one of the numbered folders in `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign` to `winCodeSign-2.6.0`: only two macOS files are missing in it.
 
 **The changelog** at the bottom of Settings is the last 40 commits: `.erb/configs/changes.ts` asks git for them when the app is built (`LAST_CHANGES`, read through `lib/changes.ts`). So the first line of a commit message is read by everyone who uses the app, and in development it takes a restart of `npm start` to see new ones.

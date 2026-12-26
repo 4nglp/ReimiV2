@@ -227,6 +227,9 @@
         "nsis"
       ]
     },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
     "linux": {
       "target": [
         "AppImage"
@@ -244,7 +247,7 @@
     "publish": {
       "provider": "github",
       "owner": "4nglp",
-      "repo": "https://github.com/4nglp/ReimiV2"
+      "repo": "ReimiV2"
     }
   },
   "collective": {
