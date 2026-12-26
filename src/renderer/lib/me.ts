@@ -4,7 +4,8 @@ import { findSince } from './cloud';
 import { useGoing } from './continue';
 import { online } from './online';
 import { useAvatar } from './profile';
-import { SeriesItem, cloudUser, library, me } from './store';
+import type { Presence } from './discord';
+import { Me, SeriesItem, cloudUser, library, me } from './store';
 import { safeDecode } from './text';
 
 export const MAX_NAME = 40;
@@ -38,6 +39,25 @@ export function useMe() {
     picture: mine.picture ?? (largePicture(user?.picture) || aniList?.avatar),
     since: sinceText(user?.since),
     user,
+  };
+}
+
+/**
+ * What Discord shows while the profile is open. Everyone there can see it, so
+ * it has what was chosen for the profile or is on AniList, and never the name
+ * and picture of the Google account.
+ */
+export function profilePresence(
+  { name, picture }: Me,
+  aniList?: { name: string; avatar?: string } | null,
+): Presence {
+  const shown = name ?? aniList?.name;
+  return {
+    kind: 'browsing',
+    title: shown ?? 'On the profile',
+    label: shown && 'On the profile',
+    // A picture from the computer has no address, so it is the logo then.
+    coverURL: picture ?? aniList?.avatar,
   };
 }
 

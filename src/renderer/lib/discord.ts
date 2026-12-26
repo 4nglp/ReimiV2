@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { isIn } from './categories';
+import { version } from './changes';
 import { linkTo } from './entryLink';
 import createSignal from './signal';
 import { SeriesItem, library, prefs } from './store';
@@ -28,6 +29,8 @@ const MAX_TEXT = 128;
 const MAX_URL = 256;
 /** `main/discord.ts` puts the application's own icon here. */
 const LOGO = 'logo';
+/** Shown when the logo is pointed at */
+const APP = ['Reimi', version].filter(Boolean).join(' ');
 const OPENED = Date.now();
 
 /** Discord refuses texts of one letter and long ones. */
@@ -137,9 +140,9 @@ export function toActivity(
           large_image: image,
           large_text: fit(title),
           small_image: LOGO,
-          small_text: 'Reimi',
+          small_text: APP,
         }
-      : { large_image: LOGO, large_text: 'Reimi' },
+      : { large_image: LOGO, large_text: APP },
   };
 }
 

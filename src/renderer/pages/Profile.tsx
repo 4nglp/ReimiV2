@@ -23,10 +23,11 @@ import {
   useReading,
   useWatching,
 } from '../lib/continue';
-import { useMe, useOwnBanner, useSince } from '../lib/me';
+import useDiscord from '../lib/discord';
+import { profilePresence, useMe, useOwnBanner, useSince } from '../lib/me';
 import { online } from '../lib/online';
 import { Stats, statsOf, timeText } from '../lib/stats';
-import { favorites } from '../lib/store';
+import { account, favorites, me } from '../lib/store';
 
 const MAX_FAVORITES = 12;
 
@@ -201,6 +202,7 @@ export default function Profile() {
   const { search } = useLocation();
   const navigate = useNavigate();
   useSince();
+  useDiscord(profilePresence(me.use(), account.use()));
   const tab: Tab =
     new URLSearchParams(search).get('tab') === 'anilist' ? 'anilist' : 'reimi';
 
