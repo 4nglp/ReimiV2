@@ -24,6 +24,7 @@ import log from 'electron-log';
 import connectDiscord from './discord';
 import startFastDNS from './dns';
 import keepDownloads, { DOWNLOAD_SCHEME } from './downloads';
+import takeLinks from './links';
 import MenuBuilder from './menu';
 import keepPosters, { POSTER_SCHEME } from './posters';
 import letSignIn from './signIn';
@@ -58,6 +59,9 @@ class AppUpdater {
 }
 
 let mainWindow: BrowserWindow | null = null;
+
+const isFirst = takeLinks(() => mainWindow);
+if (!isFirst) app.quit();
 
 /** The app's "Application ID" on discord.com/developers. It isn't a secret. */
 const DISCORD_ID = '1361093911057273052';
@@ -175,6 +179,7 @@ app.on('window-all-closed', () => {
 app
   .whenReady()
   .then(() => {
+    if (!isFirst) return;
     startFastDNS();
     keepPosters();
     keepDownloads();

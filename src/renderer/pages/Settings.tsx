@@ -105,7 +105,7 @@ export default function Settings() {
       <Section title="Discord" logo={DiscordLogo}>
         <Setting
           title="Show on your profile"
-          hint="Friends see what you watch, read and browse, while Discord is open."
+          hint="Friends see what you watch, read and browse, with a button that opens it in their Reimi."
         >
           <Switch
             label="Show on your profile"

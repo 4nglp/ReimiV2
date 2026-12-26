@@ -218,6 +218,7 @@ export default function TextReader({
     title: details?.title ?? saved?.title ?? '',
     label,
     coverURL: cover,
+    path: `/${source}/manga/${manga}`,
   });
 
   return (

@@ -558,6 +558,7 @@ export default function Mp4() {
           title: shownTitle,
           label: pausedNow ? `${label} (paused)` : label,
           coverURL: cover,
+          path: opening?.series ?? (about ? pageOf(about.key) : undefined),
           clock:
             playing && duration > 0 ? { time, duration, speed } : undefined,
         }

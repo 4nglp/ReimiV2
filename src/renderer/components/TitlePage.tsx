@@ -165,6 +165,7 @@ export default function TitlePage({
         ? `${isNovel(source) ? 'Novel' : 'Manga'} on ${site.replace(/ novels$/, '')}`
         : `${type} on ${isAnimeSource(source) ? animeSources[source] : source}`,
     coverURL: poster,
+    path: item.path,
   });
   const known = { ...item, anilistURL };
   const there = given.use();

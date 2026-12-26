@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { isIn } from './categories';
+import { linkTo } from './entryLink';
 import createSignal from './signal';
 import { SeriesItem, library, prefs } from './store';
 import { countSeries, safeDecode } from './text';
@@ -15,6 +16,8 @@ export type Presence = {
   label?: string;
   /** Without one it is the logo */
   coverURL?: string;
+  /** The page of the title, which others can open with a button */
+  path?: string;
   /** While a video plays, in seconds */
   clock?: { time: number; duration: number; speed: number };
 };
@@ -103,13 +106,14 @@ export function screenAt(
     : browsing(`Browsing ${source}`, label);
 }
 
-function toActivity(
-  { kind, title, label, coverURL = '', clock }: Presence,
+export function toActivity(
+  { kind, title, label, coverURL = '', path = '', clock }: Presence,
   since: number,
 ) {
   // What follows a `#` is for this app only.
   const image = coverURL.split('#')[0];
   const hasCover = image.startsWith('https://') && image.length <= MAX_URL;
+  const link = linkTo(path);
   let timestamps: { start: number; end?: number } | undefined;
   if (kind !== 'watching') timestamps = { start: since };
   else if (clock) {
@@ -126,6 +130,7 @@ function toActivity(
     status_display_type: kind === 'browsing' ? 0 : 2,
     details: fit(title),
     state: label && fit(label),
+    buttons: link && [{ label: 'Open in Reimi', url: link }],
     timestamps,
     assets: hasCover
       ? {

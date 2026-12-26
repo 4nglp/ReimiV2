@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Open in Reimi</title>
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="name" href="./">Reimi</a>
+      <a href="privacy.html">Privacy policy</a>
+    </header>
+    <main class="text wide">
+      <h1 id="title">Open in Reimi</h1>
+      <p id="about">
+        Your browser may ask whether it can open Reimi. If nothing happens,
+        press the button.
+      </p>
+      <p><a class="button" id="open" href="./">Open Reimi</a></p>
+      <p>
+        Don't have it yet?
+        <a href="https://github.com/4nglp/ReimiV2/releases/latest"
+          >Download Reimi for Windows</a
+        >, open it once, then come back to this page.
+      </p>
+    </main>
+    <script>
+      // The title's page in the app. Only those, as anyone can write a link;
+      // the app checks it again (lib/entryLink.ts).
+      const path = location.hash.slice(1);
+      const button = document.getElementById('open');
+      if (/^\/[\w-]+\/(manga|seasons|movies|animes)\/[^/\\?#]+$/.test(path)) {
+        button.href = `reimi://open${path}`;
+        location.href = button.href;
+      } else {
+        document.getElementById('title').textContent = 'This link is broken';
+        document.getElementById('about').textContent =
+          "It doesn't lead to a title in Reimi.";
+        button.textContent = 'About Reimi';
+      }
+    </script>
+  </body>
+</html>

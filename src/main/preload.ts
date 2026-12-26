@@ -10,7 +10,9 @@ export type Channels =
   | 'keep-poster'
   | 'keep-download'
   | 'read-download'
-  | 'drop-download';
+  | 'drop-download'
+  | 'take-link'
+  | 'link';
 
 const electronHandler = {
   ipcRenderer: {

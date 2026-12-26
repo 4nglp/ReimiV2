@@ -246,6 +246,7 @@ function Reader({
     title: details?.title ?? saved?.title ?? '',
     label: `${chapterLabel(title)} (${shown} / ${total})`,
     coverURL: cover,
+    path: `/${source}/manga/${manga}`,
   });
   return (
     <div

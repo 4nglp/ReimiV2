@@ -26,6 +26,7 @@ import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
 import { resumeDownloads } from './lib/downloads';
+import { useEntryLinks } from './lib/entryLink';
 import { useSync } from './lib/sync';
 import { useTracking } from './lib/tracking';
 import { useTrail } from './lib/history';
@@ -84,6 +85,7 @@ function AppRoutes() {
   useDiscordStatus();
   useTracking();
   useSync();
+  useEntryLinks();
 
   useEffect(() => {
     // They decide for themselves what Escape does.

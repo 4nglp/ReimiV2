@@ -89,7 +89,7 @@ Reimi's own accounts (not AniList's) keep the library, favorites, categories, th
 
 ### The website
 
-`docs/` is the homepage and privacy policy, which Google asks for before anyone may log in; plain files without a build, meant for GitHub Pages. It loads nothing from other sites. The opening is the app's (`index.ejs`), and the end of the page is the same backwards, tied to scrolling (`.iris` in `style.css`). `shelf.js` opens the books. `screens/` are pictures of a made-up library, without the sidebar. When the app saves or sends something new, `privacy.html` has to say so.
+`docs/` is the homepage, the page that opens the app (see Discord) and the privacy policy, which Google asks for before anyone may log in; plain files without a build, meant for GitHub Pages. It loads nothing from other sites. The opening is the app's (`index.ejs`), and the end of the page is the same backwards, tied to scrolling (`.iris` in `style.css`). `shelf.js` opens the books. `screens/` are pictures of a made-up library, without the sidebar. When the app saves or sends something new, `privacy.html` has to say so.
 
 ### Library and Continue
 
@@ -153,6 +153,8 @@ Chapters of manga and novels can be saved and read offline; episodes can't. `lib
 ### Discord
 
 `main/discord.ts` talks to the Discord app over its local socket, without a package: it waits for Discord to be opened, reconnects, and sends at most one update every 4 seconds. `DISCORD_ID` in `main.ts` is the application's ID; while it is empty nothing is sent. In `lib/discord.ts`, `useDiscordStatus` (mounted once in `App`) sends what every screen shows: `screenAt` reads it from the address, so a new page needs an entry there, and `useDiscord` is for screens that know more (the player, the reader and `TitlePage`). The logo is the application's icon on Discord's developer page, looked up by `main/discord.ts`; covers have it in their corner. `prefs.discord` is the switch in Settings.
+
+The button there ("Open in Reimi", from a presence's `path`) opens that title's page in the app of whoever clicks it. Discord takes only web addresses, so it leads to `docs/open.html#<path>`, which opens `reimi://open<path>` or offers the download. `main/links.ts` registers `reimi://` and keeps the app to one window, both only once it is installed; `lib/entryLink.ts` makes and checks the links. They come from other people, so `entryAt` lets only the pages of titles through; `open.html` has the same rule. Nobody sees the button on their own profile. `src/__tests__/entryLink.test.ts` covers it.
 
 ### Reader
 
