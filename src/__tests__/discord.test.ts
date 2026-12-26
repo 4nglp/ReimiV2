@@ -14,27 +14,21 @@ test('the logo says which version it is, alone or in the corner', () => {
   });
 });
 
-test('the profile shows what was chosen, then what AniList has', () => {
-  const aniList = { name: 'ani', avatar: 'https://ani/me.png' };
-  const mine = { name: 'Me', picture: 'https://mine/me.png' };
-  expect(profilePresence(mine, aniList)).toMatchObject({
-    title: 'Me',
-    label: 'On the profile',
-    coverURL: 'https://mine/me.png',
+test('the profile shows its picture, and the name chosen or AniList has', () => {
+  const picture = 'https://lh3.googleusercontent.com/a/b=s384-c';
+  const activity = toActivity(profilePresence({ name: 'Me' }, picture), 0);
+  expect(activity).toMatchObject({
+    details: 'Me',
+    state: 'On the profile',
+    assets: { large_image: picture },
   });
-  expect(profilePresence({}, aniList)).toMatchObject({
-    title: 'ani',
-    coverURL: 'https://ani/me.png',
-  });
-  expect(profilePresence({}, null).title).toBe('On the profile');
+  expect(profilePresence({}, picture, 'ani').title).toBe('ani');
+  expect(profilePresence({}, picture).title).toBe('On the profile');
 });
 
-test('a picture from the computer is never sent, and nothing stands in', () => {
-  const presence = profilePresence(
-    { name: 'Me', picture: 'data:image/webp;base64,AAAA' },
-    { name: 'ani', avatar: 'https://ani/me.png' },
-  );
-  const activity = toActivity(presence, 0);
+test('a picture from the computer is not sent', () => {
+  const picture = 'data:image/webp;base64,AAAA';
+  const activity = toActivity(profilePresence({ name: 'Me' }, picture), 0);
   expect(activity.assets.large_image).toBe('logo');
   expect(JSON.stringify(activity)).not.toContain('AAAA');
 });

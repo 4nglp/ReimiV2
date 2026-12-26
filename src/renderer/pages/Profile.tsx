@@ -202,7 +202,7 @@ export default function Profile() {
   const { search } = useLocation();
   const navigate = useNavigate();
   useSince();
-  useDiscord(profilePresence(me.use(), account.use()));
+  useDiscord(profilePresence(me.use(), picture, account.use()?.name));
   const tab: Tab =
     new URLSearchParams(search).get('tab') === 'anilist' ? 'anilist' : 'reimi';
 

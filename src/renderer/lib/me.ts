@@ -43,21 +43,22 @@ export function useMe() {
 }
 
 /**
- * What Discord shows while the profile is open. Everyone there can see it, so
- * it has what was chosen for the profile or is on AniList, and never the name
- * and picture of the Google account.
+ * What Discord shows while the profile is open: the picture that is on it, and
+ * the name chosen for it or AniList's. Everyone there can see it, so the name
+ * of the Google account, often one's real one, is left out.
  */
 export function profilePresence(
-  { name, picture }: Me,
-  aniList?: { name: string; avatar?: string } | null,
+  { name }: Me,
+  picture?: string,
+  aniListName?: string,
 ): Presence {
-  const shown = name ?? aniList?.name;
+  const shown = name ?? aniListName;
   return {
     kind: 'browsing',
     title: shown ?? 'On the profile',
     label: shown && 'On the profile',
-    // A picture from the computer has no address, so it is the logo then.
-    coverURL: picture ?? aniList?.avatar,
+    // One from the computer has no address, so it is the logo then.
+    coverURL: picture,
   };
 }
 
