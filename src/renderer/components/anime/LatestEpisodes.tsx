@@ -1,13 +1,17 @@
+import { useCallback, useState } from 'react';
 import EpisodeCard from './EpisodeCard';
 import EpisodeCardSkeleton from './EpisodeCardSkeleton';
+import EpisodeDetails from './EpisodeDetails';
 import Pagination from '../ui/Pagination';
 import { LoadError, Message, Outdated } from '../ui/States';
+import { MoreIcon } from '../ui/icons';
 import usePages from '../../lib/pages';
 import { safeDecode } from '../../lib/text';
 import { watchPath } from '../../lib/watching';
 import {
   AnimeSource,
   EPISODES_PER_PAGE,
+  LatestEpisode,
   animeSources,
   getLatest,
 } from '../../sources/anime';
@@ -27,6 +31,9 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
     retry,
     turnTo,
   } = usePages(`latest:${source}`, (n) => getLatest(source, n));
+
+  const [asked, setAsked] = useState<LatestEpisode | null>(null);
+  const close = useCallback(() => setAsked(null), []);
 
   return (
     <section ref={section} className="scroll-mt-16 pt-2">
@@ -54,20 +61,38 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
           ) : (
             <div className={grid}>
               {shown.entries.map((entry) => (
-                <EpisodeCard
+                <div
                   key={entry.path}
-                  to={watchPath('', safeDecode(entry.path))}
-                  opening={{
-                    title: entry.title,
-                    // Shahiid's are covers; the card finds the picture.
-                    [source === 'shahiid' ? 'coverURL' : 'pictureURL']:
-                      entry.coverURL,
+                  className="group/entry relative"
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setAsked(entry);
                   }}
-                  title={entry.title}
-                  posterURL={entry.coverURL}
-                  episode={entry.caption}
-                  wide
-                />
+                >
+                  <EpisodeCard
+                    to={watchPath('', safeDecode(entry.path))}
+                    opening={{
+                      title: entry.title,
+                      // Shahiid's are covers; the card finds the picture.
+                      [source === 'shahiid' ? 'coverURL' : 'pictureURL']:
+                        entry.coverURL,
+                    }}
+                    title={entry.title}
+                    posterURL={entry.coverURL}
+                    episode={entry.caption}
+                    wide
+                  />
+                  <button
+                    type="button"
+                    aria-label={`About ${entry.title}`}
+                    aria-haspopup="dialog"
+                    title="Details"
+                    onClick={() => setAsked(entry)}
+                    className="absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 opacity-0 transition-[opacity,color,background-color,transform] duration-150 hover:bg-ink hover:text-paper focus-visible:opacity-100 active:scale-95 group-hover/entry:opacity-100"
+                  >
+                    <MoreIcon aria-hidden className="h-5 w-5" />
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -76,6 +101,7 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
       {(shown || page > 1) && (
         <Pagination page={page} last={last} onChange={turnTo} />
       )}
+      <EpisodeDetails source={source} episode={asked} onClose={close} />
     </section>
   );
 }

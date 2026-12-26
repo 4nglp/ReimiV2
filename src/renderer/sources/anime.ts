@@ -665,6 +665,30 @@ export async function getControls(episode: string) {
   return { ...controls, backToDetails: `${kind}/${path}` };
 }
 
+/**
+ * What an episode's season or movie is about, from the episode alone. Its list
+ * of episodes may not be whole.
+ */
+export async function aboutEpisode(episode: string): Promise<AnimeSeason> {
+  const source = sourceOf(episode);
+  if (source !== 'animerco') {
+    const { path, kind } = await homeOf(source, episode);
+    return load(`about:${source}/${path}`, () =>
+      getTitleAbout(source, path, kind),
+    );
+  }
+  const { backToDetails } = await animerco.getEpisodeControls(episode);
+  const series = safeDecode(backToDetails);
+  const season =
+    series &&
+    // The same as in the player, which may be next
+    (await load(`season of:${series}/${episode}`, () =>
+      getSeasonOf(series, episode),
+    ));
+  if (!season) throw new Error('Animerco does not say which season it is');
+  return season;
+}
+
 const videos: Record<string, (embedURL: string) => Promise<string>> = {
   mp4upload: mp4uploadVideo,
   ok: okVideo,

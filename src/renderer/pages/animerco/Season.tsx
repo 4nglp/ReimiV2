@@ -25,7 +25,7 @@ import {
 } from '../../sources/anime';
 import { Opening } from '../../types';
 
-const factsOf = (season: AnimeSeason): Fact[] => [
+export const factsOf = (season: AnimeSeason): Fact[] => [
   { label: 'AniList score', value: season.score },
   { label: 'Type', value: season.type },
   { label: 'Studio', value: season.studio },
@@ -39,7 +39,7 @@ const factsOf = (season: AnimeSeason): Fact[] => [
   { label: 'Next episode', value: nextEpisode(season.next) },
 ];
 
-const movieFacts = (movie: AnimeSeason): Fact[] => [
+export const movieFacts = (movie: AnimeSeason): Fact[] => [
   { label: 'AniList score', value: movie.score },
   { label: 'Type', value: 'Movie' },
   { label: 'Studio', value: movie.studio },
