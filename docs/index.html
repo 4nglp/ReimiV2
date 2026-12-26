@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reimi: anime, manga and novels in one library</title>
+    <meta
+      name="description"
+      content="A free desktop app for watching anime and reading manga and novels, with one library for all of them."
+    />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      // The opening is for coming in, not for coming back.
+      try {
+        if (sessionStorage.seen) document.documentElement.className = 'seen';
+        sessionStorage.seen = 1;
+      } catch {}
+    </script>
+    <script src="shelf.js" defer></script>
+  </head>
+  <body>
+    <div class="iris opening" aria-hidden="true">
+      <div class="sheet" style="--turn: -90deg"></div>
+      <div class="sheet" style="--turn: 30.2deg"></div>
+      <div class="sheet" style="--turn: 149.8deg"></div>
+      <div class="logo">
+        <svg viewBox="296 232 452 560" width="100%" height="100%">
+          <svg
+            class="stem"
+            x="296"
+            y="232"
+            width="132"
+            height="560"
+            viewBox="296 232 132 560"
+          >
+            <path d="M296 232h132v560H296z" />
+          </svg>
+          <svg
+            class="bowl"
+            x="456"
+            y="232"
+            width="292"
+            height="342"
+            viewBox="456 232 292 342"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M456 232h120a171 171 0 0 1 0 342H456zM532 318v170l146-85z"
+            />
+          </svg>
+          <svg
+            class="leg"
+            x="456"
+            y="602"
+            width="292"
+            height="190"
+            viewBox="456 602 292 190"
+          >
+            <path d="M456 602h142l146 190H602z" />
+          </svg>
+          <g class="lid"><path d="M530 315v176l151-88z" /></g>
+        </svg>
+      </div>
+    </div>
+    <header>
+      <a class="name" href="./">Reimi</a>
+      <a href="privacy.html">Privacy policy</a>
+    </header>
+    <main>
+      <section class="hero wide">
+        <h1>Anime, manga and novels in one library</h1>
+        <div class="lead">
+          <p>
+            Reimi is a free desktop app for Windows. Find a title, watch or read
+            it, and go on where you stopped, in Arabic or in English.
+          </p>
+          <a
+            class="button"
+            href="https://github.com/4nglp/ReimiV2/releases/latest"
+            >Download for Windows</a
+          >
+        </div>
+        <img
+          class="screen"
+          src="screens/home-1920.webp"
+          srcset="screens/home-960.webp 960w, screens/home-1920.webp 1920w"
+          sizes="(max-width: 1288px) 100vw, 1240px"
+          width="1920"
+          height="1200"
+          fetchpriority="high"
+          alt="Reimi's library, ready to go on with episode 9 of Frieren"
+        />
+      </section>
+
+      <section class="inside wide" aria-label="Inside Reimi">
+        <div class="names" role="tablist" aria-label="Screens">
+          <button
+            type="button"
+            role="tab"
+            id="tab-library"
+            aria-controls="about-library"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Library
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-anime"
+            aria-controls="about-anime"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Anime
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-manga"
+            aria-controls="about-manga"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Manga
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-reader"
+            aria-controls="about-reader"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Reader
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-novels"
+            aria-controls="about-novels"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Novels
+          </button>
+        </div>
+        <div class="about">
+          <p role="tabpanel" id="about-library" aria-labelledby="tab-library">
+            Everything you follow, in categories you make and name yourself.
+          </p>
+          <p
+            role="tabpanel"
+            id="about-anime"
+            aria-labelledby="tab-anime"
+            class="open"
+          >
+            Subtitles in Arabic or English, intros you can skip, and every
+            episode goes on at the minute you left it.
+          </p>
+          <p role="tabpanel" id="about-manga" aria-labelledby="tab-manga">
+            Read chapters are marked for you, and new ones show up in your
+            library.
+          </p>
+          <p role="tabpanel" id="about-reader" aria-labelledby="tab-reader">
+            Whole chapters load before you start, so no page keeps you waiting.
+            Download them to read offline.
+          </p>
+          <p role="tabpanel" id="about-novels" aria-labelledby="tab-novels">
+            Thousands of chapters as clean text, at the size and width you like.
+          </p>
+        </div>
+        <div class="shelf">
+          <div class="book before" style="--i: 0">
+            <img
+              class="screen"
+              src="screens/library-1440.webp"
+              srcset="
+                screens/library-720.webp   720w,
+                screens/library-1440.webp 1440w
+              "
+              sizes="(max-width: 760px) 100vw, 900px"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="Reimi's library with four categories lying on a shelf"
+            />
+            <div class="spine">
+              <img
+                src="screens/library-spine.webp"
+                alt=""
+                width="480"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div class="book open" style="--i: 1">
+            <img
+              class="screen"
+              src="screens/anime-1440.webp"
+              srcset="
+                screens/anime-720.webp   720w,
+                screens/anime-1440.webp 1440w
+              "
+              sizes="(max-width: 760px) 100vw, 900px"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="The video player, paused, with English subtitles"
+            />
+            <div class="spine">
+              <img
+                src="screens/anime-spine.webp"
+                alt=""
+                width="480"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div class="book after" style="--i: 2">
+            <img
+              class="screen"
+              src="screens/manga-1440.webp"
+              srcset="
+                screens/manga-720.webp   720w,
+                screens/manga-1440.webp 1440w
+              "
+              sizes="(max-width: 760px) 100vw, 900px"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="The page of a manga with its cover, score and chapters"
+            />
+            <div class="spine">
+              <img
+                src="screens/manga-spine.webp"
+                alt=""
+                width="480"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div class="book after" style="--i: 3">
+            <img
+              class="screen"
+              src="screens/reader-1440.webp"
+              srcset="
+                screens/reader-720.webp   720w,
+                screens/reader-1440.webp 1440w
+              "
+              sizes="(max-width: 760px) 100vw, 900px"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="A manga page filling the reader"
+            />
+            <div class="spine">
+              <img
+                src="screens/reader-spine.webp"
+                alt=""
+                width="480"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div class="book after" style="--i: 4">
+            <img
+              class="screen"
+              src="screens/novels-1440.webp"
+              srcset="
+                screens/novels-720.webp   720w,
+                screens/novels-1440.webp 1440w
+              "
+              sizes="(max-width: 760px) 100vw, 900px"
+              width="1440"
+              height="900"
+              loading="lazy"
+              alt="The page of a novel with 1,433 chapters"
+            />
+            <div class="spine">
+              <img
+                src="screens/novels-spine.webp"
+                alt=""
+                width="480"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="wide">
+        <section class="part">
+          <h2>Why log in with Google</h2>
+          <div>
+            <p>
+              You don't have to. Reimi works without an account, and everything
+              then stays on your computer.
+            </p>
+            <p>
+              An account keeps your library, favorites, progress and settings
+              the same on every computer you use. Reimi gets your name, email
+              address and profile picture from Google, only to know that it is
+              you and to show who is logged in. It can't see your Gmail, Drive
+              or anything else.
+            </p>
+            <p>
+              You can delete the account in the app's settings at any time. The
+              <a href="privacy.html">privacy policy</a> says exactly what is
+              saved.
+            </p>
+          </div>
+        </section>
+
+        <section class="part">
+          <h2>Where titles come from</h2>
+          <div>
+            <p>
+              Reimi hosts no anime, manga or novels. It shows what other
+              websites offer, and isn't connected to them, to AniList or to
+              Google.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <section class="end">
+        <div class="stage">
+          <img src="screens/end-1250.webp" alt="" loading="lazy" />
+          <div class="iris" aria-hidden="true">
+            <div class="sheet" style="--turn: -90deg"></div>
+            <div class="sheet" style="--turn: 30.2deg"></div>
+            <div class="sheet" style="--turn: 149.8deg"></div>
+            <div class="logo">
+              <svg viewBox="296 232 452 560" width="100%" height="100%">
+                <svg
+                  class="stem"
+                  x="296"
+                  y="232"
+                  width="132"
+                  height="560"
+                  viewBox="296 232 132 560"
+                >
+                  <path d="M296 232h132v560H296z" />
+                </svg>
+                <svg
+                  class="bowl"
+                  x="456"
+                  y="232"
+                  width="292"
+                  height="342"
+                  viewBox="456 232 292 342"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    d="M456 232h120a171 171 0 0 1 0 342H456zM532 318v170l146-85z"
+                  />
+                </svg>
+                <svg
+                  class="leg"
+                  x="456"
+                  y="602"
+                  width="292"
+                  height="190"
+                  viewBox="456 602 292 190"
+                >
+                  <path d="M456 602h142l146 190H602z" />
+                </svg>
+              </svg>
+            </div>
+          </div>
+          <div class="last">
+            <h2>Start your library</h2>
+            <p>Free, for Windows. You don't need an account.</p>
+            <a
+              class="button"
+              href="https://github.com/4nglp/ReimiV2/releases/latest"
+              >Download for Windows</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="./">Home</a>
+      <a href="privacy.html">Privacy policy</a>
+      <a href="https://github.com/4nglp/ReimiV2">Source code</a>
+      <a href="mailto:haruvx3@gmail.com">Contact</a>
+    </footer>
+  </body>
+</html>

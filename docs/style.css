@@ -1,0 +1,666 @@
+@font-face {
+  font-family: Poppins;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/poppins-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Poppins;
+  font-weight: 500;
+  font-display: swap;
+  src: url('fonts/poppins-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Poppins;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/poppins-latin-700-normal.woff2') format('woff2');
+}
+
+:root {
+  --paper: #000;
+  --surface: #161616;
+  --line: #2a2a2a;
+  --ink: #fff;
+  --muted: #a3a3a3;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 17px/1.75 Poppins,
+    system-ui,
+    sans-serif;
+}
+
+header,
+.wide,
+footer {
+  width: min(1240px, 100% - 48px);
+  margin-inline: auto;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 28px;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+
+header a,
+footer a {
+  text-decoration: none;
+}
+
+header a:hover,
+footer a:hover {
+  text-decoration: underline;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.name {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* The homepage */
+
+.hero {
+  padding-top: clamp(24px, 6vh, 72px);
+}
+
+.hero h1 {
+  max-width: 12em;
+  font-size: clamp(40px, 6.6vw, 92px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 28px 64px;
+  margin-top: 32px;
+}
+
+.lead p {
+  max-width: 34em;
+  color: var(--muted);
+}
+
+.button {
+  display: inline-block;
+  padding: 13px 30px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.hero .screen {
+  margin-top: clamp(36px, 6vh, 64px);
+  border-radius: 14px;
+  outline: 1px solid oklch(1 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+/* The logo opens onto the page as it does onto the app, and at the end the
+   page closes into it again. Three black sheets meet around its triangle and
+   slide apart; only transforms and opacity move. `--u` is one unit of the
+   logo's drawing, in which its triangle has a radius of 48.2. */
+
+.iris {
+  --u: 0.026vmax;
+  --meet: calc(-48.2 * var(--u));
+  /* As far as the sheets go: 75 / (48.2 * 0.026) */
+  --zoom: 59.8;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.sheet {
+  position: absolute;
+  left: calc(50% - 125vmax);
+  top: calc(var(--middle, 50%) - 125vmax);
+  width: 250vmax;
+  height: 125vmax;
+  background: var(--paper);
+  transform-origin: 50% 100%;
+  transform: rotate(var(--turn)) translateY(var(--meet));
+}
+
+.logo {
+  position: absolute;
+  left: calc(50% - 284.7 * var(--u));
+  top: calc(var(--middle, 50%) - 171 * var(--u));
+  width: calc(452 * var(--u));
+  height: calc(560 * var(--u));
+  transform-origin: calc(284.7 * var(--u)) calc(171 * var(--u));
+}
+
+.logo svg {
+  overflow: hidden;
+}
+
+.logo path {
+  fill: currentColor;
+}
+
+.opening {
+  position: fixed;
+  z-index: 10;
+  animation: gone 0s 1.75s forwards;
+}
+
+.opening .sheet {
+  animation: apart 850ms var(--ease-in-out) 900ms both;
+}
+
+.opening .logo {
+  animation: grow 850ms var(--ease-in-out) 900ms both;
+}
+
+.opening .logo path {
+  animation: slide 600ms var(--ease-out) backwards;
+}
+
+.opening .lid path {
+  fill: var(--paper);
+  animation: fade 160ms ease 780ms forwards;
+}
+
+.stem path {
+  --from: translateY(101%);
+}
+
+.bowl path {
+  --from: translateX(-101%);
+}
+
+.leg path {
+  --from: translateY(-101%);
+}
+
+.opening .bowl path {
+  animation-delay: 100ms;
+}
+
+.opening .leg path {
+  animation-delay: 200ms;
+}
+
+.seen .opening {
+  display: none;
+}
+
+@keyframes slide {
+  from {
+    transform: var(--from);
+  }
+}
+
+@keyframes apart {
+  to {
+    transform: rotate(var(--turn)) translateY(-75vmax);
+  }
+}
+
+@keyframes grow {
+  35% {
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(var(--zoom));
+    opacity: 0;
+  }
+}
+
+/* Only once the sheets hide what is around it */
+@keyframes into {
+  from,
+  88% {
+    transform: none;
+  }
+}
+
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes gone {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Books lying on each other, as the categories in the library: the open one is
+   on top, those before it show their left edge and those after it their right.
+   They never move, only what is cut off them does, so all of them always fill
+   the shelf exactly. */
+
+.inside {
+  padding-block: clamp(96px, 16vh, 176px);
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px clamp(18px, 2.8vw, 40px);
+}
+
+.names button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #767676;
+  font:
+    700 clamp(28px, 4.4vw, 56px) / 1.15 Poppins,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.03em;
+  cursor: pointer;
+  transition: color 200ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.names [aria-selected='true'] {
+  color: var(--ink);
+}
+
+.about {
+  display: grid;
+  margin-top: 20px;
+}
+
+/* All in one place, so that the shelf stays where it is */
+.about p {
+  grid-area: 1 / 1;
+  max-width: 38em;
+  color: var(--muted);
+  visibility: hidden;
+  opacity: 0;
+}
+
+.about .open {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 250ms ease;
+}
+
+.shelf {
+  --edge: clamp(48px, 7vw, 88px);
+  --book: calc(100% - 4 * var(--edge));
+  position: relative;
+  margin-top: 40px;
+  overflow: clip;
+  border-radius: 14px;
+}
+
+/* As high as the open one */
+.shelf::before {
+  content: '';
+  display: block;
+  width: var(--book);
+  aspect-ratio: 16 / 10;
+}
+
+.shelf::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid oklch(1 0 0 / 0.1);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.book {
+  background: #000;
+  position: absolute;
+  top: 0;
+  left: calc(var(--i) * var(--edge));
+  width: var(--book);
+  height: 100%;
+  cursor: pointer;
+  clip-path: inset(0);
+  transition: clip-path 550ms var(--ease-out);
+}
+
+.book .screen {
+  height: 100%;
+}
+
+.book.before {
+  clip-path: inset(0 calc(100% - var(--edge)) 0 0);
+}
+
+.book.after {
+  clip-path: inset(0 0 0 calc(100% - var(--edge)));
+}
+
+.book.open {
+  cursor: default;
+}
+
+/* A closed book shows its artwork, on the edge that is in sight: it goes from
+   one side to the other as what is cut off does. */
+.spine {
+  position: absolute;
+  inset: 0;
+  transition:
+    transform 550ms var(--ease-out),
+    opacity 300ms ease;
+}
+
+.spine img {
+  display: block;
+  width: var(--edge);
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.6);
+  transition: filter 200ms ease;
+}
+
+.after .spine {
+  transform: translateX(calc(100% - var(--edge)));
+}
+
+.book.open .spine {
+  opacity: 0;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 24px 64px;
+  padding-block: 64px;
+  border-top: 1px solid var(--line);
+}
+
+.part h2 {
+  font-size: 32px;
+}
+
+.part > div {
+  display: grid;
+  gap: 20px;
+  color: var(--muted);
+}
+
+.end {
+  position: relative;
+  margin-top: 64px;
+}
+
+.stage {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 520px;
+  overflow: clip;
+}
+
+.stage > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Her face is there in the picture, and the triangle on the page. */
+  object-position: 51% 36%;
+  transform-origin: 50% 36%;
+  transform: scale(0.26);
+}
+
+.end .iris {
+  --u: 0.04vmax;
+  /* 75 / (48.2 * 0.04) */
+  --zoom: 38.9;
+  --middle: 36%;
+}
+
+.last {
+  position: absolute;
+  inset: auto 24px 11%;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.last h2 {
+  font-size: clamp(28px, 4vw, 48px);
+}
+
+.last p {
+  margin-bottom: 14px;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: #dcdcdc;
+  }
+
+  .names button:hover {
+    color: var(--ink);
+  }
+
+  .book:hover .spine img {
+    filter: none;
+  }
+}
+
+/* The opening again, backwards and as far as one has scrolled. Without it the
+   page simply ends with the logo. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .end {
+      height: 260vh;
+      view-timeline: --end block;
+    }
+
+    .stage {
+      position: sticky;
+      top: 0;
+    }
+
+    .end .sheet,
+    .end .logo {
+      animation: apart linear both reverse;
+      animation-timeline: --end;
+      animation-range: contain 5% contain 75%;
+    }
+
+    .end .logo {
+      animation-name: grow;
+    }
+
+    .stage > img {
+      animation: into linear both;
+      animation-timeline: --end;
+      animation-range: contain 5% contain 75%;
+    }
+
+    .last {
+      animation: fade linear both reverse;
+      animation-timeline: --end;
+      animation-range: contain 76% contain 88%;
+    }
+
+    .last:focus-within {
+      animation: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening {
+    display: none;
+  }
+
+  .book {
+    transition: none;
+  }
+
+  .spine {
+    transition: opacity 300ms ease;
+  }
+
+  .button {
+    transition: background-color 160ms ease;
+  }
+}
+
+/* The privacy policy */
+
+.text {
+  max-width: 720px;
+  padding-block: 40px 96px;
+}
+
+.text h1 {
+  font-size: clamp(36px, 5vw, 52px);
+}
+
+.text h2 {
+  margin-top: 56px;
+  font-size: 24px;
+}
+
+.text p,
+.text ul {
+  margin: 16px 0 0;
+  color: #cfcfcf;
+}
+
+.text .date {
+  color: var(--muted);
+}
+
+.text ul {
+  padding-left: 22px;
+}
+
+.text li + li {
+  margin-top: 8px;
+}
+
+.text strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  padding-block: 32px 48px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 15px;
+}
+
+@media (max-width: 760px) {
+  body {
+    font-size: 16px;
+  }
+
+  .part {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 48px;
+  }
+
+  /* Here they lie in a pile. */
+  .shelf {
+    --edge: 52px;
+    --book: 100%;
+  }
+
+  .shelf::before {
+    padding-bottom: calc(4 * var(--edge));
+    box-sizing: content-box;
+  }
+
+  .book {
+    top: calc(var(--i) * var(--edge));
+    left: 0;
+    height: calc(100% - 4 * var(--edge));
+  }
+
+  .spine img {
+    width: 100%;
+    height: var(--edge);
+  }
+
+  .after .spine {
+    transform: translateY(calc(100% - var(--edge)));
+  }
+
+  .book.before {
+    clip-path: inset(0 0 calc(100% - var(--edge)) 0);
+  }
+
+  .book.after {
+    clip-path: inset(calc(100% - var(--edge)) 0 0 0);
+  }
+}

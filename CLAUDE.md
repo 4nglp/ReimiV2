@@ -87,6 +87,10 @@ Reimi's own accounts (not AniList's) keep the library, favorites, categories, th
 - Downloads, pictures from the computer, the volume and AniList's login stay on the computer. When another account logs in, what is here makes room for theirs, but only if the last account has all of it.
 - `src/__tests__/sync.test.ts` has two computers and a stand-in for the database, `signIn.test.ts` the login.
 
+### The website
+
+`docs/` is the homepage and privacy policy, which Google asks for before anyone may log in; plain files without a build, meant for GitHub Pages. It loads nothing from other sites. The opening is the app's (`index.ejs`), and the end of the page is the same backwards, tied to scrolling (`.iris` in `style.css`). `shelf.js` opens the books. `screens/` are pictures of a made-up library, without the sidebar. When the app saves or sends something new, `privacy.html` has to say so.
+
 ### Library and Continue
 
 `lib/continue.ts` turns `progress` and `watching` into one shape (`Going`) for the Continue lists, and tells the library how far each title is (`usePlaces`). A finished chapter or episode counts as the one after it (`readNext`, `upNext`), which is why the reader and the player save `next`.
