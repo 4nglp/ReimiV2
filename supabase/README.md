@@ -47,14 +47,16 @@ Titles such as "Tester" are shown on someone's profile. Only you can give them,
 in the **SQL Editor**, to anyone who has a username:
 
 ```sql
-select give_titles('someone', array['Day One', 'Tester']);
+select give_titles('someone', array['Developer', 'Tester']);
 ```
 
 They take the place of those they had, so name all of them; `'{}'` takes them
 away. At most six, of up to 24 letters each. They stay when the username changes.
 
-The first ten accounts have "1st member" to "10th member" before those, by when
-they were made.
+The first ten accounts have "1st member" to "10th member" and "Day One" before
+those by themselves, by when they were made. Nobody after them gets either: the
+places are kept in the table `first_members`, and one whose account is deleted
+stays taken.
 
 ## Suggested people
 

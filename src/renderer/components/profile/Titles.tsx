@@ -3,6 +3,7 @@ const REASONS: Record<string, string> = {
   Creator: 'Made Reimi',
   Developer: 'Builds Reimi',
   'Day One': 'Here since the very start',
+  'Mod Without Power': 'Can ban nobody',
   Tester: 'Tries new things before everyone else',
 };
 

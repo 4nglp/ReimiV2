@@ -187,12 +187,12 @@ const foundOf = (value: unknown): Found => {
   };
 };
 
-/** At most six are given, after which of the first members someone is. */
+/** At most six are given, after the two that the first members have. */
 export const titlesOf = (value: unknown) =>
   (Array.isArray(value) ? value : [])
     .map((title) => textOf(title, 24).trim())
     .filter((title, i, all) => title && all.indexOf(title) === i)
-    .slice(0, 7);
+    .slice(0, 8);
 
 export function readPerson(value: unknown): Person | null {
   const all = partsOf(value);

@@ -214,8 +214,54 @@ create table if not exists public.presence (
 alter table public.presence enable row level security;
 revoke all on public.presence from public, anon, authenticated;
 
--- "3rd member" for the first ten accounts, then the titles given by hand; used
--- by `my_page` and `person`
+-- Who the first ten accounts were. A place stays taken when its account is
+-- deleted, without saying whose it was, so nobody after it moves up.
+create table if not exists public.first_members (
+  place smallint primary key check (place between 1 and 10),
+  user_id uuid unique references auth.users (id) on delete set null
+);
+alter table public.first_members enable row level security;
+revoke all on public.first_members from public, anon, authenticated;
+
+-- Gives a new account the next place. Whatever goes wrong here, signing up
+-- must not fail for it.
+create or replace function public.take_place()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (select count(*) from public.first_members) < 10 then
+    -- One at a time, or two could be given the same
+    perform pg_advisory_xact_lock(hashtext('public.first_members'));
+    insert into public.first_members (place, user_id)
+    select coalesce(max(m.place), 0) + 1, new.id
+    from public.first_members m
+    having coalesce(max(m.place), 0) < 10;
+  end if;
+  return null;
+exception when others then
+  raise warning 'No place for a new account: %', sqlerrm;
+  return null;
+end;
+$$;
+revoke all on function public.take_place() from public, anon, authenticated;
+
+create or replace trigger take_place
+  after insert on auth.users
+  for each row execute function public.take_place();
+
+-- Those who were there before this table was
+insert into public.first_members (place, user_id)
+select row_number() over (order by u.created_at, u.id), u.id
+from auth.users u
+where not exists (select 1 from public.first_members)
+order by u.created_at, u.id
+limit 10;
+
+-- "3rd member" and "Day One" for the first ten accounts, then the titles given
+-- by hand; used by `my_page` and `person`
 create or replace function public.titles_of(who uuid)
 returns text[]
 language sql
@@ -223,18 +269,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  with place as (
-    select count(*) as n
-    from auth.users u
-    join auth.users one on one.id = who
-    where (u.created_at, u.id) <= (one.created_at, one.id)
-  )
   select case
-      when place.n between 1 and 10
-      then array[to_char(place.n, 'FM99th') || ' member']
+      when m.place is not null
+      then array[to_char(m.place, 'FM99th') || ' member']
+        || case when 'Day One' = any (p.titles) then '{}' else array['Day One'] end
       else '{}'
     end || p.titles
-  from public.people p, place
+  from public.people p
+  left join public.first_members m on m.user_id = p.user_id
   where p.user_id = who;
 $$;
 
