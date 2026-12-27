@@ -129,34 +129,73 @@ export function labelOf(number: string) {
   return name ? `${name} ${nth}`.trim() : `Episode ${number}`;
 }
 
-function entriesIn(doc: Document | Element): ShahiidEntry[] {
-  const found = new Map<string, ShahiidEntry>();
-  doc
-    .querySelectorAll('.wrap-poster-caros, .search-grid .wrap-poster')
-    .forEach((card) => {
-      const href = card.querySelector('a')?.getAttribute('href') ?? '';
-      const folder = href.match(/net\/(seasons|anime)\/./)?.[1];
-      const name =
-        card.querySelector('h2')?.textContent ||
-        card.querySelector('img')?.getAttribute('alt') ||
-        '';
-      if (!folder || !name) return;
-      found.set(href, {
-        kind: folder === 'anime' ? 'movies' : 'seasons',
-        path: slugIn(href),
-        title: plainTitle(name.replace(/^الملصق الرسمي (?:ل)/, '')),
-        posterURL: posterIn(card),
-        dubbed: name.includes('مدبلج'),
-      });
+type Card = Omit<ShahiidEntry, 'kind'> & {
+  kind: ShahiidEntry['kind'] | 'series';
+};
+
+const KIND_OF: Record<string, Card['kind']> = {
+  anime: 'movies',
+  seasons: 'seasons',
+  series: 'series',
+};
+
+function cardsIn(doc: Document, selector: string) {
+  const found = new Map<string, Card>();
+  doc.querySelectorAll(selector).forEach((card) => {
+    const href = card.querySelector('a')?.getAttribute('href') ?? '';
+    const folder = href.match(/net\/(seasons|anime|series)\/./)?.[1];
+    const name =
+      card.querySelector('h2')?.textContent ||
+      card.querySelector('img')?.getAttribute('alt') ||
+      '';
+    if (!folder || !name) return;
+    found.set(href, {
+      kind: KIND_OF[folder],
+      path: slugIn(href),
+      title: plainTitle(name.replace(/^الملصق الرسمي (?:ل)/, '')),
+      posterURL: posterIn(card),
+      dubbed: name.includes('مدبلج'),
     });
+  });
   return [...found.values()];
 }
 
+const isEntry = (card: Card): card is ShahiidEntry => card.kind !== 'series';
+
+const FOUND = '.wrap-poster-caros, .search-grid .wrap-poster';
+const LISTED = '.one-poster .wrap-poster';
+
 /** The ones it puts forward */
-export const getFeatured = async () => entriesIn(await page(''));
+export const getFeatured = async () =>
+  cardsIn(await page(''), FOUND).filter(isEntry);
 
 export const getResults = async (query: string) =>
-  entriesIn(await page(`?s=${encodeURIComponent(query)}`));
+  cardsIn(await page(`?s=${encodeURIComponent(query)}`), FOUND).filter(isEntry);
+
+/**
+ * Few seasons say their genres, but the series they are in do. Those are pages
+ * of their own, with nothing but the seasons on them.
+ */
+const KINDS = 'post_type%5B%5D=series&post_type%5B%5D=anime';
+
+export async function getGenre(genre: string, number = 1) {
+  const res = await fetch(
+    `${baseURL}series-cats/${encodeURIComponent(genre)}/page/${number}/?${KINDS}`,
+  );
+  // Past the last page
+  if (res.status === 404 && number > 1) return [];
+  if (!res.ok) throw new Error(`Shahiid answered ${res.status}`);
+  return cardsIn(parseHTML(await res.text()), LISTED);
+}
+
+/** The first season comes first. */
+export async function getSeasonsOf(series: string) {
+  const doc = await page(`series/${encodeURIComponent(series)}/`);
+  return {
+    title: plainTitle(doc.querySelector('h1.box-title-h')?.textContent ?? ''),
+    seasons: cardsIn(doc, LISTED).filter(isEntry),
+  };
+}
 
 /** How many the site puts on a page */
 export const LATEST_ON_PAGE = 54;

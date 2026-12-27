@@ -509,6 +509,25 @@ export async function getNewest(): Promise<AniZoneEntry[]> {
   return usable(items);
 }
 
+type GenrePart = Part<RawAnime> & { list: List };
+
+/** Newest first; each page begins where the one before it ends. */
+const genrePart = (genre: string, page: number): Promise<GenrePart> =>
+  load(`scraped:anizone/${genre}/${page}`, async () => {
+    const before = page > 1 ? await genrePart(genre, page - 1) : null;
+    if (before && !before.next) return { ...before, items: [] };
+    const { parts, list } = before
+      ? await partsFrom<RawAnime>(before.list, [before.next!])
+      : await partsFrom<RawAnime>(listIn(await pageAt(`tag/${genre}`)), [], {
+          sort: 'release-desc',
+        });
+    if (!parts[0]) throw new Error(`AniZone sent nothing for ${genre}`);
+    return { ...parts[0], list };
+  });
+
+export const getGenre = async (genre: string, page = 1) =>
+  usable((await genrePart(genre, page)).items);
+
 /** They come by title, so what is meant may be on a later page. */
 const RESULT_PAGES = 4;
 

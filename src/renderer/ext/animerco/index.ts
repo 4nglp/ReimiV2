@@ -230,6 +230,32 @@ export async function getResults(s: string) {
   return results;
 }
 
+/** Series and movies, the newest first */
+export async function getGenre(genre: string, page = 1) {
+  const res = await fetch(`${baseURL}genre/${genre}/page/${page}/`);
+  // Past the last page
+  if (res.status === 404 && page > 1) return [];
+  if (!res.ok) throw new Error(`Animerco answered ${res.status}`);
+  const doc = parseHTML(await res.text());
+  const textIn = (card: Element, name: string) =>
+    card.querySelector(name)?.textContent?.trim() ?? '';
+  return [...doc.querySelectorAll('.anime-card')].flatMap((card) => {
+    const link = card.querySelector('a.image');
+    const [, kind, path] =
+      link?.getAttribute('href')?.match(/\/(animes|movies)\/([^/]+)/) ?? [];
+    return kind
+      ? {
+          kind,
+          path,
+          title: textIn(card, 'h3'),
+          posterURL: sharp(link?.getAttribute('data-src') ?? ''),
+          type: textIn(card, '.anime-type'),
+          year: textIn(card, '.anime-aired'),
+        }
+      : [];
+  });
+}
+
 export async function getAnimes(a: string) {
   const res = await fetch(`${baseURL}animes/${a}`);
   const doc = parseHTML(await res.text());

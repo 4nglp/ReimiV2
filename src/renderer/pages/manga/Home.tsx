@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom';
+import Genres from '../../components/Genres';
 import { BannerSkeleton } from '../../components/banner/Banner';
 import Featured, { Feature } from '../../components/banner/Featured';
 import ContinueReading from '../../components/manga/ContinueReading';
@@ -50,8 +51,10 @@ function SourceHome({ id }: { id: string }) {
         {/* If this fails the updates below fail too, and say so once. */}
         {!pinned.data && !pinned.error && <BannerSkeleton />}
         <ContinueReading source={id} />
+        <Genres source={id}>
+          <LatestUpdates source={id} />
+        </Genres>
       </div>
-      <LatestUpdates source={id} />
     </div>
   );
 }

@@ -58,9 +58,8 @@ async function fetchPage(url: string) {
   return parseHTML(await res.text());
 }
 
-export async function getEntries3asq(page = 1): Promise<MangaEntry[]> {
-  const doc = await fetchPage(`${baseURL}page/${page}`);
-  return Array.from(doc.querySelectorAll('.page-item-detail.manga'))
+const entriesIn = (doc: Document): MangaEntry[] =>
+  Array.from(doc.querySelectorAll('.page-item-detail.manga'))
     .map((e) => {
       const link = e.querySelector('.item-thumb a');
       return {
@@ -71,6 +70,18 @@ export async function getEntries3asq(page = 1): Promise<MangaEntry[]> {
       };
     })
     .filter((entry) => entry.title && entry.path && entry.posterUrl);
+
+export const getEntries3asq = async (page = 1) =>
+  entriesIn(await fetchPage(`${baseURL}page/${page}`));
+
+/** Those that are read the most come first. */
+export async function getGenre(genre: string, page = 1): Promise<MangaEntry[]> {
+  const address = `${baseURL}manga-genre/${encodeURIComponent(genre)}/`;
+  const res = await fetch(`${address}page/${page}/?m_orderby=views`);
+  // Past the last page
+  if (res.status === 404 && page > 1) return [];
+  if (!res.ok) throw new Error(`${address} responded with ${res.status}`);
+  return entriesIn(parseHTML(await res.text()));
 }
 
 export async function getPinnedEntries(): Promise<MangaEntry[]> {

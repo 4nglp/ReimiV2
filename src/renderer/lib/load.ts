@@ -44,9 +44,12 @@ export const forget = (key: string) => cache.delete(key);
 /** For a source that has to be asked again for all of its lists */
 export function forgetLists(source: string) {
   const isList = (key: string) =>
-    [`pinned:${source}`, `latest:${source}/`, `search:${source}:`].some(
-      (start) => key.startsWith(start),
-    );
+    [
+      `pinned:${source}`,
+      `latest:${source}/`,
+      `genre:${source}/`,
+      `search:${source}:`,
+    ].some((start) => key.startsWith(start));
   [cache, inFlight, kept].forEach((all) =>
     [...all.keys()].filter(isList).forEach((key) => all.delete(key)),
   );

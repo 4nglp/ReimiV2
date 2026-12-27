@@ -14,8 +14,7 @@ import { novelCalled } from '../despair-manga/novels';
 const baseURL = 'https://kolnovel.com/';
 const MAX_PINNED = 10;
 
-async function page(address: string) {
-  const res = await fetch(baseURL + address);
+async function documentIn(res: Response) {
   if (!res.ok) throw new Error(`Kolnovel answered ${res.status}`);
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
   // Links and pictures are read as if the page were open.
@@ -24,6 +23,9 @@ async function page(address: string) {
   );
   return doc;
 }
+
+const page = async (address: string) =>
+  documentIn(await fetch(baseURL + address));
 
 const textIn = (el: Document | Element | null, selector: string) =>
   el?.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -65,12 +67,25 @@ function toEntry(card: Element): MangaEntry {
   };
 }
 
-const list = async (address: string) =>
-  [...(await page(address)).querySelectorAll('.kol-series-archive__item')].map(
-    toEntry,
-  );
+const listIn = (doc: Document) =>
+  [...doc.querySelectorAll('.kol-series-archive__item')].map(toEntry);
+
+const list = async (address: string) => listIn(await page(address));
 
 export const getLatest = (n = 1) => list(`series/?order=update&paged=${n}`);
+
+/** Those that have any of them */
+export async function getGenre(genres: string[], n = 1) {
+  const query = new URLSearchParams([
+    ['order', 'update'],
+    ['paged', String(n)],
+    ...genres.map((genre) => ['genre[]', genre]),
+  ]);
+  const res = await fetch(`${baseURL}series/?${query}`);
+  // Past the last page
+  if (res.status === 404 && n > 1) return [];
+  return listIn(await documentIn(res));
+}
 
 export const search = (query: string) =>
   list(`?post_type=series&s=${encodeURIComponent(query)}`);

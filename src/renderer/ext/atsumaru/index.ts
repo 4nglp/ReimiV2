@@ -376,20 +376,47 @@ export async function getChapter(
   };
 }
 
+/** What lists may show, and have to know of it */
+const listed = (filter = '') => ({
+  include_fields: 'id,title,type,status,authors,poster,posterMedium',
+  filter_by: [
+    'hidden:!=true && medium:=Comic && chapterCount:>0',
+    allowed(),
+    filter,
+  ]
+    .filter(Boolean)
+    .join(' && '),
+});
+
+const fromFound = (found: Found): MangaEntry => ({
+  title: found.title,
+  path: found.id,
+  posterUrl: fileAt(found.posterMedium ?? found.poster),
+  type: found.type,
+  status: found.status,
+  author: found.authors?.join(', ') || undefined,
+});
+
 export async function search(query: string): Promise<MangaEntry[]> {
   const all = await find({
     ...SEARCHED,
     q: query,
     per_page: MAX_FOUND,
-    include_fields: 'id,title,type,status,authors,poster,posterMedium',
-    filter_by: `hidden:!=true && medium:=Comic && chapterCount:>0 && ${allowed()}`,
+    ...listed(),
   });
-  return all.map((found) => ({
-    title: found.title,
-    path: found.id,
-    posterUrl: fileAt(found.posterMedium ?? found.poster),
-    type: found.type,
-    status: found.status,
-    author: found.authors?.join(', ') || undefined,
-  }));
+  return all.map(fromFound);
+}
+
+/** `t94` is a tag, `39` a genre. Those that are read the most come first. */
+export async function getGenre(genre: string, page = 1): Promise<MangaEntry[]> {
+  const isTag = genre.startsWith('t');
+  const all = await find({
+    q: '*',
+    query_by: 'title',
+    page,
+    per_page: PER_PAGE,
+    sort_by: 'views:desc',
+    ...listed(`${isTag ? 'tagIds' : 'genreIds'}:=[${genre.replace('t', '')}]`),
+  });
+  return all.map(fromFound);
 }

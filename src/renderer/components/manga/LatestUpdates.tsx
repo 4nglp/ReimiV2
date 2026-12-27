@@ -21,7 +21,7 @@ export default function LatestUpdates({ source }: { source: string }) {
   } = usePages(`latest:${source}`, mangaSources[source].latest);
 
   return (
-    <section ref={section} className="scroll-mt-16 px-8 pt-2">
+    <section ref={section} className="scroll-mt-16 pt-2">
       <h2 className="mb-4 font-heading text-2xl font-semibold">
         Latest updates
       </h2>

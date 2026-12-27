@@ -32,6 +32,8 @@ export type MangaSource = {
   novel?: boolean;
   pinned: () => Promise<MangaEntry[]>;
   latest: (page: number) => Promise<MangaEntry[]>;
+  /** By what the site calls it, see `genres.ts` */
+  genre?: (names: string[], page: number) => Promise<MangaEntry[]>;
   details: (manga: string) => Promise<MangaDetails>;
   /**
    * All of them, where they take long to get. `details` then has only the
@@ -66,6 +68,7 @@ const sites: Record<string, MangaSource> = {
     anilist: true,
     pinned: asq.getPinnedEntries,
     latest: asq.getEntries3asq,
+    genre: ([name], page) => asq.getGenre(name, page),
     details: asq.getDetails3asq,
     chapter: asq.getChapter,
     search: asq.getResults,
@@ -75,6 +78,7 @@ const sites: Record<string, MangaSource> = {
     anilist: true,
     pinned: despair.getPinnedEntries,
     latest: despair.getLatestUpdates,
+    genre: ([name], page) => despair.getGenre(name, page),
     details: despair.getDetailsDespair,
     chapter: despair.getChapter,
     search: despair.getSearchResults,
@@ -84,6 +88,7 @@ const sites: Record<string, MangaSource> = {
     anilist: true,
     pinned: atsumaru.getPopular,
     latest: atsumaru.getLatest,
+    genre: ([name], page) => atsumaru.getGenre(name, page),
     details: atsumaru.getDetails,
     chapter: atsumaru.getChapter,
     search: atsumaru.search,
@@ -93,6 +98,7 @@ const sites: Record<string, MangaSource> = {
     novel: true,
     pinned: despair.getPopularNovels,
     latest: despair.getLatestNovels,
+    genre: ([name], page) => despair.getGenreOfNovels(name, page),
     details: despair.getNovel,
     chapter: despair.getNovelChapter,
     search: despair.searchNovels,
@@ -102,6 +108,7 @@ const sites: Record<string, MangaSource> = {
     novel: true,
     pinned: kolnovel.getPopular,
     latest: kolnovel.getLatest,
+    genre: kolnovel.getGenre,
     details: kolnovel.getDetails,
     chapters: kolnovel.getChapters,
     chapter: kolnovel.getChapter,
@@ -124,6 +131,9 @@ const inEnglish = (site: MangaSource): MangaSource => ({
   ...site,
   pinned: async () => (await site.pinned()).map(englishEntry),
   latest: async (page) => (await site.latest(page)).map(englishEntry),
+  genre:
+    site.genre &&
+    (async (names, page) => (await site.genre!(names, page)).map(englishEntry)),
   details: async (manga) => englishDetails(await site.details(manga)),
   search:
     site.search &&
@@ -158,6 +168,12 @@ const withAniList = (site: MangaSource): MangaSource => ({
   },
   latest: async (page) =>
     (await site.latest(page)).map((entry) => withAniListEntry(entry, null)),
+  genre:
+    site.genre &&
+    (async (names, page) =>
+      (await site.genre!(names, page)).map((entry) =>
+        withAniListEntry(entry, null),
+      )),
   details: async (manga) => {
     const details = await site.details(manga);
     const { found, complete } = await findEach([details]);

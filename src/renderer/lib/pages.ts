@@ -28,6 +28,8 @@ export default function usePages<T>(
     fetchPage(page + 1),
   );
   if (ahead.data?.length === 0) lastPages.set(name, page);
+  // It has grown since.
+  else if (ahead.data && lastPages.get(name) === page) lastPages.delete(name);
   if (data?.length === 0 && page > 1) {
     lastPages.set(name, Math.min(lastPages.get(name) ?? page, page - 1));
   }
@@ -56,7 +58,9 @@ export default function usePages<T>(
   }, [data, page, goingBack]);
 
   const turnTo = (next: number) => {
-    navigate(`${pathname}?page=${next}`, { state: { keepScroll: true } });
+    const params = new URLSearchParams(search);
+    params.set('page', String(next));
+    navigate(`${pathname}?${params}`, { state: { keepScroll: true } });
     section.current?.scrollIntoView();
   };
 

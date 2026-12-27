@@ -5,6 +5,7 @@ import {
   MangaDetails,
   MangaEntry,
 } from '../../types';
+import { englishGenre } from '../../lib/english';
 import { readable } from '../../lib/novelText';
 import { dateOf } from '../../lib/text';
 import { KnownNovel, knownNovel } from './novels';
@@ -206,6 +207,18 @@ const latest = async (shelf: Shelf, page: number): Promise<MangaEntry[]> =>
     .slice((page - 1) * PER_PAGE, page * PER_PAGE)
     .map(toEntry);
 
+/** `genre` is what it is called in English. */
+const inGenre = async (
+  shelf: Shelf,
+  genre: string,
+  page: number,
+): Promise<MangaEntry[]> =>
+  (await getCatalogue())[shelf]
+    .filter(({ genres }) => genres?.some((one) => englishGenre(one) === genre))
+    .sort((a, b) => b.views_count - a.views_count)
+    .slice((page - 1) * PER_PAGE, page * PER_PAGE)
+    .map(toEntry);
+
 async function details(shelf: Shelf, path: string): Promise<MangaDetails> {
   const series = await getSeries(shelf, path);
   return {
@@ -319,10 +332,14 @@ async function search(shelf: Shelf, query: string): Promise<MangaEntry[]> {
 
 export const getPinnedEntries = () => popular('manga');
 export const getLatestUpdates = (page = 1) => latest('manga', page);
+export const getGenre = (genre: string, page = 1) =>
+  inGenre('manga', genre, page);
 export const getDetailsDespair = (path: string) => details('manga', path);
 export const getSearchResults = (query: string) => search('manga', query);
 
 export const getPopularNovels = () => popular('novels');
 export const getLatestNovels = (page = 1) => latest('novels', page);
+export const getGenreOfNovels = (genre: string, page = 1) =>
+  inGenre('novels', genre, page);
 export const getNovel = (path: string) => details('novels', path);
 export const searchNovels = (query: string) => search('novels', query);

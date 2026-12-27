@@ -2,6 +2,7 @@ import * as animerco from '../ext/animerco';
 import * as anizone from '../ext/anizone';
 import { Copy, Ep, Episode, Season } from '../ext/animerco/types';
 import * as shahiid from '../ext/shahiid';
+import { siteGenre } from './genres';
 import {
   AniListAnime,
   findMovie,
@@ -614,6 +615,69 @@ export type AnimeResult = {
   note: string;
 };
 
+const resultOfAniZone = ({
+  kind,
+  path,
+  title,
+  posterURL,
+  type,
+  year,
+}: anizone.AniZoneEntry): AnimeResult => ({
+  to: `/anizone/${kind}/${encodeURIComponent(path)}`,
+  title,
+  posterURL,
+  note: [type, year].filter(Boolean).join(', '),
+});
+
+const resultOfShahiid = ({
+  kind,
+  path,
+  title,
+  posterURL,
+  dubbed,
+}: Awaited<ReturnType<typeof shahiid.getGenre>>[number]): AnimeResult => ({
+  to: `/shahiid/${kind}/${encodeURIComponent(path)}`,
+  title,
+  posterURL,
+  note: [kind === 'movies' ? 'Movie' : 'Series', dubbed && 'Arabic dub']
+    .filter(Boolean)
+    .join(', '),
+});
+
+/** On Shahiid some lists have series, which only lead to their seasons. */
+export async function getSeasonsOf(series: string) {
+  const { title, seasons } = await shahiid.getSeasonsOf(series);
+  return { title, seasons: seasons.map(resultOfShahiid) };
+}
+
+/** What a series is about is said by the first of its seasons. */
+export async function aboutSeries(series: string) {
+  const [first] = (await shahiid.getSeasonsOf(series)).seasons;
+  if (!first) throw new Error(`Shahiid has no seasons of ${series}`);
+  return getTitleAbout('shahiid', first.path, first.kind);
+}
+
+/** The titles of a genre, by our name for it */
+export async function getGenre(
+  source: AnimeSource,
+  name: string,
+  page: number,
+): Promise<AnimeResult[]> {
+  const [genre] = siteGenre(source, name);
+  if (source === 'anizone') {
+    return (await anizone.getGenre(genre, page)).map(resultOfAniZone);
+  }
+  if (source === 'shahiid') {
+    return (await shahiid.getGenre(genre, page)).map(resultOfShahiid);
+  }
+  return (await animerco.getGenre(genre, page)).map((anime) => ({
+    to: `/animerco/${anime.kind}/${anime.path}`,
+    title: anime.title,
+    posterURL: anime.posterURL,
+    note: [anime.type, anime.year].filter(Boolean).join(', '),
+  }));
+}
+
 export const findAnime = (
   source: AnimeSource,
   query: string,
@@ -627,27 +691,11 @@ export const findAnime = (
     };
     if (source === 'anizone') {
       const entries = await anizone.getResults(query);
-      return entries
-        .map(({ kind, path, title, posterURL, type, year }) => ({
-          to: `/anizone/${kind}/${encodeURIComponent(path)}`,
-          title,
-          posterURL,
-          note: [type, year].filter(Boolean).join(', '),
-        }))
-        .sort((a, b) => rank(a) - rank(b));
+      return entries.map(resultOfAniZone).sort((a, b) => rank(a) - rank(b));
     }
     if (source === 'shahiid') {
       const entries = await shahiid.getResults(query);
-      return entries
-        .map(({ kind, path, title, posterURL, dubbed }) => ({
-          to: `/shahiid/${kind}/${encodeURIComponent(path)}`,
-          title,
-          posterURL,
-          note: [kind === 'movies' ? 'Movie' : 'Series', dubbed && 'Arabic dub']
-            .filter(Boolean)
-            .join(', '),
-        }))
-        .sort((a, b) => rank(a) - rank(b));
+      return entries.map(resultOfShahiid).sort((a, b) => rank(a) - rank(b));
     }
     const found = await animerco.getResults(encodeURIComponent(query));
     const results = found.map((anime) => {

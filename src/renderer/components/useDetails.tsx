@@ -27,6 +27,7 @@ import {
   AnimeSource,
   LatestEpisode,
   aboutEpisode,
+  aboutSeries,
   getMovie,
   getSeason,
   getSeries,
@@ -89,6 +90,9 @@ function mangaRequest(id: string, isOnline: boolean) {
 function animeRequest(path: string): Pick<Subject, 'key' | 'load'> {
   const [, source, kind, slug] = path.split('/');
   const name = safeDecode(slug);
+  if (kind === 'series') {
+    return { key: `about series:${name}`, load: () => aboutSeries(name) };
+  }
   if (isSeasonSource(source)) {
     return {
       key: `about:${source}/${name}`,

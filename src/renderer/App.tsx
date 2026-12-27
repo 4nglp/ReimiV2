@@ -50,6 +50,7 @@ import SearchPage from './pages/animerco/AnimeRcoSearchResults';
 import Animes from './pages/animerco/Animes';
 import Movies from './pages/animerco/Movies';
 import Seasons, { TitleOf } from './pages/animerco/Season';
+import SeriesPage from './pages/animerco/Series';
 import Mp4 from './pages/animerco/Mp4';
 import Home from './pages/manga/Home';
 import Details from './pages/manga/Details';
@@ -193,6 +194,7 @@ function AppRoutes() {
                 path="/shahiid/seasons/:a"
                 element={<TitleOf source="shahiid" kind="seasons" />}
               />
+              <Route path="/shahiid/series/:a" element={<SeriesPage />} />
               <Route
                 path="/shahiid/movies/:a"
                 element={<TitleOf source="shahiid" kind="movies" />}
