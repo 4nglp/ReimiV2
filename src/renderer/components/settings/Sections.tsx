@@ -38,7 +38,13 @@ export default function Sections({ links }: { links: SectionLink[] }) {
       const reached = all.filter(
         (one) => one.getBoundingClientRect().top <= REACHED,
       );
-      setActive((reached[reached.length - 1] ?? all[0]).id);
+      // The last one may be too short to get up there.
+      const isEnd =
+        scroller.scrollTop > 0 &&
+        scroller.scrollTop + scroller.clientHeight >=
+          scroller.scrollHeight - 40;
+      const last = isEnd ? all[all.length - 1] : reached[reached.length - 1];
+      setActive((last ?? all[0]).id);
     };
     const release = () => {
       chosen.current = false;
@@ -60,7 +66,7 @@ export default function Sections({ links }: { links: SectionLink[] }) {
     <nav
       ref={nav}
       aria-label="Sections"
-      className="mb-8 lg:sticky lg:top-20 lg:mb-0 lg:self-start"
+      className="mb-8 lg:sticky lg:top-4 lg:mb-0 lg:self-start"
     >
       <ul className="-ms-3 flex flex-wrap gap-1 lg:flex-col">
         {links.map(({ id, name, note }) => (

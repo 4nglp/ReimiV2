@@ -1,4 +1,5 @@
 import { chapterKeys } from './ReaderSettings';
+import { SPACINGS, WIDTHS } from './options';
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
 import { useKeyNames } from '../../lib/keys';
 import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
@@ -54,11 +55,7 @@ export default function TextSettings({
         onChange={(value) =>
           prefs.update((all) => ({ ...all, textSpacing: value }))
         }
-        options={[
-          { value: 1.8, label: 'Tight' },
-          { value: 2.1, label: 'Normal' },
-          { value: 2.5, label: 'Loose' },
-        ]}
+        options={SPACINGS}
       />
       <Choice
         label="Width"
@@ -66,11 +63,7 @@ export default function TextSettings({
         onChange={(value) =>
           prefs.update((all) => ({ ...all, textWidth: value }))
         }
-        options={[
-          { value: 600, label: 'Narrow' },
-          { value: 760, label: 'Normal' },
-          { value: 1000, label: 'Wide' },
-        ]}
+        options={WIDTHS}
       />
       <Choice
         label="Scroll speed"

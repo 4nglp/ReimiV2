@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-type SegmentedProps<T extends string> = {
+type SegmentedProps<T extends string | number> = {
   label: string;
   value: T;
   options: { value: T; label: string }[];
@@ -11,7 +11,7 @@ type SegmentedProps<T extends string> = {
  * The selected side is a second, inverted copy of the labels clipped to one
  * option, so the thumb and the text color change along the same moving edge.
  */
-export default function Segmented<T extends string>({
+export default function Segmented<T extends string | number>({
   label,
   value,
   options,

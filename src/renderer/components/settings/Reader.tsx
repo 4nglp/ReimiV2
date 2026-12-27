@@ -3,6 +3,7 @@ import KeysDialog from './KeysDialog';
 import Section from './Section';
 import Setting from './Setting';
 import change from './change';
+import { SIDES, VIEWS, asView, viewOf } from '../reader/options';
 import Dialog from '../ui/Dialog';
 import Segmented from '../ui/Segmented';
 import Switch from '../ui/Switch';
@@ -22,16 +23,13 @@ export default function Reader() {
       <Section id="reader" title="Reader">
         <Setting
           title="View"
-          hint="One page at a time, or one long strip you scroll."
+          hint="The whole page, a page as wide as the window, or one long strip you scroll."
         >
           <Segmented
             label="View"
-            value={settings.mode}
-            onChange={(mode) => change({ mode })}
-            options={[
-              { value: 'paged', label: 'Pages' },
-              { value: 'strip', label: 'Strip' },
-            ]}
+            value={viewOf(settings)}
+            onChange={(view) => change(asView(view))}
+            options={VIEWS}
           />
         </Setting>
         <Setting
@@ -42,10 +40,7 @@ export default function Reader() {
             label="Next page"
             value={settings.forward}
             onChange={(forward) => change({ forward })}
-            options={[
-              { value: 'left', label: 'Left' },
-              { value: 'right', label: 'Right' },
-            ]}
+            options={SIDES}
           />
         </Setting>
         <Setting
@@ -112,9 +107,9 @@ export default function Reader() {
         title="Clear reading history"
       >
         <p className="mb-6 leading-7 text-muted">
-          You will lose your place and the read marks in every manga. This can't
-          be undone, and also counts for your other computers if you are logged
-          in. Your library is not affected.
+          You will lose your place and the read marks in every manga. This
+          can&apos;t be undone, and also counts for your other computers if you
+          are logged in. Your library is not affected.
         </p>
         <div className="flex gap-3">
           <button

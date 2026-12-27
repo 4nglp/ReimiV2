@@ -21,9 +21,9 @@ export type TextHandle = {
 
 export const MIN_ZOOM = 0.7;
 export const MAX_ZOOM = 2;
-const STEP = 0.1;
+export const STEP = 0.1;
 /** Of the text at 100%, in pixels */
-const SIZE = 20;
+export const SIZE = 20;
 /** Room left above a paragraph that is gone back to */
 const ABOVE = 40;
 /** What stays in sight from one screen to the next */

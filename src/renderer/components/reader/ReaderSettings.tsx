@@ -1,3 +1,4 @@
+import { SIDES, VIEWS, asView, viewOf } from './options';
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
 import { useKeyNames } from '../../lib/keys';
 import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
@@ -70,20 +71,11 @@ export default function ReaderSettings({
       >
         <Choice
           label="View"
-          value={mode === 'strip' ? 'strip' : fit}
-          onChange={(value) =>
-            prefs.update((all) => ({
-              ...all,
-              ...(value === 'strip'
-                ? { mode: 'strip' }
-                : { mode: 'paged', fit: value }),
-            }))
+          value={viewOf({ mode, fit })}
+          onChange={(view) =>
+            prefs.update((all) => ({ ...all, ...asView(view) }))
           }
-          options={[
-            { value: 'screen', label: 'Fit page' },
-            { value: 'width', label: 'Fit width' },
-            { value: 'strip', label: 'Strip' },
-          ]}
+          options={VIEWS}
         />
         <Choice
           label="Next page is on the"
@@ -91,10 +83,7 @@ export default function ReaderSettings({
           onChange={(value) =>
             prefs.update((all) => ({ ...all, forward: value }))
           }
-          options={[
-            { value: 'left', label: 'Left' },
-            { value: 'right', label: 'Right' },
-          ]}
+          options={SIDES}
         />
         <Choice
           label="Scroll speed"

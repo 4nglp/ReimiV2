@@ -4,7 +4,7 @@ import { useKeyNames } from '../../lib/keys';
 import { prefs } from '../../lib/store';
 import { Track, languageOf } from '../../lib/subtitles';
 
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
   value,
   label: `${value}x`,
 }));

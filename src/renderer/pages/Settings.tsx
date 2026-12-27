@@ -4,6 +4,7 @@ import Browsing from '../components/settings/Browsing';
 import Changelog from '../components/settings/Changelog';
 import Discord from '../components/settings/Discord';
 import Notifications from '../components/settings/Notifications';
+import Novels from '../components/settings/Novels';
 import Player from '../components/settings/Player';
 import Reader from '../components/settings/Reader';
 import Sections from '../components/settings/Sections';
@@ -17,6 +18,7 @@ export default function Settings() {
     ...(hasCloud ? [{ id: 'account', name: 'Account' }] : []),
     { id: 'player', name: 'Player' },
     { id: 'reader', name: 'Reader' },
+    { id: 'novels', name: 'Novels' },
     { id: 'sources', name: 'Sources' },
     { id: 'notifications', name: 'Notifications' },
     { id: 'anilist', name: 'AniList' },
@@ -33,6 +35,7 @@ export default function Settings() {
           <Account />
           <Player />
           <Reader />
+          <Novels />
           <Browsing />
           <Notifications />
           <AniList />
