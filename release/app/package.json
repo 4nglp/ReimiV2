@@ -1,7 +1,7 @@
 {
   "author": "4nglp",
   "name": "Reimi",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Watch anime and read manga and novels",
   "license": "MIT",
   "main": "./dist/main/main.js",
