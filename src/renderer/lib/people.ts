@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { picturesOf } from './art';
 import { CloudError, askCloud, hasCloud } from './cloud';
 import { goingNow } from './continue';
 import { entryAt } from './entryLink';
@@ -6,6 +7,7 @@ import { forget, load } from './load';
 import { MAX_BIO, MAX_NAME } from './me';
 import { online } from './online';
 import { statsOf } from './stats';
+import { safeDecode } from './text';
 import {
   Me,
   Part,
@@ -224,6 +226,29 @@ export const shownToOthers = (
   banner: publicBanner(banner),
 });
 
+/** How many titles are asked for artwork before it goes without */
+const TRIES = 3;
+
+/** Artwork of the first of these that has some */
+async function bannerFrom(titles: Entry[]) {
+  for (let i = 0; i < Math.min(titles.length, TRIES); i += 1) {
+    const { title, path, coverURL } = titles[i];
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const pictures = await picturesOf({
+        title,
+        path: safeDecode(path),
+        posterURL: coverURL,
+      });
+      const found = pictures.map(publicBanner).find(Boolean);
+      if (found) return found;
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  return undefined;
+}
+
 /** All that others get to see. Posters of one's own choice aren't in it. */
 export async function pageOf(username: string, shows: Part[]) {
   const { reading, seen, history } = goingNow();
@@ -272,6 +297,21 @@ export async function pageOf(username: string, shows: Part[]) {
   const forAll = (all: Entry[]) =>
     all.filter((one) => !ATSUMARU.test(one.path) || fine.has(idOf(one)));
 
+  const opened = new Map(
+    [...seen, ...reading].map((one) => [safeDecode(one.about), one.updatedAt]),
+  );
+  const at = ({ path }: Entry) => opened.get(safeDecode(path)) ?? 0;
+  const shownHearts = forAll(hearts);
+  const shownRead = forAll(read);
+  const mine = shownToOthers(me.get(), username);
+  // As on one's own profile, but never of a title that others aren't shown
+  const banner =
+    mine.banner ??
+    (await bannerFrom([
+      ...[...watched, ...shownRead].sort((a, b) => at(b) - at(a)),
+      ...shownHearts,
+    ]));
+
   const stats = statsOf(history);
   const counts = ({ titles, completed, parts }: Counts) => ({
     titles,
@@ -279,9 +319,10 @@ export async function pageOf(username: string, shows: Part[]) {
     parts,
   });
   return {
-    ...shownToOthers(me.get(), username),
-    ...(shows.includes('favorites') && { favorites: forAll(hearts) }),
-    ...(shows.includes('last') && { last: { watched, read: forAll(read) } }),
+    ...mine,
+    banner,
+    ...(shows.includes('favorites') && { favorites: shownHearts }),
+    ...(shows.includes('last') && { last: { watched, read: shownRead } }),
     ...(shows.includes('stats') && {
       stats: {
         minutes: Math.round(stats.minutes),

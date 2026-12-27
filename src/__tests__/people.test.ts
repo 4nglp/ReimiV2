@@ -30,6 +30,11 @@ jest.mock('../renderer/ext/atsumaru', () => ({
     new Set(ids.filter((id) => !id.startsWith('adult'))),
 }));
 
+const mockPictures = jest.fn();
+jest.mock('../renderer/lib/art', () => ({
+  picturesOf: (item: { title: string }) => mockPictures(item.title),
+}));
+
 const CHARACTER =
   'https://s4.anilist.co/file/anilistcdn/character/large/b1-a.jpg';
 const COVER = 'https://cdn.atsu.moe/static/posters/a.jpg';
@@ -49,6 +54,7 @@ const heart = (id: string, posterURL = COVER) => ({
 beforeEach(() => {
   localStorage.clear();
   mockAsk.mockReset();
+  mockPictures.mockReset().mockResolvedValue([]);
   cloudUser.set({
     id: 'me',
     token: 't',
@@ -129,6 +135,39 @@ test('only what was chosen is sent, and nothing for adults', async () => {
     'picture',
     'banner',
   ]);
+});
+
+test('the banner is of a title that others are shown', async () => {
+  const wide = (name: string) =>
+    `https://artworks.thetvdb.com/banners/${name}.jpg`;
+  mockPictures.mockImplementation(async (title: string) => {
+    if (title === 'broken') throw new Error('AniList did not answer');
+    return title === 'none' ? [] : ['https://x.y/own.jpg', wide(title)];
+  });
+  favorites.set([heart('loved'), heart('none'), heart('broken')]);
+  watching.set({
+    'anizone/seasons/abc': {
+      title: 'Show',
+      posterURL: '',
+      coverURL: '',
+      path: 'anizone:3:abc',
+      time: 10,
+      duration: 1440,
+      watched: [],
+      updatedAt: 2,
+    },
+  } as never);
+  const bannerOf = async (...shows: ('favorites' | 'last' | 'stats')[]) =>
+    (await pageOf('someone', shows)).banner;
+  expect(await bannerOf('favorites', 'last')).toBe(wide('Show'));
+  expect(await bannerOf('favorites')).toBe(wide('loved'));
+  expect(await bannerOf('stats')).toBeUndefined();
+
+  me.set({ banner: wide('chosen') });
+  expect(await bannerOf('last')).toBe(wide('chosen'));
+  // One's own picture isn't sent, so it is as if there was none.
+  me.set({ banner: 'data:image/webp;base64,AAAA' });
+  expect(await bannerOf('last')).toBe(wide('Show'));
 });
 
 test('what others send is never trusted', () => {

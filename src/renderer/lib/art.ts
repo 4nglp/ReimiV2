@@ -92,6 +92,14 @@ async function findPictures(item: SeriesItem): Promise<string[]> {
   return pictures;
 }
 
+/** Those that are kept, or else found now */
+export async function picturesOf(item: SeriesItem) {
+  const hit = art.get()[item.path];
+  return hit?.version === VERSION && Date.now() - hit.at < KEEP
+    ? hit.pictures
+    : findPictures(item);
+}
+
 /**
  * The wide pictures of these titles, by path, as they come in. It stops once
  * `enough` titles have one, and asks for `atOnce` at a time.
@@ -111,14 +119,10 @@ export function useArt(
     const work = async () => {
       while (active && having < enough && waiting.length) {
         const item = waiting.shift()!;
-        const hit = art.get()[item.path];
         try {
-          const pictures =
-            hit?.version === VERSION && Date.now() - hit.at < KEEP
-              ? hit.pictures
-              : // One after another, on purpose
-                // eslint-disable-next-line no-await-in-loop
-                await findPictures(item);
+          // One after another, on purpose
+          // eslint-disable-next-line no-await-in-loop
+          const pictures = await picturesOf(item);
           if (pictures.length) having += 1;
         } catch (error) {
           console.error(error);
