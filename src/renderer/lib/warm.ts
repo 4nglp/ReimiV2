@@ -6,6 +6,7 @@ import {
   getShahiidFeatured,
 } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
+import { isOn } from '../sources/shown';
 
 /** What the sources' pages open with, under the names they load it by */
 const lists: [string, () => Promise<unknown>][] = [
@@ -32,16 +33,20 @@ const banners: [string, () => Promise<unknown>][] = [
 ];
 
 /**
- * Loads every source's page in the background, once the app is open. One that
+ * Loads the page of every source that is on in the background, once the app is open. One that
  * fails says so on its own page, where it is tried again.
  */
 export default async function warmSources() {
   const quietly = ([key, fetcher]: [string, () => Promise<unknown>]) =>
     load(key, fetcher).catch(() => undefined);
-  await Promise.all(lists.map(quietly));
+  // By "latest:<source>/1" or "pinned:<source>"
+  const isWanted = ([key]: [string, unknown]) =>
+    isOn(key.replace(/^\w+:|\/1$/g, ''));
+  await Promise.all(lists.filter(isWanted).map(quietly));
   // One after another, to leave room for the page that is open.
-  await banners.reduce<Promise<unknown>>(
-    (before, banner) => before.then(() => quietly(banner)),
-    Promise.resolve(),
-  );
+  await banners
+    .filter(isWanted)
+    .reduce<
+      Promise<unknown>
+    >((before, banner) => before.then(() => quietly(banner)), Promise.resolve());
 }

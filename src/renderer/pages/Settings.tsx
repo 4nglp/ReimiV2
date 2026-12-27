@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Account from '../components/settings/Account';
 import AniList from '../components/settings/AniList';
 import Changelog from '../components/settings/Changelog';
+import Picks from '../components/settings/Picks';
 import Section from '../components/settings/Section';
 import Setting from '../components/settings/Setting';
 import Dialog from '../components/ui/Dialog';
@@ -10,6 +11,7 @@ import Switch from '../components/ui/Switch';
 import { DiscordLogo } from '../components/ui/icons';
 import { SCROLL_SPEEDS } from '../lib/scrollSpeed';
 import { prefs, progress } from '../lib/store';
+import { sections, sourceGroups } from '../sources/shown';
 
 export default function Settings() {
   const settings = prefs.use();
@@ -123,6 +125,35 @@ export default function Settings() {
       </Section>
 
       <Section title="Browsing">
+        {sourceGroups.map(({ kind, sources }) => (
+          <Setting
+            key={kind}
+            title={`${kind.replace('Novels', 'Novel')} sources`}
+            hint={
+              kind === 'Anime'
+                ? 'Those that are off leave the sidebar. What your library has from them still opens.'
+                : `Where to look for ${kind.toLowerCase()}.`
+            }
+          >
+            <Picks
+              label={`${kind} sources`}
+              options={sources}
+              off={settings.sourcesOff}
+              onChange={(sourcesOff) => change({ sourcesOff })}
+            />
+          </Setting>
+        ))}
+        <Setting
+          title="On the sources' pages"
+          hint="The sections every source's page is made of."
+        >
+          <Picks
+            label="Sections"
+            options={sections}
+            off={settings.sectionsOff}
+            onChange={(sectionsOff) => change({ sectionsOff })}
+          />
+        </Setting>
         <Setting
           title="Hide 18+ titles"
           hint="Leaves them out of Atsumaru's lists and search. Your library keeps what is in it."

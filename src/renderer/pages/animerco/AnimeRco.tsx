@@ -1,6 +1,8 @@
 import ContinueWatching from '../../components/anime/ContinueWatching';
 import LatestEpisodes from '../../components/anime/LatestEpisodes';
 import Genres from '../../components/Genres';
+import NothingShown from '../../components/NothingShown';
+import { useSections } from '../../sources/shown';
 import { BannerSkeleton } from '../../components/banner/Banner';
 import Featured, { Feature } from '../../components/banner/Featured';
 import { useLoad } from '../../lib/load';
@@ -55,7 +57,11 @@ const sources: Record<
 /** Mount with a `key` per source */
 export default function AnimeHome({ source }: { source: AnimeSource }) {
   const { featured, about } = sources[source];
-  const { data, error } = useLoad(`featured:${source}`, featured);
+  const { has, none } = useSections();
+  const { data, error } = useLoad(
+    has('banner') ? `featured:${source}` : null,
+    featured,
+  );
 
   return (
     <div className="px-8 pb-16 pt-6">
@@ -68,8 +74,9 @@ export default function AnimeHome({ source }: { source: AnimeSource }) {
         />
       )}
       {/* If this fails the episodes below fail too, and say so once. */}
-      {!data && !error && <BannerSkeleton />}
-      <ContinueWatching source={source} />
+      {has('banner') && !data && !error && <BannerSkeleton />}
+      {has('continue') && <ContinueWatching source={source} />}
+      {none && <NothingShown />}
       <Genres source={source}>
         <LatestEpisodes key={source} source={source} />
       </Genres>

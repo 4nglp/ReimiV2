@@ -28,6 +28,7 @@ import { online } from '../lib/online';
 import { titlesOf } from '../lib/people';
 import { Stats, statsOf } from '../lib/stats';
 import { account, favorites, me, publicPage } from '../lib/store';
+import { useFirstOf } from '../sources/shown';
 
 const MAX_FAVORITES = 12;
 
@@ -163,18 +164,24 @@ function Overview({ stats }: { stats: Stats }) {
   const seen = useWatching();
   const read = useReading();
   const hearts = favorites.use().length;
+  const firstAnime = useFirstOf('Anime');
+  const firstManga = useFirstOf('Manga');
   if (!seen.length && !read.length && !hearts && !stats.minutes) {
     return (
       <Message
         title="Nothing here yet"
         action={
           <>
-            <Link to="/anizone" className="btn btn-primary">
-              Find an anime
-            </Link>
-            <Link to="/atsumaru" className="btn btn-quiet">
-              Find a manga
-            </Link>
+            {firstAnime && (
+              <Link to={`/${firstAnime}`} className="btn btn-primary">
+                Find an anime
+              </Link>
+            )}
+            {firstManga && (
+              <Link to={`/${firstManga}`} className="btn btn-quiet">
+                Find a manga
+              </Link>
+            )}
           </>
         }
       >

@@ -16,28 +16,14 @@ import { useUnread } from '../lib/chat';
 import { useNewCount } from '../lib/news';
 import { around } from '../lib/presence';
 import { online } from '../lib/online';
-import { animeSources } from '../sources/anime';
-import { mangaSources } from '../sources/manga';
+import { SourceItem, useSourceGroups } from '../sources/shown';
 
-/** The language a source is translated into */
-const ARABIC = (
-  <abbr title="Arabic" className="no-underline">
-    AR
-  </abbr>
-);
-
-const ENGLISH = (
-  <abbr title="English" className="no-underline">
-    EN
-  </abbr>
-);
-
-/** Its subtitles come in up to about 15 languages */
-const MULTI = (
-  <abbr title="Several languages" className="no-underline">
-    Multi
-  </abbr>
-);
+const LANGUAGES: Record<SourceItem['language'], string> = {
+  AR: 'Arabic',
+  EN: 'English',
+  // Its subtitles come in up to about 15.
+  Multi: 'Several languages',
+};
 
 function Item({
   to,
@@ -155,6 +141,7 @@ export default function SideBar() {
   const waiting = downloadQueue.use().filter(({ error }) => !error).length;
 
   const isOnline = online.use();
+  const groups = useSourceGroups();
   const here = around.use().size;
   const fresh = useNewCount();
   const unread = useUnread();
@@ -197,40 +184,27 @@ export default function SideBar() {
           {!isOnline && toDownloads}
 
           {isOnline ? (
-            <>
-              <Section title="Anime">
-                <Item to="/anizone" note={MULTI} recommended>
-                  {animeSources.anizone}
-                </Item>
-                <Item to="/shahiid" note={ARABIC}>
-                  Shahiid
-                </Item>
-                <Item to="/animerco" note={ARABIC}>
-                  Animerco
-                </Item>
+            groups.map(({ kind, sources }) => (
+              <Section key={kind} title={kind}>
+                {sources.map(({ id, name, language, recommended }) => (
+                  <Item
+                    key={id}
+                    to={`/${id}`}
+                    recommended={recommended}
+                    note={
+                      <abbr
+                        title={LANGUAGES[language]}
+                        className="no-underline"
+                      >
+                        {language}
+                      </abbr>
+                    }
+                  >
+                    {name}
+                  </Item>
+                ))}
               </Section>
-
-              <Section title="Manga">
-                <Item to="/atsumaru" note={ENGLISH} recommended>
-                  {mangaSources.atsumaru.name}
-                </Item>
-                <Item to="/despair" note={ARABIC}>
-                  {mangaSources.despair.name}
-                </Item>
-                <Item to="/3asq" note={ARABIC}>
-                  {mangaSources['3asq'].name}
-                </Item>
-              </Section>
-
-              <Section title="Novels">
-                <Item to="/despair-novels" note={ARABIC}>
-                  Despair
-                </Item>
-                <Item to="/kolnovel" note={ARABIC}>
-                  {mangaSources.kolnovel.name}
-                </Item>
-              </Section>
-            </>
+            ))
           ) : (
             <OfflineNote />
           )}

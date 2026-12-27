@@ -26,6 +26,7 @@ import {
 } from '../lib/store';
 import { chapterLabel, countChapters, percent, sizeOf } from '../lib/text';
 import { mangaSources } from '../sources/manga';
+import { useFirstOf } from '../sources/shown';
 
 const pageOf = (key: string) => {
   const slash = key.indexOf('/');
@@ -236,6 +237,7 @@ export default function Downloads() {
   );
   const jobs = downloadQueue.use();
   const isOnline = online.use();
+  const firstManga = useFirstOf('Manga');
   const count = all.reduce(
     (sum, [, { chapters }]) => sum + Object.keys(chapters).length,
     0,
@@ -264,8 +266,9 @@ export default function Downloads() {
         <Message
           title="Nothing downloaded yet"
           action={
-            isOnline && (
-              <Link to="/atsumaru" className="btn btn-quiet">
+            isOnline &&
+            firstManga && (
+              <Link to={`/${firstManga}`} className="btn btn-quiet">
                 Browse manga
               </Link>
             )

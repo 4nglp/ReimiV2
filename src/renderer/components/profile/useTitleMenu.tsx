@@ -4,18 +4,14 @@ import Menu from '../ui/Menu';
 import { normalize } from '../../lib/anilist';
 import { Title, searchTermOf } from '../../lib/profile';
 import { library } from '../../lib/store';
-import { isNovel, mangaSources } from '../../sources/manga';
-import { animeSources } from '../../sources/anime';
+import { isNovel } from '../../sources/manga';
+import { isOn, sourceGroups } from '../../sources/shown';
 
 /** In the order of the sidebar */
 const sourcesOf = ({ type }: Title) =>
-  type === 'ANIME'
-    ? [
-        ['anizone', animeSources.anizone],
-        ['shahiid', animeSources.shahiid],
-        ['animerco', animeSources.animerco],
-      ]
-    : ['atsumaru', 'despair', '3asq'].map((id) => [id, mangaSources[id].name]);
+  sourceGroups
+    .find(({ kind }) => kind === (type === 'ANIME' ? 'Anime' : 'Manga'))!
+    .sources.filter(({ id }) => isOn(id));
 
 /** The manga sites are searched by every name, as each has its own. */
 function searchPage(source: string, title: Title) {
@@ -74,7 +70,7 @@ export default function useTitleMenu() {
         ...(kept
           ? [{ label: 'Open from library', onSelect: () => navigate(kept) }]
           : []),
-        ...sourcesOf(open.title).map(([id, name]) => ({
+        ...sourcesOf(open.title).map(({ id, name }) => ({
           label: `Find on ${name}`,
           onSelect: () => navigate(searchPage(id, open.title)),
         })),

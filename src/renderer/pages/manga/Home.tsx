@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom';
 import Genres from '../../components/Genres';
+import NothingShown from '../../components/NothingShown';
 import { BannerSkeleton } from '../../components/banner/Banner';
 import Featured, { Feature } from '../../components/banner/Featured';
 import ContinueReading from '../../components/manga/ContinueReading';
@@ -8,6 +9,7 @@ import { Message } from '../../components/ui/States';
 import { useLoad } from '../../lib/load';
 import { chapterLabel } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
+import { useSections } from '../../sources/shown';
 import { MangaEntry } from '../../types';
 
 function toFeature(id: string, entry: MangaEntry): Feature {
@@ -35,7 +37,8 @@ function toFeature(id: string, entry: MangaEntry): Feature {
 
 function SourceHome({ id }: { id: string }) {
   const source = mangaSources[id];
-  const pinned = useLoad(`pinned:${id}`, source.pinned);
+  const { has, none } = useSections();
+  const pinned = useLoad(has('banner') ? `pinned:${id}` : null, source.pinned);
 
   return (
     <div className="pb-16">
@@ -49,8 +52,9 @@ function SourceHome({ id }: { id: string }) {
           />
         )}
         {/* If this fails the updates below fail too, and say so once. */}
-        {!pinned.data && !pinned.error && <BannerSkeleton />}
-        <ContinueReading source={id} />
+        {has('banner') && !pinned.data && !pinned.error && <BannerSkeleton />}
+        {has('continue') && <ContinueReading source={id} />}
+        {none && <NothingShown />}
         <Genres source={id}>
           <LatestUpdates source={id} />
         </Genres>

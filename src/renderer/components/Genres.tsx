@@ -14,6 +14,7 @@ import {
 } from '../sources/anime';
 import { genreOrder, genresOf, siteGenre } from '../sources/genres';
 import { mangaSources } from '../sources/manga';
+import { useSections } from '../sources/shown';
 import { MangaEntry } from '../types';
 
 const PLACEHOLDERS = 18;
@@ -180,6 +181,7 @@ export default function Genres({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const { has } = useSections();
   const { pathname, search } = useLocation();
   const genres = genresOf(source);
   const wanted = new URLSearchParams(search).get('genre') ?? '';
@@ -193,13 +195,14 @@ export default function Genres({
 
   return (
     <>
-      {genres.length > 0 && (
+      {/* What was chosen can always be left again. */}
+      {genres.length > 0 && (has('genres') || genre) && (
         <Chips genres={genres} genre={genre} onPick={pick} />
       )}
       {genre ? (
         <InGenre key={`${source}/${genre}`} source={source} genre={genre} />
       ) : (
-        children
+        has('latest') && children
       )}
     </>
   );

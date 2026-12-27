@@ -36,6 +36,7 @@ import { SeriesItem, account, favorites, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
 import { animeSources, isAnimeSource } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
+import { useFirstOf } from '../sources/shown';
 
 const kinds = [
   { value: 'all', label: 'All' },
@@ -80,6 +81,8 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
 
   // Last opened first, for the covers that stand for a category
   const isOnline = online.use();
+  const firstManga = useFirstOf('Manga');
+  const firstAnime = useFirstOf('Anime');
   const opens = ({ path }: SeriesItem) => isOnline || opensOffline(path);
   const latest = [...all].sort(
     (a, b) =>
@@ -296,12 +299,16 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
           action={
             isOnline && (
               <>
-                <Link to="/atsumaru" className="btn btn-primary">
-                  Browse manga
-                </Link>
-                <Link to="/anizone" className="btn btn-quiet">
-                  Browse anime
-                </Link>
+                {firstManga && (
+                  <Link to={`/${firstManga}`} className="btn btn-primary">
+                    Browse manga
+                  </Link>
+                )}
+                {firstAnime && (
+                  <Link to={`/${firstAnime}`} className="btn btn-quiet">
+                    Browse anime
+                  </Link>
+                )}
               </>
             )
           }
