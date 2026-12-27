@@ -6,13 +6,12 @@ import useCategoryMenu from './categories/useCategoryMenu';
 import useDrop from './categories/useDrop';
 import useSort, { useCategoryNames, useSlide } from './categories/useSort';
 import { OfflineNote } from './Offline';
-import Avatar from './profile/Avatar';
+import ProfileLink from './profile/ProfileLink';
 import { AddIcon } from './ui/icons';
 import { useGiven } from '../lib/given';
 import { downloadQueue, downloads, favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
 import { online } from '../lib/online';
-import { useMe } from '../lib/me';
 import { animeSources } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
 
@@ -39,14 +38,12 @@ const MULTI = (
 function Item({
   to,
   children,
-  start,
   note,
   end,
   recommended = false,
 }: {
   to: string;
   children: ReactNode;
-  start?: ReactNode;
   /** Said quietly at the end of the row */
   note?: ReactNode;
   end?: boolean;
@@ -67,7 +64,6 @@ function Item({
         }`
       }
     >
-      {start}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {recommended && (
         <span className="-mx-1 rounded-md bg-ink/10 px-1.5 text-[11px] leading-[18px] text-ink">
@@ -150,7 +146,6 @@ export default function SideBar() {
   // Only one that was just made animates in.
   const [known] = useState(() => new Set(names));
   const { openMenu, menu } = useCategoryMenu();
-  const user = useMe();
   const waiting = downloadQueue.use().filter(({ error }) => !error).length;
 
   const isOnline = online.use();
@@ -253,19 +248,12 @@ export default function SideBar() {
           </Section>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-0.5 px-3 pb-3 pt-2">
+        <div className="flex shrink-0 flex-col gap-0.5 px-3 py-2">
           {isOnline && toDownloads}
           <Item to="/settings">Settings</Item>
-          <Item
-            to="/profile"
-            start={
-              user.picture && (
-                <Avatar src={user.picture} name="" className="-mx-0.5 h-6 w-6" />
-              )
-            }
-          >
-            <bdi>{user.name ?? 'Profile'}</bdi>
-          </Item>
+        </div>
+        <div className="mx-3 shrink-0 border-t border-line/70 py-2">
+          <ProfileLink />
         </div>
       </nav>
       {/* The sidebar's fade would cut it off. */}
