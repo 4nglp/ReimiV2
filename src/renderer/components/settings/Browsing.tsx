@@ -1,0 +1,55 @@
+import Picks from './Picks';
+import Section from './Section';
+import Setting from './Setting';
+import change from './change';
+import Switch from '../ui/Switch';
+import { prefs } from '../../lib/store';
+import { sections, sourceGroups } from '../../sources/shown';
+
+/** Which sources there are, and what their pages show */
+export default function Browsing() {
+  const settings = prefs.use();
+  return (
+    <Section id="sources" title="Sources">
+      {sourceGroups.map(({ kind, sources }) => (
+        <Setting
+          key={kind}
+          title={`${kind.replace('Novels', 'Novel')} sources`}
+          hint={
+            kind === 'Anime'
+              ? 'Those that are off leave the sidebar. What your library has from them still opens.'
+              : `Where to look for ${kind.toLowerCase()}.`
+          }
+        >
+          <Picks
+            label={`${kind} sources`}
+            options={sources}
+            off={settings.sourcesOff}
+            onChange={(sourcesOff) => change({ sourcesOff })}
+          />
+        </Setting>
+      ))}
+      <Setting
+        title="On the sources' pages"
+        hint="The sections every source's page is made of."
+      >
+        <Picks
+          label="Sections"
+          options={sections}
+          off={settings.sectionsOff}
+          onChange={(sectionsOff) => change({ sectionsOff })}
+        />
+      </Setting>
+      <Setting
+        title="Hide 18+ titles"
+        hint="Leaves them out of Atsumaru's lists and search. Your library keeps what is in it."
+      >
+        <Switch
+          label="Hide 18+ titles"
+          on={settings.hideAdult}
+          onChange={(hideAdult) => change({ hideAdult })}
+        />
+      </Setting>
+    </Section>
+  );
+}

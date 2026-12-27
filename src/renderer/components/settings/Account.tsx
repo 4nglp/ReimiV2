@@ -53,7 +53,7 @@ export default function Account() {
   if (waiting) hint = 'Go on in your browser.';
 
   return (
-    <Section title="Account">
+    <Section id="account" title="Account">
       <Setting
         start={
           user?.picture && (

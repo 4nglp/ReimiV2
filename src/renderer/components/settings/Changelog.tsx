@@ -12,7 +12,7 @@ export default function Changelog() {
 
   if (!version) return null;
   return (
-    <Section title="About">
+    <Section id="about" title="About">
       <Updates />
       <div className="flex min-h-20 items-center gap-4 px-5 py-4">
         <h3 className="flex-1 font-medium">What&apos;s new</h3>

@@ -138,7 +138,7 @@ export default function AniList() {
   const active = user && !user.expired;
 
   return (
-    <Section title="AniList" logo={AniListLogo}>
+    <Section id="anilist" title="AniList" logo={AniListLogo}>
       <Setting
         start={
           user?.avatar && (
