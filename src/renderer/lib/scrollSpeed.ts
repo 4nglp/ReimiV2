@@ -44,7 +44,9 @@ export default function useScrollSpeed(scroller: RefObject<HTMLElement>) {
           stop();
           return;
         }
-        top += (target - top) * (1 - Math.exp(-(now - before) / EASE));
+        // A frame can have begun before the wheel was turned.
+        const passed = Math.max(0, now - before);
+        top += (target - top) * (1 - Math.exp(-passed / EASE));
         const isThere = Math.abs(target - top) < 0.5;
         if (isThere) top = target;
         el.scrollTop = top;
