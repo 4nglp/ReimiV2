@@ -28,6 +28,7 @@ export default function ProfileHeader({
   name,
   picture,
   under,
+  people = null,
   bio,
   facts,
   actions,
@@ -35,6 +36,8 @@ export default function ProfileHeader({
   name: string;
   picture?: string;
   under: ReactNode;
+  /** How many follow them */
+  people?: ReactNode;
   bio: string;
   facts: ReturnType<typeof factsOf>;
   actions: ReactNode;
@@ -60,6 +63,7 @@ export default function ProfileHeader({
               <bdi>{name}</bdi>
             </h1>
             {under && <p className="mt-0.5 text-lg text-muted">{under}</p>}
+            {people}
           </div>
           <div className="flex shrink-0 gap-3">{actions}</div>
         </div>

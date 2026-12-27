@@ -1,44 +1,68 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import Avatar from '../components/profile/Avatar';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import Blocked from '../components/profile/Blocked';
+import FoundPerson from '../components/profile/FoundPerson';
+import Tips from '../components/profile/Tips';
 import PublicProfile from '../components/profile/PublicProfile';
 import useLogIn from '../components/settings/useLogIn';
 import { Message } from '../components/ui/States';
 import { stopSignIn } from '../lib/cloud';
-import { useLoad } from '../lib/load';
-import { Found, canFind, findPeople, problemOf } from '../lib/people';
+import {
+  Known,
+  RECENT,
+  circle,
+  inCircle,
+  isFriend,
+  lookAround,
+  relationOf,
+} from '../lib/circle';
+import { canFind, usePeople } from '../lib/people';
+import { markSeen, useNewCount } from '../lib/news';
+import { around } from '../lib/presence';
 import { cloudUser, publicPage } from '../lib/store';
 
 const LIST = 'grid gap-3 xl:grid-cols-2';
 
-function PersonCard({ person, isMe }: { person: Found; isMe: boolean }) {
-  const { username, name, bio, picture } = person;
-  return (
-    <li className="min-w-0">
-      <Link
-        to={`/people/${username}`}
-        className="flex h-full items-center gap-4 rounded-xl p-3 transition-colors duration-150 hover:bg-surface"
-      >
-        <Avatar
-          src={picture}
-          name={name}
-          className="h-16 w-16 !rounded-lg [&_bdi]:text-2xl"
-        />
-        <span className="min-w-0 flex-1">
-          <bdi className="block truncate font-semibold leading-6">{name}</bdi>
-          <span className="block truncate text-sm leading-5 text-muted">
-            @{username}
-            {isMe && ', you'}
-          </span>
-          {bio && (
-            <bdi className="mt-0.5 block truncate text-sm leading-5 text-ink/80">
-              {bio}
-            </bdi>
-          )}
+/** Those one follows, friends first, and who follows without being followed */
+function Circle({ people, fresh }: { people: Known[]; fresh: Set<string> }) {
+  const here = around.use();
+  const first = (list: Known[]) => [
+    ...list.filter(({ username }) => here.has(username)),
+    ...list.filter(({ username }) => !here.has(username)),
+  ];
+  const isNew = ({ username }: Known) => fresh.has(username);
+  const groups = [
+    { title: 'Friends', list: first(people.filter(isFriend)) },
+    {
+      title: 'Following',
+      list: first(people.filter((one) => one.follows && !one.followed)),
+    },
+    {
+      title: 'Followers',
+      list: people
+        .filter((one) => !one.follows)
+        .sort((a, b) => Number(isNew(b)) - Number(isNew(a))),
+    },
+  ].filter(({ list }) => list.length);
+  return groups.map(({ title, list }) => (
+    <section key={title} aria-label={title} className="mb-10">
+      <h2 className="mb-3 font-heading text-2xl font-semibold">
+        {title}
+        <span className="ms-3 text-base font-normal tabular-nums text-muted">
+          {list.length}
         </span>
-      </Link>
-    </li>
-  );
+      </h2>
+      <ul className={`-mx-3 ${LIST}`}>
+        {list.map((person) => (
+          <FoundPerson
+            key={person.username}
+            person={person}
+            note={isNew(person) ? 'new' : ''}
+          />
+        ))}
+      </ul>
+    </section>
+  ));
 }
 
 /** Finds the profiles of others, once they made them public */
@@ -57,18 +81,19 @@ export default function People() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const asks = active && canFind(words);
-  const { data, error, retry } = useLoad(
-    asks ? `people:${words.toLowerCase()}` : null,
-    () =>
-      findPeople(words)
-        .then((people) => ({ people }))
-        .catch((problem) => {
-          // The database may not know of public profiles yet.
-          if (problemOf(problem) === 'missing') return { people: null };
-          throw problem;
-        }),
-  );
+  const { data, error, retry } = usePeople(words, active && canFind(words));
+
+  const known = circle.use()?.people;
+  useEffect(() => {
+    lookAround(RECENT);
+  }, []);
+  // They are still called new while the page is open.
+  const fresh = useRef(new Set<string>());
+  known?.forEach((one) => one.fresh && fresh.current.add(one.username));
+  const count = useNewCount();
+  useEffect(() => {
+    if (count) markSeen();
+  }, [count]);
 
   const own = active && !mine?.listed && (
     <button
@@ -99,6 +124,17 @@ export default function People() {
           ? 'Go on in your browser.'
           : 'Profiles are only shown to people with an account. Yours stays private until you make it public.'}
       </Message>
+    );
+  } else if (!canFind(query) && known?.length) {
+    content = (
+      <>
+        <Circle people={known} fresh={fresh.current} />
+        {!mine?.listed && (
+          <p className="text-muted">
+            Your profile is private, so nobody sees that you follow them.
+          </p>
+        )}
+      </>
     );
   } else if (!canFind(query)) {
     content = (
@@ -152,10 +188,14 @@ export default function People() {
     content = (
       <ul aria-label="People" className={`-mx-3 ${LIST}`}>
         {data.people.map((person) => (
-          <PersonCard
+          <FoundPerson
             key={person.username}
             person={person}
-            isMe={person.username === mine?.username}
+            note={
+              person.username === mine?.username
+                ? 'you'
+                : relationOf(inCircle(known, person.username)).toLowerCase()
+            }
           />
         ))}
       </ul>
@@ -165,7 +205,9 @@ export default function People() {
   return (
     <div className="mx-auto max-w-[1240px] px-8 pb-16 pt-6">
       <h1 className="mb-6 text-4xl font-bold tracking-[-0.02em]">People</h1>
+      {active && !canFind(query) && <Tips />}
       {content}
+      {active && !canFind(query) && <Blocked />}
       <PublicProfile open={editing} onClose={() => setEditing(false)} />
     </div>
   );

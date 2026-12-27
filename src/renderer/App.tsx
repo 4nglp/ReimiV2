@@ -29,7 +29,10 @@ import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
 import { resumeDownloads } from './lib/downloads';
 import { useEntryLinks } from './lib/entryLink';
+import { useCircle } from './lib/circle';
 import { usePublicPage } from './lib/people';
+import { useNews } from './lib/news';
+import { usePresence } from './lib/presence';
 import { useSync } from './lib/sync';
 import { useTracking } from './lib/tracking';
 import { useTrail } from './lib/history';
@@ -89,6 +92,9 @@ function AppRoutes() {
   useTracking();
   useSync();
   usePublicPage();
+  useCircle();
+  usePresence();
+  useNews();
   useEntryLinks();
 
   useEffect(() => {

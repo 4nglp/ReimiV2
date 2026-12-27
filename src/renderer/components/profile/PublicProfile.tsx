@@ -13,14 +13,26 @@ import {
   checkPage,
   closePage,
   openPage,
+  ownPictures,
   problemOf,
   shownToOthers,
   usernameFrom,
   usernameProblem,
 } from '../../lib/people';
-import { Part, PublicPage, cloudUser, me, publicPage } from '../../lib/store';
+import {
+  Part,
+  PublicPage,
+  account,
+  cloudUser,
+  me,
+  publicPage,
+} from '../../lib/store';
 
 const PART_TEXT: Record<Part, { title: string; hint: string }> = {
+  pictures: {
+    title: 'Your own picture and banner',
+    hint: 'From your computer, a link or AniList. Never the one from Google.',
+  },
   favorites: { title: 'Favorites', hint: 'The last 12 you gave a heart.' },
   stats: {
     title: 'Statistics',
@@ -29,6 +41,18 @@ const PART_TEXT: Record<Part, { title: string; hint: string }> = {
   last: {
     title: 'Last watched and read',
     hint: 'Titles and how far you are in them.',
+  },
+  online: {
+    title: 'When you are online',
+    hint: 'Those who follow you also see what you are watching or reading.',
+  },
+  online_friends: {
+    title: 'Only to friends',
+    hint: 'Not to those who follow you without you following them.',
+  },
+  anilist: {
+    title: 'AniList statistics',
+    hint: 'Only numbers, not your name or your lists there.',
   },
 };
 
@@ -51,15 +75,36 @@ function Form({
     () => mine?.username ?? usernameFrom(profile.name),
   );
   const [shows, setShows] = useState<Part[]>(
-    () => (mine?.listed && mine.shows) || ['favorites', 'stats'],
+    () =>
+      (mine?.listed && mine.shows) || [
+        'pictures',
+        'favorites',
+        'stats',
+        'online',
+      ],
   );
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const listed = !!mine?.listed;
+  // It can be turned off where one isn't logged in there.
+  const onAniList = !!account.use() || !!mine?.shows.includes('anilist');
+  const parts = PARTS.filter(
+    (part) =>
+      (part !== 'anilist' || onAniList) &&
+      (part !== 'online_friends' || shows.includes('online')),
+  );
   const wrong = usernameProblem(username);
   const shown = shownToOthers(profile, username || 'username');
-  // Links and files of one's own, and Google's picture
-  const picture = cloudUser.get()?.picture || profile.picture;
+  const own = ownPictures(profile);
+  const picture =
+    shown.picture ?? (shows.includes('pictures') ? own.picture : undefined);
+  let leftOut = '';
+  if (!picture && own.picture) {
+    leftOut = 'Your picture is left out while the first switch is off. ';
+  } else if (!picture && cloudUser.get()?.picture) {
+    leftOut =
+      'Your picture from Google is left out, choose one under Edit profile. ';
+  }
 
   const run = async (work: () => Promise<void>, done: string) => {
     setBusy(true);
@@ -90,7 +135,7 @@ function Form({
     <form onSubmit={save}>
       <div className="flex items-center gap-4 rounded-xl bg-ink/[0.05] p-4">
         <Avatar
-          src={shown.picture}
+          src={picture}
           name={shown.name}
           className="h-16 w-16 !rounded-lg !bg-line [&_bdi]:text-2xl"
         />
@@ -104,10 +149,7 @@ function Form({
         </div>
       </div>
       <p className="mt-3 text-[13px] leading-5 text-muted">
-        This is what people find.{' '}
-        {!shown.picture && picture
-          ? 'Your picture is left out: others only see characters picked under Edit profile. '
-          : ''}
+        This is what people find. {leftOut}
         {!profile.name &&
           'Your name from Google is left out too, choose one under Edit profile. '}
         Your email is never shown.
@@ -148,11 +190,14 @@ function Form({
 
       <h3 className="mt-5 text-sm font-medium">What else others see</h3>
       <ul className="mt-1">
-        {PARTS.map((part) => {
+        {parts.map((part) => {
           const { title, hint } = PART_TEXT[part];
           const on = shows.includes(part);
           return (
-            <li key={part} className="flex items-center gap-4 py-2.5">
+            <li
+              key={part}
+              className={`flex items-center gap-4 py-2.5 ${part === 'online_friends' ? 'ps-6' : ''}`}
+            >
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] leading-6">{title}</p>
                 <p className="text-[13px] leading-5 text-muted">{hint}</p>

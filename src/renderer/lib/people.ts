@@ -1,21 +1,25 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { picturesOf } from './art';
 import { CloudError, askCloud, hasCloud } from './cloud';
 import { goingNow } from './continue';
 import { entryAt } from './entryLink';
-import { forget, load } from './load';
-import { MAX_BIO, MAX_NAME } from './me';
+import { forget, load, peek, useLoad } from './load';
+import { MAX_BIO, MAX_NAME, embed } from './me';
 import { online } from './online';
+import { getNumbers } from './profile';
 import { statsOf } from './stats';
 import { safeDecode } from './text';
 import {
   Me,
   Part,
   PublicPage,
+  account,
   cloudUser,
   favorites,
   me,
+  progress,
   publicPage,
+  watching,
 } from './store';
 import { syncing } from './sync';
 import { suitable } from '../ext/atsumaru';
@@ -39,6 +43,9 @@ export type PublicStats = {
   manga: Counts;
   novels: Counts;
 };
+/** `score` is their average, out of 100 */
+type Scored = Counts & { score: number };
+export type AniListStats = { minutes: number; anime: Scored; manga: Scored };
 export type Found = {
   username: string;
   name: string;
@@ -46,16 +53,23 @@ export type Found = {
   picture?: string;
 };
 export type Person = Found & {
+  /** Another one each time that it changes */
+  mark: string;
+  /** Not known by a database that wasn't told of them yet */
+  followers?: number;
+  following?: number;
   banner?: string;
   since: string;
   favorites: Entry[];
   watched: Entry[];
   read: Entry[];
   stats?: PublicStats;
+  anilist?: AniListStats;
 };
 
 /* Pictures. A link of someone's own would tell them the address of everyone
-   who sees it, and could show anything, so only these places will do. */
+   who sees it, so only these places will do. Any other picture is sent itself,
+   small, instead of where it is. */
 
 const CHARACTERS = [
   /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/character\/[\w/.-]+$/,
@@ -91,7 +105,22 @@ function pictureFrom(places: RegExp[], picture: unknown) {
 }
 
 export const publicPicture = (url?: string) => pictureFrom(CHARACTERS, url);
+/** Of a title, if it is where the sources keep theirs */
+export const coverFrom = (url?: string) => pictureFrom(COVERS, url);
 export const publicBanner = (url?: string) => pictureFrom(ARTWORK, url);
+
+/** In bytes. `setup.sql` has the same limits, in letters: a third more. */
+const MOST_PICTURE = 30_000;
+const MOST_BANNER = 130_000;
+const lettersOf = (bytes: number) => Math.ceil(bytes / 3) * 4 + 40;
+
+/** One that was sent itself */
+const sentPicture = (value: unknown, bytes: number) =>
+  typeof value === 'string' &&
+  value.length <= lettersOf(bytes) &&
+  /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+    ? value
+    : undefined;
 
 /* What comes from others is read as if anything could be in it. */
 
@@ -130,6 +159,11 @@ const countsOf = (value: unknown): Counts => {
   };
 };
 
+const scoredOf = (value: unknown): Scored => ({
+  ...countsOf(value),
+  score: Math.min(100, numberOf(partsOf(value).score)),
+});
+
 const foundOf = (value: unknown): Found => {
   const { username, name, bio, picture } = partsOf(value);
   const known = textOf(username, MAX_USERNAME);
@@ -137,7 +171,8 @@ const foundOf = (value: unknown): Found => {
     username: known,
     name: textOf(name, MAX_NAME) || known,
     bio: textOf(bio, MAX_BIO),
-    picture: publicPicture(picture as string),
+    picture:
+      publicPicture(picture as string) ?? sentPicture(picture, MOST_PICTURE),
   };
 };
 
@@ -147,9 +182,17 @@ export function readPerson(value: unknown): Person | null {
   if (!USERNAME.test(found.username)) return null;
   const last = partsOf(all.last);
   const stats = partsOf(all.stats);
+  const anilist = partsOf(all.anilist);
   return {
     ...found,
-    banner: publicBanner(all.banner as string),
+    mark: textOf(all.mark, 40),
+    ...('followers' in all && {
+      followers: numberOf(all.followers),
+      following: numberOf(all.following),
+    }),
+    banner:
+      publicBanner(all.banner as string) ??
+      sentPicture(all.banner, MOST_BANNER),
     since: textOf(all.since, 30),
     favorites: entriesOf(all.favorites),
     watched: entriesOf(last.watched),
@@ -160,6 +203,13 @@ export function readPerson(value: unknown): Person | null {
           anime: countsOf(stats.anime),
           manga: countsOf(stats.manga),
           novels: countsOf(stats.novels),
+        }
+      : undefined,
+    anilist: all.anilist
+      ? {
+          minutes: numberOf(anilist.minutes),
+          anime: scoredOf(anilist.anime),
+          manga: scoredOf(anilist.manga),
         }
       : undefined,
   };
@@ -176,8 +226,91 @@ export async function findPeople(words: string): Promise<Found[]> {
   return rows.map(foundOf).filter(({ username }) => USERNAME.test(username));
 }
 
+/** Pictures that were sent themselves, by their mark */
+const faces = new Map<string, string>();
+/** The most that the database gives at once */
+const FACES = 50;
+
+/** Puts them in where only their mark is known */
+export async function facesOf<T extends Found & { face: string }>(all: T[]) {
+  const wanted = all.filter(({ face }) => face && !faces.has(face));
+  const byName = new Map(wanted.map((one) => [one.username, one.face]));
+  const names = [...byName.keys()];
+  for (let i = 0; i < names.length; i += FACES) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const rows = await askCloud<unknown[]>('/rest/v1/rpc/faces', {
+        names: names.slice(i, i + FACES),
+      });
+      rows.map(foundOf).forEach(({ username, picture }) => {
+        const face = byName.get(username);
+        if (face && picture) faces.set(face, picture);
+      });
+    } catch (error) {
+      // Their first letter will do until the next time.
+      console.error(error);
+    }
+  }
+  return all.map(({ face, ...one }) => ({
+    ...one,
+    picture: one.picture ?? faces.get(face),
+  }));
+}
+
+/** Those one follows and who follows back, as the database has them */
+export const readCircle = (rows: unknown) =>
+  (Array.isArray(rows) ? rows : []).flatMap((row) => {
+    const found = foundOf(row);
+    if (!USERNAME.test(found.username)) return [];
+    const all = partsOf(row);
+    const last = partsOf(all.last);
+    return {
+      ...found,
+      face: textOf(all.face, 40),
+      follows: all.follows === true,
+      followed: all.followed === true,
+      fresh: all.new === true,
+      // How far they are goes before a heart.
+      titles: [
+        ...entriesOf(last.watched),
+        ...entriesOf(last.read),
+        ...entriesOf(all.favorites).map((one) => ({ ...one, note: '' })),
+      ],
+    };
+  });
+
+/** What friends recommend, as they sent it */
+export const readTips = (rows: unknown) =>
+  (Array.isArray(rows) ? rows : []).flatMap((row) => {
+    const [entry] = entriesOf([row]);
+    const { username, name } = foundOf(row);
+    const all = partsOf(row);
+    return entry && USERNAME.test(username) && typeof all.id === 'number'
+      ? {
+          id: all.id,
+          title: entry.title,
+          path: entry.path,
+          coverURL: entry.coverURL,
+          username,
+          name,
+          fresh: all.new === true,
+        }
+      : [];
+  });
+
+/** Those one blocked, the newest first */
+export async function getBlocks(): Promise<Found[]> {
+  try {
+    const rows = await askCloud<unknown[]>('/rest/v1/rpc/my_blocks', {});
+    return rows.map(foundOf).filter(({ username }) => USERNAME.test(username));
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 404) return [];
+    throw error;
+  }
+}
+
 /** Without a `person`, nobody public has this username. */
-export const getPerson = async (username: string) => ({
+const getPerson = async (username: string) => ({
   person: readPerson(
     await askCloud('/rest/v1/rpc/person', { wanted: username }),
   ),
@@ -186,6 +319,7 @@ export const getPerson = async (username: string) => ({
 export const REASONS = {
   name: 'Their name or username',
   words: 'What they wrote about themselves',
+  pictures: 'Their picture or banner',
   pretends: 'They pretend to be someone else',
   other: 'Something else',
 };
@@ -196,7 +330,15 @@ export const report = (username: string, reason: Reason) =>
 
 /* One's own */
 
-export const PARTS: Part[] = ['favorites', 'stats', 'last'];
+export const PARTS: Part[] = [
+  'pictures',
+  'favorites',
+  'stats',
+  'last',
+  'online',
+  'online_friends',
+  'anilist',
+];
 
 /** "4ngel ( Hamid Jr )." -> "4ngel_hamid_jr" */
 export const usernameFrom = (name = '') =>
@@ -225,6 +367,19 @@ export const shownToOthers = (
   picture: publicPicture(picture),
   banner: publicBanner(banner),
 });
+
+/**
+ * One's own picture and banner that aren't picked in the app: a file, a link,
+ * or AniList's picture. Never Google's.
+ */
+export function ownPictures({ picture, banner }: Me) {
+  const usable = (url?: string) =>
+    url && !/\.googleusercontent\.com\//.test(url) ? url : undefined;
+  return {
+    picture: usable(picture) ?? usable(account.get()?.avatar ?? undefined),
+    banner: usable(banner),
+  };
+}
 
 /** How many titles are asked for artwork before it goes without */
 const TRIES = 3;
@@ -304,6 +459,14 @@ export async function pageOf(username: string, shows: Part[]) {
   const shownHearts = forAll(hearts);
   const shownRead = forAll(read);
   const mine = shownToOthers(me.get(), username);
+  if (shows.includes('pictures')) {
+    const own = ownPictures(me.get());
+    [mine.picture, mine.banner] = await Promise.all([
+      mine.picture ??
+        (own.picture && embed(own.picture, 256, 256, MOST_PICTURE)),
+      mine.banner ?? (own.banner && embed(own.banner, 1920, 640, MOST_BANNER)),
+    ]);
+  }
   // As on one's own profile, but never of a title that others aren't shown
   const banner =
     mine.banner ??
@@ -311,6 +474,14 @@ export async function pageOf(username: string, shows: Part[]) {
       ...[...watched, ...shownRead].sort((a, b) => at(b) - at(a)),
       ...shownHearts,
     ]));
+
+  // Without an answer the database keeps those it has.
+  const anilist = shows.includes('anilist')
+    ? await getNumbers().catch((error) => {
+        console.error(error);
+        return undefined;
+      })
+    : undefined;
 
   const stats = statsOf(history);
   const counts = ({ titles, completed, parts }: Counts) => ({
@@ -331,6 +502,7 @@ export async function pageOf(username: string, shows: Part[]) {
         novels: counts(stats.novels),
       },
     }),
+    ...(anilist && { anilist }),
   };
 }
 
@@ -345,6 +517,17 @@ function take(user: string, answer: Answer, sent?: string) {
     (name) => name && forget(`person:${name}`),
   );
 }
+
+/** Pictures are long, and nothing has to be known of them but a change. */
+const markOf = (page: object) =>
+  JSON.stringify(page, (_, value) => {
+    if (typeof value !== 'string' || !value.startsWith('data:')) return value;
+    let sum = 0;
+    for (let i = 0; i < value.length; i += 1) {
+      sum = (sum * 31 + value.charCodeAt(i)) % 4294967291;
+    }
+    return `data:${value.length}:${sum}`;
+  });
 
 const userId = () => {
   const user = cloudUser.get();
@@ -368,7 +551,7 @@ export async function openPage(username: string, shows: Part[]) {
     shown: shows,
     page,
   });
-  take(user, answer, JSON.stringify(page));
+  take(user, answer, markOf(page));
 }
 
 export async function closePage() {
@@ -376,17 +559,40 @@ export async function closePage() {
   take(user, await askCloud<Answer>('/rest/v1/rpc/close_page', {}));
 }
 
-/** Sends what changed, if it is public */
-export async function keepPage() {
+async function sendPage() {
   const mine = publicPage.get();
   if (!mine?.listed || mine.user !== cloudUser.get()?.id) return;
   const page = await pageOf(mine.username, mine.shows);
-  const sent = JSON.stringify(page);
+  const sent = markOf(page);
   // Made private, or changed, meanwhile
   if (sent === mine.sent || publicPage.get() !== mine) return;
   const answer = await askCloud<Answer>('/rest/v1/rpc/update_page', { page });
   if (publicPage.get() === mine) take(mine.user, answer, sent);
 }
+
+let keeping: Promise<void> | undefined;
+let again = false;
+
+/** Sends what changed, if it is public. Never two at once: the older may win. */
+export function keepPage() {
+  again = !!keeping;
+  keeping ??= (async () => {
+    try {
+      do {
+        again = false;
+        // eslint-disable-next-line no-await-in-loop
+        await sendPage();
+      } while (again);
+    } finally {
+      keeping = undefined;
+    }
+  })();
+  return keeping;
+}
+
+/** So that several changes go together: what is edited, and what goes on */
+const SOON = 1_500;
+const LATER = 8_000;
 
 export type Problem = 'taken' | 'missing' | 'other';
 
@@ -397,7 +603,7 @@ export function problemOf(error: unknown): Problem {
   return error.status === 404 ? 'missing' : 'other';
 }
 
-/** Mounted once. It follows each time the account was saved. */
+/** Mounted once: what others see follows what is changed here. */
 export function usePublicPage() {
   const user = cloudUser.use();
   const id = user && !user.expired ? user.id : '';
@@ -414,12 +620,143 @@ export function usePublicPage() {
         if (problemOf(error) !== 'missing') console.error(error);
       });
     quietly(checkPage());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let due = 0;
+    const within = (ms: number) => () => {
+      const time = Date.now() + ms;
+      // The player saves all the time, so the first one counts.
+      if (timer && due <= time) return;
+      clearTimeout(timer);
+      due = time;
+      timer = setTimeout(() => {
+        timer = undefined;
+        quietly(keepPage());
+      }, ms);
+    };
+    // Also what couldn't be sent the last time
     let { at } = syncing.get();
-    return syncing.subscribe(() => {
+    const onSync = () => {
       const now = syncing.get().at;
       if (now === at) return;
       at = now;
       quietly(keepPage());
-    });
+    };
+    const stops = [
+      syncing.subscribe(onSync),
+      ...[me, account, favorites].map((store) => store.subscribe(within(SOON))),
+      ...[progress, watching].map((store) => store.subscribe(within(LATER))),
+    ];
+    return () => {
+      stops.forEach((stop) => stop());
+      clearTimeout(timer);
+    };
   }, [id, isOnline]);
+}
+
+/** How often an open profile is looked at for changes */
+const LOOK_EVERY = 15_000;
+
+/** Calls it again and again while the window is in sight, and on return */
+function useLooks(look: () => void, active: boolean) {
+  const latest = useRef(look);
+  latest.current = look;
+  useEffect(() => {
+    if (!active) return undefined;
+    const now = () => {
+      if (!document.hidden && online.get()) latest.current();
+    };
+    const timer = setInterval(now, LOOK_EVERY);
+    window.addEventListener('focus', now);
+    // One's own was sent just now.
+    const stop = publicPage.subscribe(now);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', now);
+      stop();
+    };
+  }, [active]);
+}
+
+/**
+ * Someone's profile, which follows what they change while it is open. Only
+ * its mark is asked for then, as the pictures in it can be large.
+ */
+export function usePerson(username: string, active: boolean) {
+  const name = username.toLowerCase();
+  const key = active ? `person:${name}` : null;
+  // Shown at once, but it may have changed since.
+  const wasKnown = useRef({ key: '', known: false });
+  if (key && wasKnown.current.key !== key) {
+    wasKnown.current = { key, known: peek(key) !== undefined };
+  }
+  const result = useLoad(key, () => getPerson(name));
+  const { data, refresh } = result;
+  const looking = useRef(false);
+
+  const look = async () => {
+    if (!data || looking.current) return;
+    looking.current = true;
+    try {
+      const mark = await askCloud<string | null>('/rest/v1/rpc/person_mark', {
+        wanted: name,
+      });
+      if ((mark ?? '') !== (data.person?.mark ?? '')) await refresh();
+    } catch (error) {
+      if (problemOf(error) !== 'missing') console.error(error);
+    } finally {
+      looking.current = false;
+    }
+  };
+  useLooks(look, active);
+  useEffect(() => {
+    if (!key) return;
+    if (wasKnown.current.known) refresh();
+    // What isn't sent yet of one's own
+    if (publicPage.get()?.username === name) keepPage().catch(console.error);
+  }, [key, name, refresh]);
+  return { ...result, look };
+}
+
+export type Side = 'followers' | 'following';
+
+/** Who follows someone, or whom they follow, the newest first */
+export function useCircleOf(username: string, side: Side) {
+  const known = useRef(peek(`circle:${username}:${side}`) !== undefined);
+  const result = useLoad(`circle:${username}:${side}`, async () =>
+    facesOf(
+      readCircle(
+        await askCloud('/rest/v1/rpc/circle_of', {
+          wanted: username,
+          which: side,
+        }),
+      ),
+    ),
+  );
+  const { refresh } = result;
+  useEffect(() => {
+    if (known.current) refresh();
+  }, [refresh]);
+  return result;
+}
+
+/** `null` when the database doesn't know of public profiles yet */
+export function usePeople(words: string, active: boolean) {
+  const key = active ? `people:${words.toLowerCase()}` : null;
+  const known = useRef<string | null>(null);
+  const isKnown = !!key && peek(key) !== undefined;
+  const result = useLoad(key, () =>
+    findPeople(words)
+      .then((people) => ({ people }))
+      .catch((problem) => {
+        if (problemOf(problem) === 'missing') return { people: null };
+        throw problem;
+      }),
+  );
+  const { refresh } = result;
+  useEffect(() => {
+    if (!key || known.current === key) return;
+    known.current = key;
+    if (isKnown) refresh();
+  }, [key, isKnown, refresh]);
+  return result;
 }

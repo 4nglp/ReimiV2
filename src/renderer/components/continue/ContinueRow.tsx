@@ -1,6 +1,6 @@
 import GoingCard from './GoingCard';
-import useContinueMenu from './useContinueMenu';
 import Row from '../ui/Row';
+import useDetails from '../useDetails';
 import { Going } from '../../lib/continue';
 import useRefreshed from '../../lib/refresh';
 
@@ -15,7 +15,7 @@ export default function ContinueRow({
   items: Going[];
 }) {
   const items = all.slice(0, MAX_ITEMS);
-  const { openMenu, openKey, menu } = useContinueMenu();
+  const { ask, details } = useDetails();
   useRefreshed(items);
   if (items.length === 0) return null;
 
@@ -24,15 +24,11 @@ export default function ContinueRow({
       <Row title={title}>
         {items.map((item) => (
           <li key={item.key}>
-            <GoingCard
-              item={item}
-              menuOpen={openKey === item.key}
-              onMenu={openMenu}
-            />
+            <GoingCard item={item} onAsk={(e) => ask(e, { going: item })} />
           </li>
         ))}
       </Row>
-      {menu}
+      {details}
     </>
   );
 }

@@ -40,7 +40,7 @@ const fit = (text: string) =>
     : text.padEnd(2, '\u200b');
 
 /** From the screen that is open, where the address alone doesn't say enough */
-const reported = createSignal<Presence | null>(null);
+export const reported = createSignal<Presence | null>(null);
 
 /** Shows this for as long as the screen is open */
 export default function useDiscord(presence: Presence | null) {

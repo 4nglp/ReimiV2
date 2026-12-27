@@ -10,6 +10,7 @@ import {
 } from '../renderer/lib/people';
 import { CloudError } from '../renderer/lib/cloud';
 import {
+  account,
   cloudUser,
   favorites,
   me,
@@ -28,6 +29,19 @@ jest.mock('../renderer/ext/atsumaru', () => ({
   // Whatever is called "adult" is left out.
   suitable: async (ids: string[]) =>
     new Set(ids.filter((id) => !id.startsWith('adult'))),
+}));
+
+jest.mock('../renderer/lib/me', () => ({
+  ...jest.requireActual('../renderer/lib/me'),
+  embed: async (url: string, width: number) =>
+    url.includes('gone')
+      ? undefined
+      : `data:image/webp;base64,${width}${btoa(url)}`,
+}));
+
+const mockNumbers = jest.fn();
+jest.mock('../renderer/lib/profile', () => ({
+  getNumbers: () => mockNumbers(),
 }));
 
 const mockPictures = jest.fn();
@@ -83,6 +97,41 @@ test("nothing from Google is shown, nor pictures of one's own", async () => {
   expect(page.picture).toBeUndefined();
   expect(page.banner).toBeUndefined();
   expect(JSON.stringify(page)).not.toMatch(/Real|secret|google|AAAA|a\.b/);
+});
+
+test("one's own pictures are sent themselves, once that is on", async () => {
+  const link = 'https://my.own/banner.png';
+  const avatar = 'https://s4.anilist.co/file/anilistcdn/user/avatar/b1.png';
+  account.set({ id: 1, name: 'a', token: 't', avatar } as never);
+  me.set({ banner: link });
+  const off = await pageOf('someone', ['favorites']);
+  expect([off.picture, off.banner]).toEqual([undefined, undefined]);
+
+  const page = await pageOf('someone', ['pictures']);
+  expect(page.picture).toBe(`data:image/webp;base64,256${btoa(avatar)}`);
+  expect(page.banner).toBe(`data:image/webp;base64,1920${btoa(link)}`);
+  expect(JSON.stringify(page)).not.toMatch(/my\.own|avatar/);
+  expect(readPerson({ username: 'someone', ...page })).toMatchObject({
+    picture: page.picture,
+    banner: page.banner,
+  });
+
+  // What was picked in the app goes first, and Google's never.
+  me.set({ picture: CHARACTER, banner: 'https://gone.com/a.png' });
+  const picked = await pageOf('someone', ['pictures']);
+  expect([picked.picture, picked.banner]).toEqual([CHARACTER, undefined]);
+  account.set(null);
+  me.set({ picture: 'https://lh3.googleusercontent.com/me=s384-c' });
+  expect((await pageOf('someone', ['pictures'])).picture).toBeUndefined();
+
+  [
+    'data:image/svg+xml;base64,AAAA',
+    'data:text/html;base64,AAAA',
+    'data:image/webp;base64,AA"onerror=',
+    `data:image/webp;base64,${'A'.repeat(300_000)}`,
+  ].forEach((banner) =>
+    expect(readPerson({ username: 'someone', banner })!.banner).toBeUndefined(),
+  );
 });
 
 test('only what was chosen is sent, and nothing for adults', async () => {
@@ -250,4 +299,37 @@ test('what went wrong is told apart', () => {
   expect(problemOf(new CloudError(404, '{"code":"PGRST202"}'))).toBe('missing');
   expect(problemOf(new CloudError(500, ''))).toBe('other');
   expect(problemOf(new TypeError('Failed to fetch'))).toBe('other');
+});
+
+test('the numbers of AniList are only sent once that is on', async () => {
+  const numbers = {
+    minutes: 90,
+    anime: { titles: 3, completed: 1, parts: 40, score: 81.5 },
+    manga: { titles: 0, completed: 0, parts: 0, score: 0 },
+  };
+  mockNumbers.mockReset().mockResolvedValue(numbers);
+  expect(await pageOf('someone', ['stats'])).not.toHaveProperty('anilist');
+  expect(mockNumbers).not.toHaveBeenCalled();
+  const page = await pageOf('someone', ['anilist']);
+  expect(page).toMatchObject({ anilist: numbers });
+  expect(readPerson({ username: 'someone', ...page })?.anilist).toEqual(
+    numbers,
+  );
+  // The rest is sent without them; the database keeps those it has.
+  jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+  mockNumbers.mockRejectedValue(new Error('refused'));
+  expect(await pageOf('someone', ['anilist'])).not.toHaveProperty('anilist');
+});
+
+test('how many follow someone is left out where it is not known', () => {
+  const one = { username: 'someone' };
+  expect(readPerson(one)).not.toHaveProperty('followers');
+  expect(readPerson({ ...one, followers: 3, following: 0 })).toMatchObject({
+    followers: 3,
+    following: 0,
+  });
+  expect(readPerson({ ...one, followers: '<b>' })).toMatchObject({
+    followers: 0,
+    following: 0,
+  });
 });

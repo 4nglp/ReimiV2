@@ -1,12 +1,15 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import About from './About';
+import { FanList } from './profile/Fans';
+import RecommendButton from './profile/RecommendButton';
 import HeartButton from './HeartButton';
 import { changePoster } from './PosterDialog';
 import { pickCategories } from './categories/dialogs';
 import Cover from './ui/Cover';
 import { AniListLogo } from './ui/icons';
 import { say, sayUndo } from './ui/Toast';
+import { useFans } from '../lib/circle';
 import useDiscord from '../lib/discord';
 import { syncFavorite } from '../lib/favorites';
 import { adopt } from '../lib/given';
@@ -168,6 +171,7 @@ export default function TitlePage({
     path: item.path,
   });
   const known = { ...item, anilistURL };
+  const fans = useFans()(item.path, item.title, altTitle);
   const there = given.use();
   useEffect(() => {
     syncFavorite(known, paths);
@@ -238,6 +242,7 @@ export default function TitlePage({
             <div className="mt-6 flex flex-wrap gap-3">
               {action}
               <LibraryButtons item={item} primary={!action} />
+              <RecommendButton item={item} />
               <HeartButton item={known} paths={paths} />
               {anilistURL && (
                 <a
@@ -252,6 +257,11 @@ export default function TitlePage({
                 </a>
               )}
             </div>
+            {fans.length > 0 && (
+              <div className="mt-6">
+                <FanList fans={fans} />
+              </div>
+            )}
           </div>
         </header>
 

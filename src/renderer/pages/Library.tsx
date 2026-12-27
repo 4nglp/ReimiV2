@@ -5,6 +5,8 @@ import Showcase from '../components/categories/Showcase';
 import { pickCategories } from '../components/categories/dialogs';
 import { dragProps } from '../components/categories/useDrop';
 import { changePoster } from '../components/PosterDialog';
+import OnlineNow from '../components/profile/OnlineNow';
+import Tips from '../components/profile/Tips';
 import Continue from '../components/continue/Continue';
 import { ProgressCard } from '../components/continue/GoingCard';
 import { EntryGridSkeleton } from '../components/manga/EntryCard';
@@ -216,6 +218,12 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   return (
     <div className="px-8 pb-16 pt-6">
       {whole && !query && <Continue />}
+      {whole && !query && isOnline && (
+        <>
+          <OnlineNow />
+          <Tips />
+        </>
+      )}
       {whole && !query && all.length > 0 && <Showcase series={latest} />}
       {categoryName && <CategoryHeader name={categoryName} items={latestIn} />}
 

@@ -25,7 +25,11 @@ export class CloudError extends Error {
 
 async function ask<T>(
   path: string,
-  { token, body }: { token?: string; body?: unknown } = {},
+  {
+    token,
+    body,
+    last = false,
+  }: { token?: string; body?: unknown; last?: boolean } = {},
 ): Promise<T> {
   const request = new AbortController();
   const timer = setTimeout(() => request.abort(), TIMEOUT);
@@ -34,6 +38,7 @@ async function ask<T>(
       method: body === undefined ? 'GET' : 'POST',
       signal: request.signal,
       cache: 'no-store',
+      keepalive: last,
       headers: {
         apikey: KEY,
         ...(token && { Authorization: `Bearer ${token}` }),
@@ -106,12 +111,17 @@ function renew() {
 }
 
 /** Asks as who is logged in */
-export async function askCloud<T>(path: string, body?: unknown): Promise<T> {
+/** `last` is for a request that the window needn't stay open for */
+export async function askCloud<T>(
+  path: string,
+  body?: unknown,
+  last = false,
+): Promise<T> {
   const user = cloudUser.get();
   if (!user || user.expired) throw new CloudError(401, 'Not logged in');
   const token = user.until - Date.now() > EARLY ? user.token : await renew();
   try {
-    return await ask<T>(path, { token, body });
+    return await ask<T>(path, { token, body, last });
   } catch (error) {
     // The computer's clock may be wrong.
     if (!(error instanceof CloudError) || error.status !== 401) throw error;

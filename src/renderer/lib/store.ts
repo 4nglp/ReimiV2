@@ -388,8 +388,16 @@ export const me = createStore<Me>('profile', (value) =>
     : {},
 );
 
-/** What a public profile may show besides name, words and pictures */
-export type Part = 'favorites' | 'stats' | 'last';
+/** What a public profile may show besides the name and words */
+export type Part =
+  | 'pictures'
+  | 'favorites'
+  | 'stats'
+  | 'last'
+  | 'anilist'
+  | 'online'
+  /** Only friends see that */
+  | 'online_friends';
 
 /** The public profile of this account, as the database last said it is */
 export type PublicPage = {
@@ -400,7 +408,7 @@ export type PublicPage = {
   /** Taken out of sight by whoever runs Reimi */
   hidden: boolean;
   shows: Part[];
-  /** What others see, as it was last sent */
+  /** What others see, as it was last sent; pictures only by their mark */
   sent?: string;
 };
 

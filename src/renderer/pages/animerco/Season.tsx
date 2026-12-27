@@ -14,6 +14,7 @@ import { Watching, watching } from '../../lib/store';
 import { episodeLabel, safeDecode } from '../../lib/text';
 import { playTime, resumeTime, upNext, watchPath } from '../../lib/watching';
 import {
+  AnimeInfo,
   AnimeSeason,
   SeasonKind,
   SeasonSource,
@@ -39,12 +40,13 @@ export const factsOf = (season: AnimeSeason): Fact[] => [
   { label: 'Next episode', value: nextEpisode(season.next) },
 ];
 
-export const movieFacts = (movie: AnimeSeason): Fact[] => [
+export const movieFacts = (movie: AnimeInfo): Fact[] => [
   { label: 'AniList score', value: movie.score },
   { label: 'Type', value: 'Movie' },
   { label: 'Studio', value: movie.studio },
   { label: 'Released', value: movie.aired },
-  { label: 'Length', value: movie.length },
+  // AniList has some films only as the season they were cut into.
+  { label: 'Length', value: movie.type === 'TV' ? '' : movie.length },
 ];
 
 /** The episode to go on with, and whether that is really going on */

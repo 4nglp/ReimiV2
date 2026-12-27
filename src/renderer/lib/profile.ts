@@ -346,6 +346,38 @@ export async function asUser<T>(run: () => Promise<T>) {
   }
 }
 
+/** Only the numbers, for a public profile */
+export async function getNumbers() {
+  const user = account.get();
+  if (!user || user.expired) return undefined;
+  const { id, token } = user;
+  const { User } = await load(`anilist numbers:${id}`, () =>
+    asUser(() =>
+      askAniList<{ User: { statistics: User['statistics'] } }>(
+        `query ($id: Int) { User(id: $id) { statistics {
+          anime { count meanScore statuses { status count } episodesWatched minutesWatched }
+          manga { count meanScore statuses { status count } chaptersRead }
+        } } }`,
+        { id },
+        token,
+      ),
+    ),
+  );
+  const { anime, manga } = User.statistics;
+  const of = (stats: Statistics) => ({
+    titles: stats.count,
+    completed:
+      stats.statuses.find(({ status }) => status === 'COMPLETED')?.count ?? 0,
+    parts: stats.episodesWatched ?? stats.chaptersRead ?? 0,
+    score: stats.meanScore,
+  });
+  return {
+    minutes: anime.minutesWatched ?? 0,
+    anime: of(anime),
+    manga: of(manga),
+  };
+}
+
 export function useProfile() {
   const user = account.use();
   const [last] = sent.use();

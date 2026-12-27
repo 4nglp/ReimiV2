@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useArt } from './art';
 import { findSince } from './cloud';
 import { useGoing } from './continue';
+import { load } from './load';
 import { online } from './online';
 import { useAvatar } from './profile';
 import type { Presence } from './discord';
@@ -94,7 +95,12 @@ const MAX_BYTES = 130_000;
  * Makes a picture from the computer small enough to be kept in the account:
  * cut to fit `width` and `height` from its middle.
  */
-export async function shrink(file: Blob, width: number, height: number) {
+export async function shrink(
+  file: Blob,
+  width: number,
+  height: number,
+  most = MAX_BYTES,
+) {
   const image = await createImageBitmap(file);
   // As large as it is, but never wider or higher than asked for
   const cover = Math.max(width / image.width, height / image.height);
@@ -135,10 +141,10 @@ export async function shrink(file: Blob, width: number, height: number) {
   for (let i = 0; i < tries.length; i += 1) {
     // eslint-disable-next-line no-await-in-loop
     small = await draw(tries[i][0], tries[i][1]);
-    if (small.size <= MAX_BYTES) break;
+    if (small.size <= most) break;
   }
   image.close();
-  if (!small || small.size > MAX_BYTES) throw new Error('Too large');
+  if (!small || small.size > most) throw new Error('Too large');
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
@@ -146,3 +152,19 @@ export async function shrink(file: Blob, width: number, height: number) {
     reader.readAsDataURL(small);
   });
 }
+
+/** The picture itself instead of its address, or nothing if it's gone */
+export const embed = (
+  url: string,
+  width: number,
+  height: number,
+  most: number,
+) =>
+  load(`embedded:${width}:${url}`, async () => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`The picture answered ${res.status}`);
+    return shrink(await res.blob(), width, height, most);
+  }).catch((error) => {
+    console.error(error);
+    return undefined;
+  });

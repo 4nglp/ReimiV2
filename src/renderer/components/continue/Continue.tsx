@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Position from './Position';
-import useContinueMenu from './useContinueMenu';
 import Banner from '../banner/Banner';
 import { MoreIcon } from '../ui/icons';
+import useDetails from '../useDetails';
 import { Going, useGoing } from '../../lib/continue';
 import { online, opensOffline } from '../../lib/online';
 import { useScene } from '../../lib/scenes';
@@ -26,7 +26,7 @@ export default function Continue() {
     .filter(({ to }) => isOnline || opensOffline(to))
     .slice(0, MAX_ITEMS);
   const [open, setOpen] = useState('');
-  const { openMenu, openKey, menu } = useContinueMenu();
+  const { ask, details } = useDetails();
 
   const index = Math.max(
     0,
@@ -56,7 +56,7 @@ export default function Continue() {
             : scene
         }
         settled={settled}
-        onMenu={(e, i) => openMenu(e, items[i])}
+        onMenu={(e, i) => ask(e, { going: items[i] })}
       >
         <div className="max-w-[460px]">
           <p className="mb-2 truncate font-medium">
@@ -80,18 +80,17 @@ export default function Continue() {
           </Link>
           <button
             type="button"
-            data-menu
-            aria-label={`More for ${item.title}`}
-            aria-haspopup="menu"
-            aria-expanded={openKey === item.key}
-            onClick={(e) => openMenu(e, item)}
+            aria-label={`About ${item.title}`}
+            aria-haspopup="dialog"
+            title="Details"
+            onClick={(e) => ask(e, { going: item })}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink/15 transition-[color,background-color,transform] duration-150 hover:bg-ink hover:text-paper active:scale-95"
           >
             <MoreIcon aria-hidden className="h-6 w-6" />
           </button>
         </div>
       </Banner>
-      {menu}
+      {details}
     </>
   );
 }

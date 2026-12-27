@@ -118,6 +118,23 @@ export function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
     setAttempt((n) => n + 1);
   }, []);
 
+  // Asks again, although it is known. What is shown stays until then, or if it
+  // can't be had.
+  const latest = useRef(fetcher);
+  latest.current = fetcher;
+  const refresh = useCallback(async () => {
+    if (key === null) return;
+    try {
+      const data = await latest.current();
+      remember(key, data);
+      setState((now) =>
+        now.key === null || now.key === key ? { key, data } : now,
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  }, [key]);
+
   // What failed without a connection, or was only half there, loads once it is
   // back. What is shown stays until then.
   const isOnline = online.use();
@@ -139,5 +156,6 @@ export function useLoad<T>(key: string | null, fetcher: () => Promise<T>) {
     error: failed && data === undefined,
     outdated: failed && data !== undefined,
     retry,
+    refresh,
   };
 }

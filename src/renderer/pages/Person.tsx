@@ -1,50 +1,91 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Banner } from '../components/TitlePage';
+import Followers from '../components/profile/Followers';
 import ProfileHeader, { factsOf } from '../components/profile/ProfileHeader';
+import FollowButton from '../components/profile/FollowButton';
+import InCommon from '../components/profile/InCommon';
+import PersonMenu from '../components/profile/PersonMenu';
 import ReportDialog from '../components/profile/ReportDialog';
+import Status from '../components/profile/Status';
+import TitleItem from '../components/profile/TitleItem';
 import useLogIn from '../components/settings/useLogIn';
-import Cover from '../components/ui/Cover';
 import Row from '../components/ui/Row';
 import { Message } from '../components/ui/States';
-import { useLoad } from '../lib/load';
+import useDetails from '../components/useDetails';
+import { RECENT, circle, inCircle, lookAround, useFans } from '../lib/circle';
 import { sinceText } from '../lib/me';
-import { Entry, getPerson } from '../lib/people';
+import { AniListStats, Entry, usePerson } from '../lib/people';
 import { usePosters } from '../lib/posters';
+import { timeText } from '../lib/stats';
 import { cloudUser, publicPage } from '../lib/store';
 
-function Titles({ title, items }: { title: string; items: Entry[] }) {
+function Titles({
+  title,
+  items,
+  owner,
+  ask,
+}: {
+  title: string;
+  items: Entry[];
+  owner: string;
+  ask: ReturnType<typeof useDetails>['ask'];
+}) {
   const posterOf = usePosters();
+  const fansOf = useFans();
   if (!items.length) return null;
   return (
     <Row title={title}>
       {items.map((item) => (
-        <li key={item.path} className="group min-w-0">
-          <Link
-            to={item.path}
-            draggable={false}
-            className="block rounded-lg"
-            title={item.title}
-          >
-            <Cover
-              src={posterOf(item.coverURL, item.path)}
-              title={item.title}
-              className="aspect-[2/3] w-full !rounded-lg [&_img]:duration-300 group-hover:[&_img]:scale-[1.04]"
-            />
-            {item.note && (
-              <bdi className="mt-3 block truncate text-sm leading-5 text-muted">
-                {item.note}
-              </bdi>
-            )}
-            <bdi
-              className={`line-clamp-2 text-[15px] font-medium leading-5 ${item.note ? 'mt-1' : 'mt-3'}`}
-            >
-              {item.title}
-            </bdi>
-          </Link>
-        </li>
+        <TitleItem
+          key={item.path}
+          title={item.title}
+          path={item.path}
+          note={item.note}
+          coverURL={posterOf(item.coverURL, item.path)}
+          // Whose profile this is goes without saying.
+          fans={fansOf(item.path, item.title).filter(
+            ({ username }) => username !== owner,
+          )}
+          onAsk={(e) => ask(e, { title: item })}
+        />
       ))}
     </Row>
+  );
+}
+
+const scoreText = (score: number) =>
+  score ? `${(score / 10).toFixed(1)} / 10` : '';
+
+function OnAniList({ stats }: { stats: AniListStats }) {
+  const { minutes, anime, manga } = stats;
+  const facts = [
+    { label: 'Anime', value: anime.titles },
+    { label: 'Episodes', value: anime.parts },
+    { label: 'Watched for', value: minutes && timeText(minutes) },
+    { label: 'Anime average', value: scoreText(anime.score) },
+    { label: 'Manga', value: manga.titles },
+    { label: 'Chapters', value: manga.parts },
+    { label: 'Manga average', value: scoreText(manga.score) },
+  ].filter(({ value }) => value);
+  if (!facts.length) return null;
+  return (
+    <section
+      aria-label="On AniList"
+      className="mb-12 rounded-xl bg-surface px-6 py-5"
+    >
+      <h2 className="font-heading text-lg font-semibold">On AniList</h2>
+      <dl className="mt-3 flex flex-wrap gap-x-10 gap-y-3">
+        {facts.map(({ label, value }) => (
+          <div key={label}>
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="font-semibold tabular-nums">
+              {value.toLocaleString('en')}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -71,10 +112,16 @@ export default function Person() {
   const { start } = useLogIn();
   const [reporting, setReporting] = useState(false);
   const active = !!user && !user.expired;
-  const { data, error, retry } = useLoad(
-    active ? `person:${username.toLowerCase()}` : null,
-    () => getPerson(username),
-  );
+  const { data, error, retry, look } = usePerson(username, active);
+  // Following them changes how many do.
+  const latest = useRef(look);
+  latest.current = look;
+  useEffect(() => circle.subscribe(() => latest.current()), []);
+  const { ask, details } = useDetails();
+  const people = circle.use()?.people;
+  useEffect(() => {
+    lookAround(RECENT);
+  }, [username]);
 
   if (!active || error || (data && !data.person)) {
     let title = 'This profile is private';
@@ -116,6 +163,9 @@ export default function Person() {
   const { name, picture, banner, favorites, watched, read, stats } = person;
   const since = sinceText(person.since);
   const isMe = mine?.username === person.username;
+  const known = isMe ? undefined : inCircle(people, person.username);
+  // The button says it of friends.
+  const followsMe = known?.followed && !known.follows;
   const empty = !favorites.length && !watched.length && !read.length;
 
   return (
@@ -130,7 +180,20 @@ export default function Person() {
           name={name}
           picture={picture}
           bio={person.bio}
-          under={`@${person.username}${since && `, member since ${since}`}`}
+          under={`@${person.username}${since && `, member since ${since}`}${followsMe ? ', follows you' : ''}`}
+          people={
+            <>
+              <Status username={person.username} linked className="mt-2" />
+              {person.followers !== undefined && (
+                <Followers
+                  key={person.username}
+                  username={person.username}
+                  followers={person.followers}
+                  following={person.following ?? 0}
+                />
+              )}
+            </>
+          }
           facts={stats ? factsOf(stats) : []}
           actions={
             isMe ? (
@@ -138,20 +201,32 @@ export default function Person() {
                 Your profile
               </Link>
             ) : (
-              <button
-                type="button"
-                className="btn btn-quiet"
-                onClick={() => setReporting(true)}
-              >
-                Report
-              </button>
+              <>
+                <PersonMenu
+                  person={person}
+                  onReport={() => setReporting(true)}
+                />
+                <FollowButton person={person} />
+              </>
             )
           }
         />
         <div className="mt-12">
-          <Titles title="Last watched" items={watched} />
-          <Titles title="Last read" items={read} />
-          <Titles title="Favorites" items={favorites} />
+          {!isMe && <InCommon person={person} ask={ask} />}
+          {person.anilist && <OnAniList stats={person.anilist} />}
+          {[
+            { title: 'Last watched', items: watched },
+            { title: 'Last read', items: read },
+            { title: 'Favorites', items: favorites },
+          ].map(({ title, items }) => (
+            <Titles
+              key={title}
+              title={title}
+              items={items}
+              owner={person.username}
+              ask={ask}
+            />
+          ))}
           {empty && (
             <p className="text-muted">
               <bdi>{name}</bdi> doesn&apos;t show any titles.
@@ -159,6 +234,7 @@ export default function Person() {
           )}
         </div>
       </div>
+      {details}
       <ReportDialog
         username={person.username}
         open={reporting}

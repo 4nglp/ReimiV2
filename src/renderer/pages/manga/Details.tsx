@@ -14,7 +14,7 @@ import { chapterLabel } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { MangaDetails } from '../../types';
 
-function factsOf(details: MangaDetails): Fact[] {
+export function factsOf(details: MangaDetails): Fact[] {
   const { author, artist, status, pubYear } = details;
   const { type, score, totalChapters } = details;
   return [

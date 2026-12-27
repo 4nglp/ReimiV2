@@ -1,17 +1,17 @@
-import { useCallback, useState } from 'react';
 import EpisodeCard from './EpisodeCard';
 import EpisodeCardSkeleton from './EpisodeCardSkeleton';
-import EpisodeDetails from './EpisodeDetails';
+import useDetails from '../useDetails';
+import Fans from '../profile/Fans';
 import Pagination from '../ui/Pagination';
 import { LoadError, Message, Outdated } from '../ui/States';
-import { MoreIcon } from '../ui/icons';
+import DetailsButton from '../ui/DetailsButton';
+import { useFans } from '../../lib/circle';
 import usePages from '../../lib/pages';
 import { safeDecode } from '../../lib/text';
 import { watchPath } from '../../lib/watching';
 import {
   AnimeSource,
   EPISODES_PER_PAGE,
-  LatestEpisode,
   animeSources,
   getLatest,
 } from '../../sources/anime';
@@ -32,8 +32,8 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
     turnTo,
   } = usePages(`latest:${source}`, (n) => getLatest(source, n));
 
-  const [asked, setAsked] = useState<LatestEpisode | null>(null);
-  const close = useCallback(() => setAsked(null), []);
+  const { ask, details } = useDetails();
+  const fansOf = useFans();
 
   return (
     <section ref={section} className="scroll-mt-16 pt-2">
@@ -64,10 +64,7 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
                 <div
                   key={entry.path}
                   className="group/entry relative"
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setAsked(entry);
-                  }}
+                  onContextMenu={(e) => ask(e, { source, episode: entry })}
                 >
                   <EpisodeCard
                     to={watchPath('', safeDecode(entry.path))}
@@ -82,16 +79,11 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
                     episode={entry.caption}
                     wide
                   />
-                  <button
-                    type="button"
-                    aria-label={`About ${entry.title}`}
-                    aria-haspopup="dialog"
-                    title="Details"
-                    onClick={() => setAsked(entry)}
-                    className="absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 opacity-0 transition-[opacity,color,background-color,transform] duration-150 hover:bg-ink hover:text-paper focus-visible:opacity-100 active:scale-95 group-hover/entry:opacity-100"
-                  >
-                    <MoreIcon aria-hidden className="h-5 w-5" />
-                  </button>
+                  <Fans fans={fansOf(`/${source}`, entry.title)} />
+                  <DetailsButton
+                    title={entry.title}
+                    onAsk={(e) => ask(e, { source, episode: entry })}
+                  />
                 </div>
               ))}
             </div>
@@ -101,7 +93,7 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
       {(shown || page > 1) && (
         <Pagination page={page} last={last} onChange={turnTo} />
       )}
-      <EpisodeDetails source={source} episode={asked} onClose={close} />
+      {details}
     </section>
   );
 }

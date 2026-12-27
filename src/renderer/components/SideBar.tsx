@@ -12,6 +12,8 @@ import { hasCloud } from '../lib/cloud';
 import { useGiven } from '../lib/given';
 import { downloadQueue, downloads, favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
+import { useNewCount } from '../lib/news';
+import { around } from '../lib/presence';
 import { online } from '../lib/online';
 import { animeSources } from '../sources/anime';
 import { mangaSources } from '../sources/manga';
@@ -67,12 +69,14 @@ function Item({
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {recommended && (
-        <span className="-mx-1 rounded-md bg-ink/10 px-1.5 text-[11px] leading-[18px] text-ink">
+        <span className="-mx-1 rounded-md bg-ink/10 px-1.5 pt-px text-[11px] leading-[17px] text-ink">
           Top pick
         </span>
       )}
       {!!note && (
-        <span className="text-xs font-normal tabular-nums text-muted">
+        <span
+          className={`text-xs font-normal tabular-nums text-muted ${recommended ? 'min-w-7 text-end' : ''}`}
+        >
           {note}
         </span>
       )}
@@ -150,6 +154,9 @@ export default function SideBar() {
   const waiting = downloadQueue.use().filter(({ error }) => !error).length;
 
   const isOnline = online.use();
+  const here = around.use().size;
+  const fresh = useNewCount();
+  const peopleNote = fresh ? `${fresh} new` : here > 0 && `${here} online`;
   const saved = Object.values(downloads.use()).length;
   let note: ReactNode = isOnline ? undefined : saved;
   if (waiting && isOnline) note = `${waiting} left`;
@@ -175,7 +182,11 @@ export default function SideBar() {
           <Item to="/favorites" note={loved || undefined}>
             Favorites
           </Item>
-          {hasCloud && isOnline && <Item to="/people">People</Item>}
+          {hasCloud && isOnline && (
+            <Item to="/people" note={peopleNote}>
+              People
+            </Item>
+          )}
           {!isOnline && toDownloads}
 
           {isOnline ? (

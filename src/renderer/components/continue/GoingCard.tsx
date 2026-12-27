@@ -65,7 +65,8 @@ export function ProgressCard({
   about,
   going,
   children = null,
-  menuOpen,
+  menuOpen = false,
+  asks = false,
   onMenu,
 }: {
   title: string;
@@ -78,7 +79,9 @@ export function ProgressCard({
   going?: Going;
   /** Over the bottom of the cover while the pointer is on it */
   children?: ReactNode;
-  menuOpen: boolean;
+  menuOpen?: boolean;
+  /** `onMenu` opens a window rather than a menu */
+  asks?: boolean;
   onMenu: (e: MouseEvent) => void;
 }) {
   return (
@@ -114,10 +117,11 @@ export function ProgressCard({
         )}
         <button
           type="button"
-          data-menu
-          aria-label={`More for ${title}`}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
+          data-menu={asks ? undefined : true}
+          aria-label={`${asks ? 'About' : 'More for'} ${title}`}
+          aria-haspopup={asks ? 'dialog' : 'menu'}
+          aria-expanded={asks ? undefined : menuOpen}
+          title={asks ? 'Details' : undefined}
           onClick={onMenu}
           className={`absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 transition-[opacity,color,background-color,transform] duration-150 hover:bg-ink hover:text-paper active:scale-95 focus-visible:opacity-100 group-hover:opacity-100 peer-focus-visible:opacity-100 ${menuOpen ? '' : 'opacity-0'}`}
         >
@@ -146,12 +150,10 @@ export function ProgressCard({
 /** The cover goes back to where it was left, the title to the series */
 export default function GoingCard({
   item,
-  menuOpen,
-  onMenu,
+  onAsk,
 }: {
   item: Going;
-  menuOpen: boolean;
-  onMenu: (e: MouseEvent, item: Going) => void;
+  onAsk: (e: MouseEvent) => void;
 }) {
   return (
     <ProgressCard
@@ -162,8 +164,8 @@ export default function GoingCard({
       toLabel={`Continue ${item.title}, ${item.label}`}
       about={item.about}
       going={item}
-      menuOpen={menuOpen}
-      onMenu={(e) => onMenu(e, item)}
+      asks
+      onMenu={onAsk}
     />
   );
 }

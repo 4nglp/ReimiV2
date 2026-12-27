@@ -1,6 +1,10 @@
-import { ReactNode } from 'react';
+import { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import Fans from '../profile/Fans';
 import Cover from '../ui/Cover';
+import DetailsButton from '../ui/DetailsButton';
+import useDetails from '../useDetails';
+import { Fan, useFans } from '../../lib/circle';
 import { readNext } from '../../lib/continue';
 import { usePosters } from '../../lib/posters';
 import { progress } from '../../lib/store';
@@ -35,7 +39,18 @@ function QuickLink({
  * A series by its cover, with its newest chapter under it. Pointing at the
  * cover brings up the chapters to go straight into.
  */
-function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
+function EntryCard({
+  entry,
+  source,
+  fans,
+  onAsk,
+}: {
+  entry: MangaEntry;
+  source: string;
+  /** Those one follows who have it on their profile */
+  fans: Fan[];
+  onAsk: (e: MouseEvent) => void;
+}) {
   const place = progress.use()[`${source}/${safeDecode(entry.path)}`];
   const posterOf = usePosters();
   const chapters = entry.chapters ?? [];
@@ -67,7 +82,7 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
     'mt-3 flex min-h-5 justify-between gap-3 text-sm leading-5 text-muted';
 
   return (
-    <article className="group">
+    <article className="group group/entry" onContextMenu={onAsk}>
       <div className="relative overflow-hidden rounded-lg">
         <Link to={about} tabIndex={-1} aria-hidden className="block">
           <Cover
@@ -112,6 +127,8 @@ function EntryCard({ entry, source }: { entry: MangaEntry; source: string }) {
             ))}
           </div>
         )}
+        <Fans fans={fans} />
+        <DetailsButton title={entry.title} onAsk={onAsk} />
       </div>
       {newest?.path ? (
         <Link
@@ -150,18 +167,28 @@ export function EntryGrid({
   source: string;
   animate?: boolean;
 }) {
+  const { ask, details } = useDetails();
+  const fansOf = useFans();
   return (
-    <ul className="covers">
-      {entries.map((entry, i) => (
-        <li
-          key={entry.path}
-          className={animate ? 'rise-in' : ''}
-          style={animate ? { animationDelay: `${i * STAGGER}ms` } : undefined}
-        >
-          <EntryCard entry={entry} source={source} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="covers">
+        {entries.map((entry, i) => (
+          <li
+            key={entry.path}
+            className={animate ? 'rise-in' : ''}
+            style={animate ? { animationDelay: `${i * STAGGER}ms` } : undefined}
+          >
+            <EntryCard
+              entry={entry}
+              source={source}
+              fans={fansOf(`/${source}/manga/${entry.path}`, entry.title)}
+              onAsk={(e) => ask(e, { source, entry })}
+            />
+          </li>
+        ))}
+      </ul>
+      {details}
+    </>
   );
 }
 

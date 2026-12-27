@@ -4,14 +4,17 @@ import { Banner } from '../components/TitlePage';
 import ContinueRow from '../components/continue/ContinueRow';
 import AniListPart from '../components/profile/AniListPart';
 import EditProfile from '../components/profile/EditProfile';
+import Followers from '../components/profile/Followers';
 import ProfileHeader, { factsOf } from '../components/profile/ProfileHeader';
 import PublicProfile from '../components/profile/PublicProfile';
+import TitleItem from '../components/profile/TitleItem';
 import Totals from '../components/profile/Totals';
 import useLogIn from '../components/settings/useLogIn';
-import Cover from '../components/ui/Cover';
 import Row from '../components/ui/Row';
 import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
+import useDetails from '../components/useDetails';
+import { circle, useFans } from '../lib/circle';
 import { hasCloud, stopSignIn } from '../lib/cloud';
 import {
   useCovers,
@@ -32,6 +35,7 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
   const { waiting, start } = useLogIn();
   const isOnline = online.use();
   const mine = publicPage.use();
+  const around = circle.use()?.people;
   const [sharing, setSharing] = useState(false);
   const loggedOut = hasCloud && (!user || user.expired);
   let under = since && `Member since ${since}`;
@@ -50,6 +54,17 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
         name={name}
         picture={picture}
         under={under}
+        people={
+          mine?.listed &&
+          !loggedOut &&
+          around && (
+            <Followers
+              username={mine.username}
+              followers={around.filter((one) => one.followed).length}
+              following={around.filter((one) => one.follows).length}
+            />
+          )
+        }
         bio={bio}
         facts={factsOf(stats)}
         actions={
@@ -88,41 +103,45 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
 function Favorites() {
   const all = favorites.use();
   const coverOf = useCovers();
+  const fansOf = useFans();
+  const { ask, details } = useDetails();
   if (!all.length) return null;
   return (
-    <Row
-      title="Favorites"
-      action={
-        all.length > MAX_FAVORITES && (
-          <Link to="/favorites" className="btn btn-quiet">
-            See all
-          </Link>
-        )
-      }
-    >
-      {all
-        .slice(-MAX_FAVORITES)
-        .reverse()
-        .map((item) => (
-          <li key={item.path} className="group min-w-0">
-            <Link
-              to={item.path}
-              draggable={false}
-              className="block rounded-lg"
-              title={item.title}
-            >
-              <Cover
-                src={coverOf(item)}
-                title={item.title}
-                className="aspect-[2/3] w-full !rounded-lg [&_img]:duration-300 group-hover:[&_img]:scale-[1.04]"
-              />
-              <bdi className="mt-3 line-clamp-2 text-[15px] font-medium leading-5">
-                {item.title}
-              </bdi>
+    <>
+      <Row
+        title="Favorites"
+        action={
+          all.length > MAX_FAVORITES && (
+            <Link to="/favorites" className="btn btn-quiet">
+              See all
             </Link>
-          </li>
-        ))}
-    </Row>
+          )
+        }
+      >
+        {all
+          .slice(-MAX_FAVORITES)
+          .reverse()
+          .map((item) => (
+            <TitleItem
+              key={item.path}
+              title={item.title}
+              path={item.path}
+              coverURL={coverOf(item)}
+              fans={fansOf(item.path, item.title)}
+              onAsk={(e) =>
+                ask(e, {
+                  title: {
+                    title: item.title,
+                    path: item.path,
+                    coverURL: item.posterURL,
+                  },
+                })
+              }
+            />
+          ))}
+      </Row>
+      {details}
+    </>
   );
 }
 
