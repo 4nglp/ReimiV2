@@ -1,40 +1,52 @@
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
+import { useKeyNames } from '../../lib/keys';
 import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
 import { prefs } from '../../lib/store';
 
+type KeyFor = ReturnType<typeof useKeyNames<'reader'>>;
+
 /** The same in both readers */
-export const chapterKeys = (series: string): Shortcut[] => [
-  { what: 'Previous or next chapter', keys: [['V', 'N']] },
-  { what: 'Chapter list', keys: [['C']] },
-  { what: `Back to the ${series}`, keys: [['B']] },
+export const chapterKeys = (series: string, keyFor: KeyFor): Shortcut[] => [
+  {
+    what: 'Previous or next chapter',
+    keys: [[keyFor('previousChapter'), keyFor('nextChapter')]],
+  },
+  { what: 'Chapter list', keys: [[keyFor('list')]] },
+  { what: `Back to the ${series}`, keys: [[keyFor('series')]] },
   { what: 'Leave the chapter', keys: [['Esc']] },
 ];
 
-const shortcuts: Shortcut[][] = [
+const shortcutsWith = (keyFor: KeyFor): Shortcut[][] => [
   [
     {
       what: 'Turn the page',
       keys: [
-        ['A', 'D'],
+        [keyFor('left'), keyFor('right')],
         ['←', '→'],
       ],
     },
-    { what: 'Next page', keys: [['Space']] },
+    { what: 'Next page', keys: [[keyFor('next')]] },
     {
       what: 'Scroll up or down',
       keys: [
-        ['W', 'S'],
+        [keyFor('up'), keyFor('down')],
         ['↑', '↓'],
       ],
     },
-    { what: 'First or last page', keys: [['Home', 'End']] },
+    {
+      what: 'First or last page',
+      keys: [[keyFor('first'), keyFor('last')]],
+    },
   ],
   [
-    { what: 'Zoom out or in', keys: [['−', '+']] },
-    { what: 'Back to 100%', keys: [['0']] },
-    { what: 'Fullscreen', keys: [['F']] },
+    {
+      what: 'Zoom out or in',
+      keys: [[keyFor('zoomOut'), keyFor('zoomIn')]],
+    },
+    { what: 'Back to 100%', keys: [[keyFor('zoomReset')]] },
+    { what: 'Fullscreen', keys: [[keyFor('fullscreen')]] },
   ],
-  chapterKeys('manga'),
+  chapterKeys('manga', keyFor),
 ];
 
 export default function ReaderSettings({
@@ -45,14 +57,15 @@ export default function ReaderSettings({
   onClose: () => void;
 }) {
   const { mode, fit, forward, scrollSpeed } = prefs.use();
+  const keyFor = useKeyNames('reader');
   return (
     <>
       {/* Or the click that closes the panel would turn the page too */}
       <div aria-hidden className="fixed inset-0 z-40" />
       <Panel
         at={at}
-        shortcuts={shortcuts}
-        hint="Hold Ctrl and scroll to zoom."
+        shortcuts={shortcutsWith(keyFor)}
+        hint="Hold Ctrl and scroll to zoom. The keys can be changed in Settings."
         onClose={onClose}
       >
         <Choice

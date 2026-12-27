@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Account from '../components/settings/Account';
 import AniList from '../components/settings/AniList';
 import Changelog from '../components/settings/Changelog';
+import KeysDialog from '../components/settings/KeysDialog';
 import Picks from '../components/settings/Picks';
 import Section from '../components/settings/Section';
 import Setting from '../components/settings/Setting';
@@ -9,6 +10,7 @@ import Dialog from '../components/ui/Dialog';
 import Segmented from '../components/ui/Segmented';
 import Switch from '../components/ui/Switch';
 import { DiscordLogo } from '../components/ui/icons';
+import { KeySet, useKeyNames } from '../lib/keys';
 import { SCROLL_SPEEDS } from '../lib/scrollSpeed';
 import { prefs, progress } from '../lib/store';
 import { sections, sourceGroups } from '../sources/shown';
@@ -17,6 +19,8 @@ export default function Settings() {
   const settings = prefs.use();
   const history = Object.keys(progress.use()).length;
   const [clearing, setClearing] = useState(false);
+  const [keysOf, setKeysOf] = useState<KeySet | null>(null);
+  const keyFor = useKeyNames('reader');
   const change = (next: Partial<typeof settings>) =>
     prefs.update((current) => ({ ...current, ...next }));
 
@@ -68,7 +72,7 @@ export default function Settings() {
         </Setting>
         <Setting
           title="Fullscreen"
-          hint="Open chapters in fullscreen. Press F while reading to switch."
+          hint={`Open chapters in fullscreen. Press ${keyFor('fullscreen')} while reading to switch.`}
         >
           <Switch
             label="Fullscreen"
@@ -123,6 +127,34 @@ export default function Settings() {
           />
         </Setting>
       </Section>
+
+      <Section title="Shortcuts">
+        <Setting
+          title="Reader"
+          hint="The keys for pages, zoom and chapters, in manga and novels."
+        >
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => setKeysOf('reader')}
+          >
+            Change keys
+          </button>
+        </Setting>
+        <Setting
+          title="Player"
+          hint="The keys for playing, volume, subtitles and episodes."
+        >
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => setKeysOf('player')}
+          >
+            Change keys
+          </button>
+        </Setting>
+      </Section>
+      <KeysDialog set={keysOf} onClose={() => setKeysOf(null)} />
 
       <Section title="Browsing">
         {sourceGroups.map(({ kind, sources }) => (

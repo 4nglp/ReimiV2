@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Panel, { Choice, Corner, PanelHead, ROW, Shortcut } from '../ui/Panel';
+import { useKeyNames } from '../../lib/keys';
 import { prefs } from '../../lib/store';
 import { Track, languageOf } from '../../lib/subtitles';
 
@@ -8,32 +9,37 @@ const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
   label: `${value}x`,
 }));
 
-const shortcuts: Shortcut[][] = [
+const shortcutsWith = (
+  keyFor: ReturnType<typeof useKeyNames<'player'>>,
+): Shortcut[][] => [
   [
-    { what: 'Play or pause', keys: [['Space']] },
+    { what: 'Play or pause', keys: [[keyFor('play')]] },
     {
       what: 'Back or forward 5 s',
       keys: [
-        ['A', 'D'],
+        [keyFor('back'), keyFor('forward')],
         ['←', '→'],
       ],
     },
     {
       what: 'Volume',
       keys: [
-        ['S', 'W'],
+        [keyFor('quieter'), keyFor('louder')],
         ['↓', '↑'],
       ],
     },
-    { what: 'Mute', keys: [['M']] },
-    { what: 'Subtitles on or off', keys: [['C']] },
-    { what: 'Fullscreen', keys: [['F']] },
+    { what: 'Mute', keys: [[keyFor('mute')]] },
+    { what: 'Subtitles on or off', keys: [[keyFor('subtitles')]] },
+    { what: 'Fullscreen', keys: [[keyFor('fullscreen')]] },
   ],
   [
-    { what: 'Skip intro or play next', keys: [['Enter']] },
-    { what: 'Previous or next episode', keys: [['V', 'N']] },
-    { what: 'Episode list', keys: [['E']] },
-    { what: 'Back to the anime', keys: [['B']] },
+    { what: 'Skip intro or play next', keys: [[keyFor('skip')]] },
+    {
+      what: 'Previous or next episode',
+      keys: [[keyFor('previousEpisode'), keyFor('nextEpisode')]],
+    },
+    { what: 'Episode list', keys: [[keyFor('list')]] },
+    { what: 'Back to the anime', keys: [[keyFor('series')]] },
   ],
 ];
 
@@ -179,6 +185,7 @@ export default function SettingsPanel({
   onClose: () => void;
 }) {
   const { skipIntro, skipCredits } = prefs.use();
+  const keyFor = useKeyNames('player');
   const [page, setPage] = useState<'Audio' | 'Subtitles' | null>(null);
   if (page) {
     const { list, current, onPick } = page === 'Audio' ? audio : subtitles;
@@ -215,8 +222,8 @@ export default function SettingsPanel({
   return (
     <Panel
       at={at}
-      shortcuts={onSpeed && shortcuts}
-      hint="Scrolling changes the volume too."
+      shortcuts={onSpeed && shortcutsWith(keyFor)}
+      hint="Scrolling changes the volume too. The keys can be changed in Settings."
       onClose={onClose}
     >
       {onSpeed && (

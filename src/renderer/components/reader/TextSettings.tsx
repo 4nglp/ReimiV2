@@ -1,26 +1,35 @@
 import { chapterKeys } from './ReaderSettings';
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
+import { useKeyNames } from '../../lib/keys';
 import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
 import { prefs } from '../../lib/store';
 
-const shortcuts: Shortcut[][] = [
+const shortcutsWith = (
+  keyFor: ReturnType<typeof useKeyNames<'reader'>>,
+): Shortcut[][] => [
   [
-    { what: 'Next screen', keys: [['Space']] },
+    { what: 'Next screen', keys: [[keyFor('next')]] },
     {
       what: 'Scroll up or down',
       keys: [
-        ['W', 'S'],
+        [keyFor('up'), keyFor('down')],
         ['↑', '↓'],
       ],
     },
-    { what: 'Beginning or end', keys: [['Home', 'End']] },
+    {
+      what: 'Beginning or end',
+      keys: [[keyFor('first'), keyFor('last')]],
+    },
   ],
   [
-    { what: 'Smaller or larger text', keys: [['−', '+']] },
-    { what: 'Back to 100%', keys: [['0']] },
-    { what: 'Fullscreen', keys: [['F']] },
+    {
+      what: 'Smaller or larger text',
+      keys: [[keyFor('zoomOut'), keyFor('zoomIn')]],
+    },
+    { what: 'Back to 100%', keys: [[keyFor('zoomReset')]] },
+    { what: 'Fullscreen', keys: [[keyFor('fullscreen')]] },
   ],
-  chapterKeys('novel'),
+  chapterKeys('novel', keyFor),
 ];
 
 export default function TextSettings({
@@ -31,11 +40,12 @@ export default function TextSettings({
   onClose: () => void;
 }) {
   const { textSpacing, textWidth, scrollSpeed } = prefs.use();
+  const keyFor = useKeyNames('reader');
   return (
     <Panel
       at={at}
-      shortcuts={shortcuts}
-      hint="Hold Ctrl and scroll to change the size of the text."
+      shortcuts={shortcutsWith(keyFor)}
+      hint="Hold Ctrl and scroll to change the size of the text. The keys can be changed in Settings."
       onClose={onClose}
     >
       <Choice

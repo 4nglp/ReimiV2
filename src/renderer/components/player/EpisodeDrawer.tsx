@@ -3,6 +3,7 @@ import Still from '../anime/Still';
 import { CloseIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { episodeLabel, episodeNumber, safeDecode } from '../../lib/text';
+import { useKeyNames } from '../../lib/keys';
 
 /** Shorter lists are quicker to look at than to search */
 const SEARCHABLE = 24;
@@ -30,6 +31,7 @@ export default function EpisodeDrawer({
   onSelect: (path: string) => void;
   onClose: () => void;
 }) {
+  const keyFor = useKeyNames('player');
   const panel = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
   // Hundreds of pictures nobody may ask for
@@ -93,7 +95,7 @@ export default function EpisodeDrawer({
           <button
             type="button"
             aria-label="Close"
-            title="Close (E)"
+            title={`Close (${keyFor('list')})`}
             onClick={onClose}
             className="btn btn-icon text-muted hover:text-ink"
           >

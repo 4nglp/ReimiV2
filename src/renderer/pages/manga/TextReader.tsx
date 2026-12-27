@@ -27,6 +27,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from '../../components/ui/icons';
+import { ActionId, actionAt, useKeyNames } from '../../lib/keys';
 import useDiscord from '../../lib/discord';
 import { useDeleteRead } from '../../lib/downloads';
 import { load } from '../../lib/load';
@@ -152,7 +153,7 @@ export default function TextReader({
     openLink(next);
   };
 
-  // Physical keys, so WASD works with any layout.
+  const keyFor = useKeyNames('reader');
   const onKey = useRef<(e: KeyboardEvent) => void>();
   onKey.current = (e) => {
     if (e.altKey || e.metaKey) return;
@@ -163,42 +164,45 @@ export default function TextReader({
       return;
     }
     if (drawer) {
-      if (e.code === 'KeyC') setDrawer(false);
+      if (actionAt('reader', e) === 'list') setDrawer(false);
       return;
     }
-    const actions: Record<string, () => void> = {
-      ArrowDown: () => view.current?.scroll(1),
-      KeyS: () => view.current?.scroll(1),
-      ArrowUp: () => view.current?.scroll(-1),
-      KeyW: () => view.current?.scroll(-1),
-      PageDown: () => view.current?.turn(1),
-      PageUp: () => view.current?.turn(-1),
-      Home: () => setPage(1),
-      End: () => setPage(total),
-      Equal: () => view.current?.zoom(1),
-      NumpadAdd: () => view.current?.zoom(1),
-      Minus: () => view.current?.zoom(-1),
-      NumpadSubtract: () => view.current?.zoom(-1),
-      Digit0: () => view.current?.zoom(0),
-      Numpad0: () => view.current?.zoom(0),
-      KeyF: onFullscreen,
-      KeyB: onDetails,
-      KeyC: () => setDrawer(true),
-      KeyN: () => openNext(),
-      KeyV: () => openLink(previous),
-    };
-    if (e.code === 'Space' && !(e.target as HTMLElement).closest('button')) {
-      actions.Space = () => {
+    if (/^Page(Up|Down)$/.test(e.code) && !e.ctrlKey) {
+      e.preventDefault();
+      view.current?.turn(e.code === 'PageDown' ? 1 : -1);
+      return;
+    }
+    const actions: Record<ActionId<'reader'>, () => void> = {
+      // There are no pages beside each other.
+      right: () => {},
+      left: () => {},
+      next: () => {
         if (e.shiftKey) view.current?.turn(-1);
         else if (page > total || !view.current?.turn(1)) openNext();
-      };
-    }
-    const action = actions[e.code];
-    // Ctrl + C copies what is selected.
-    if (!action || (e.ctrlKey && !/Equal|Minus|Numpad|Digit0/.test(e.code)))
+      },
+      down: () => view.current?.scroll(1),
+      up: () => view.current?.scroll(-1),
+      first: () => setPage(1),
+      last: () => setPage(total),
+      zoomIn: () => view.current?.zoom(1),
+      zoomOut: () => view.current?.zoom(-1),
+      zoomReset: () => view.current?.zoom(0),
+      fullscreen: onFullscreen,
+      series: onDetails,
+      list: () => setDrawer(true),
+      nextChapter: () => openNext(),
+      previousChapter: () => openLink(previous),
+    };
+    const action = actionAt('reader', e);
+    if (!action) return;
+    // On a focused button, these press it.
+    if (
+      /^(Space|Enter)$/.test(e.code) &&
+      (e.target as HTMLElement).closest('button')
+    )
       return;
     e.preventDefault();
-    action();
+    actions[action]();
   };
   useEffect(() => {
     const listener = (e: KeyboardEvent) => onKey.current?.(e);
@@ -287,7 +291,7 @@ export default function TextReader({
           <BarButton
             label="Previous chapter"
             hint={previous && chapterLabel(previous.title)}
-            keys="V"
+            keys={keyFor('previousChapter')}
             disabled={!previous}
             onClick={() => openLink(previous)}
           >
@@ -296,7 +300,7 @@ export default function TextReader({
           <BarButton
             label="Next chapter"
             hint={next && chapterLabel(next.title)}
-            keys="N"
+            keys={keyFor('nextChapter')}
             disabled={!next}
             onClick={openNext}
           >
@@ -307,13 +311,13 @@ export default function TextReader({
             <BarButton
               icon={ZoomOutIcon}
               label="Smaller text"
-              keys="−"
+              keys={keyFor('zoomOut')}
               disabled={textZoom <= MIN_ZOOM}
               onClick={() => view.current?.zoom(-1)}
             />
             <button
               type="button"
-              title="Back to 100% (0)"
+              title={`Back to 100% (${keyFor('zoomReset')})`}
               onClick={() => view.current?.zoom(0)}
               className={`${BAR_BUTTON} w-16 tabular-nums`}
             >
@@ -322,14 +326,14 @@ export default function TextReader({
             <BarButton
               icon={ZoomInIcon}
               label="Larger text"
-              keys="+"
+              keys={keyFor('zoomIn')}
               disabled={textZoom >= MAX_ZOOM}
               onClick={() => view.current?.zoom(1)}
             />
           </div>
           <BarButton
             label="Chapters"
-            keys="C"
+            keys={keyFor('list')}
             disabled={!details}
             onClick={() => setDrawer(true)}
           >
@@ -344,7 +348,7 @@ export default function TextReader({
           <BarButton
             icon={isFullscreen ? ExitFullscreenIcon : FullscreenIcon}
             label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-            keys="F"
+            keys={keyFor('fullscreen')}
             onClick={onFullscreen}
           />
         </div>

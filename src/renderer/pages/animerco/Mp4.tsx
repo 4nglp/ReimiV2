@@ -37,6 +37,7 @@ import {
 } from '../../components/ui/icons';
 import useDiscord from '../../lib/discord';
 import { useGoToSeries } from '../../lib/history';
+import { ActionId, actionAt, useKeyNames } from '../../lib/keys';
 import useIdleCursor from '../../lib/idleCursor';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
@@ -74,6 +75,8 @@ import { Opening } from '../../types';
 /** How often the position is saved while playing, in milliseconds */
 const SAVE_EVERY = 5000;
 /** The controls leave after the pointer hasn't moved for this long */
+/** Go on for as long as their key is held */
+const HELD: ActionId<'player'>[] = ['back', 'forward', 'louder', 'quieter'];
 const IDLE_AFTER = 2500;
 /** After this long, other servers are offered on the loading screen */
 const SLOW_AFTER = 8000;
@@ -596,25 +599,23 @@ export default function Mp4() {
     return () => clearTimeout(timer);
   }, [embedded, url]);
 
-  const actions: Record<string, () => void> = {
-    KeyN: () => next && open(next),
-    KeyV: () => previous && open(previous),
-    KeyB: () =>
+  const keyFor = useKeyNames('player');
+  const actions: Partial<Record<ActionId<'player'>, () => void>> = {
+    nextEpisode: () => next && open(next),
+    previousEpisode: () => previous && open(previous),
+    series: () =>
       ep?.backToDetails && goToSeries(pageOf(keyOf(t, ep.backToDetails))),
-    KeyE: () => season && setListing(!listing),
-    KeyF: toggleFullscreen,
+    list: () => season && setListing(!listing),
+    fullscreen: toggleFullscreen,
+    skip: () => skipAhead(),
     ...(vid.current && {
-      Space: togglePlay,
-      ArrowRight: () => jump(5),
-      KeyD: () => jump(5),
-      ArrowLeft: () => jump(-5),
-      KeyA: () => jump(-5),
-      ArrowUp: () => changeVolume(volume + 0.1),
-      KeyW: () => changeVolume(volume + 0.1),
-      ArrowDown: () => changeVolume(volume - 0.1),
-      KeyS: () => changeVolume(volume - 0.1),
-      KeyM: toggleMute,
-      KeyC: toggleSubtitles,
+      play: togglePlay,
+      forward: () => jump(5),
+      back: () => jump(-5),
+      louder: () => changeVolume(volume + 0.1),
+      quieter: () => changeVolume(volume - 0.1),
+      mute: toggleMute,
+      subtitles: toggleSubtitles,
     }),
   };
   const handlers = useRef({
@@ -632,16 +633,14 @@ export default function Mp4() {
         else leave();
         return;
       }
-      if (e.code === 'Enter') {
-        // On a focused button, Enter presses it.
-        if (!(e.target as Element).closest?.('button, a')) skipAhead();
+      // On a focused button, Enter presses it.
+      if (e.code === 'Enter' && (e.target as Element).closest?.('button, a'))
         return;
-      }
-      const action = actions[e.code];
+      const pressed = actionAt('player', e);
+      const action = pressed && actions[pressed];
       if (!action) return;
       e.preventDefault();
-      const repeats = /^(Arrow|Key[WASD]$)/.test(e.code);
-      if (!e.repeat || repeats) action();
+      if (!e.repeat || HELD.includes(pressed)) action();
     },
     wheel: (e) => {
       if (!vid.current) return;
@@ -697,7 +696,11 @@ export default function Mp4() {
     <SettingsButton open={!!settings} onClick={openSettings} />
   );
   const listButton = season && season.eps.length > 1 && (
-    <BarButton label="Episodes" keys="E" onClick={() => setListing(true)}>
+    <BarButton
+      label="Episodes"
+      keys={keyFor('list')}
+      onClick={() => setListing(true)}
+    >
       Episodes
     </BarButton>
   );
@@ -749,7 +752,7 @@ export default function Mp4() {
             {previous && (
               <BarButton
                 label="Previous episode"
-                keys="V"
+                keys={keyFor('previousEpisode')}
                 onClick={() => open(previous)}
               >
                 Previous
@@ -758,7 +761,7 @@ export default function Mp4() {
             {next && (
               <BarButton
                 label="Next episode"
-                keys="N"
+                keys={keyFor('nextEpisode')}
                 onClick={() => open(next)}
               >
                 Next
@@ -972,7 +975,7 @@ export default function Mp4() {
           {ready && skip && !offerNext && !ended && (
             <button
               type="button"
-              title="Skip (Enter)"
+              title={`Skip (${keyFor('skip')})`}
               onClick={() => seek(skip.end)}
               className="btn btn-primary rise-in h-12 px-6"
             >
@@ -997,25 +1000,25 @@ export default function Mp4() {
             <BarButton
               icon={playing ? PauseIcon : PlayIcon}
               label={playing ? 'Pause' : 'Play'}
-              keys="Space"
+              keys={keyFor('play')}
               onClick={togglePlay}
             />
             <BarButton
               icon={Back5Icon}
               label="5 seconds back"
-              keys="A"
+              keys={keyFor('back')}
               onClick={() => jump(-5)}
             />
             <BarButton
               icon={Forward5Icon}
               label="5 seconds forward"
-              keys="D"
+              keys={keyFor('forward')}
               onClick={() => jump(5)}
             />
             <BarButton
               icon={muted || volume === 0 ? MutedIcon : VolumeIcon}
               label={muted ? 'Unmute' : 'Mute'}
-              keys="M"
+              keys={keyFor('mute')}
               onClick={toggleMute}
             />
             <input
@@ -1036,7 +1039,7 @@ export default function Mp4() {
             {previous && (
               <BarButton
                 label="Previous episode"
-                keys="V"
+                keys={keyFor('previousEpisode')}
                 onClick={() => open(previous)}
               >
                 Previous
@@ -1045,7 +1048,7 @@ export default function Mp4() {
             {next && (
               <BarButton
                 label="Next episode"
-                keys="N"
+                keys={keyFor('nextEpisode')}
                 onClick={() => open(next)}
               >
                 Next
@@ -1056,7 +1059,7 @@ export default function Mp4() {
             <BarButton
               icon={fullscreen ? ExitFullscreenIcon : FullscreenIcon}
               label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              keys="F"
+              keys={keyFor('fullscreen')}
               onClick={toggleFullscreen}
             />
           </div>

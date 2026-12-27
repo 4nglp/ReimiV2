@@ -8,6 +8,7 @@ import {
   safeDecode,
   splitChapterTitle,
 } from '../../lib/text';
+import { useKeyNames } from '../../lib/keys';
 
 /** Shorter lists are quicker to look at than to search */
 const SEARCHABLE = 10;
@@ -30,6 +31,7 @@ export default function ChapterDrawer({
   onSelect: (path: string) => void;
   onClose: () => void;
 }) {
+  const keyFor = useKeyNames('reader');
   const panel = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
   const term = chapterSearchTerm(filter);
@@ -91,7 +93,7 @@ export default function ChapterDrawer({
           <button
             type="button"
             aria-label="Close"
-            title="Close (C)"
+            title={`Close (${keyFor('list')})`}
             onClick={onClose}
             className="btn btn-icon text-muted hover:text-ink"
           >

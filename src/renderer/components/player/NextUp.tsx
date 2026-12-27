@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Still from '../anime/Still';
+import { useKeyNames } from '../../lib/keys';
 
 /** Seconds between the end of an episode and the next one */
 const COUNTDOWN = 8;
@@ -22,6 +23,7 @@ export default function NextUp({
   onPlay: () => void;
   onDismiss: () => void;
 }) {
+  const keyFor = useKeyNames('player');
   const [left, setLeft] = useState(COUNTDOWN);
 
   useEffect(() => {
@@ -61,7 +63,7 @@ export default function NextUp({
         <div className="mt-2.5 flex gap-2">
           <button
             type="button"
-            title="Play (Enter)"
+            title={`Play (${keyFor('skip')})`}
             onClick={onPlay}
             className="btn btn-primary h-9 gap-1.5 px-3.5 text-sm"
           >

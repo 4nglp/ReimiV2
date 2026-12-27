@@ -282,6 +282,8 @@ export type Prefs = {
   textWidth: number;
   /** Of the wheel and the keys, in both readers */
   scrollSpeed: 'slow' | 'medium' | 'fast';
+  /** The shortcuts that were changed, see `keys.ts` */
+  keys: Record<string, string>;
   fullscreen: boolean;
   /** Whether a downloaded chapter goes once it was read to its end */
   deleteRead: boolean;
@@ -329,6 +331,7 @@ export const defaultPrefs: Prefs = {
   textSpacing: 2.1,
   textWidth: 760,
   scrollSpeed: 'medium',
+  keys: {},
   fullscreen: true,
   deleteRead: false,
   chapterOrder: 'newest',
