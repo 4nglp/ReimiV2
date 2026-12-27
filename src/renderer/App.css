@@ -297,10 +297,19 @@
     bottom: 16px;
   }
 
+  /* Over the field that one writes in */
+  .alerts[data-high] {
+    bottom: 104px;
+  }
+
   /* Both don't fit beside each other in a narrow window. */
   @media (max-width: 1240px) {
     :root:has([data-toast]) .alerts {
       bottom: 88px;
+    }
+
+    :root:has([data-toast]) .alerts[data-high] {
+      bottom: 176px;
     }
   }
 
@@ -313,14 +322,14 @@
   @starting-style {
     .alert {
       opacity: 0;
-      transform: translateX(calc(-100% - 16px));
+      transform: translateX(calc(100% + 16px));
     }
   }
 
   .alert[data-closing] {
     pointer-events: none;
     opacity: 0;
-    transform: translateX(calc(-100% - 16px));
+    transform: translateX(calc(100% + 16px));
     transition-duration: 200ms;
   }
 

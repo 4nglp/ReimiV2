@@ -1,5 +1,6 @@
 import { compared, inCommon } from '../renderer/lib/common';
 import { readTips } from '../renderer/lib/people';
+import { onlineAs } from '../renderer/lib/news';
 import { newsIn, readAround } from '../renderer/lib/presence';
 import { offersOf } from '../renderer/lib/tips';
 
@@ -83,4 +84,16 @@ test('the mark comes before who is online', () => {
   expect(newsIn(rows)).toBe('abc');
   expect([...readAround(rows).keys()]).toEqual(['odlan']);
   expect(newsIn([])).toBe('');
+});
+
+test('who comes online, and what they are at', () => {
+  const doing = {
+    kind: 'watching' as const,
+    title: 'Frieren',
+    path: '/anizone/seasons/f1',
+    note: 'Episode 5',
+  };
+  expect(onlineAs(doing)).toBe('Online, watching Frieren, Episode 5');
+  expect(onlineAs({ ...doing, note: '' })).toBe('Online, watching Frieren');
+  expect(onlineAs(null)).toBe('Is online now');
 });

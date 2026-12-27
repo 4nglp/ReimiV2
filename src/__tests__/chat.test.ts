@@ -5,6 +5,7 @@ import {
   joined,
   lengthOf,
   newsOf,
+  saidIn,
   paceOf,
   problemWith,
   readAnswer,
@@ -141,4 +142,16 @@ test('refusals are explained', () => {
 test('the mark comes with who is online', () => {
   expect(newsIn([{ news: 'a', chat: 'b' }], 'chat')).toBe('b');
   expect(newsIn([{ news: 'a' }], 'chat')).toBe('');
+});
+
+test('a notification says what was written, and how much', () => {
+  expect(saidIn({ words: 'hi there', unread: 1 })).toEqual({
+    note: 'Message',
+    text: 'hi there',
+  });
+  expect(saidIn({ words: 'and?', unread: 3 }).note).toBe('3 messages');
+  // Only its beginning came.
+  expect(saidIn({ words: `${'a'.repeat(119)} `, unread: 1 }).text).toBe(
+    `${'a'.repeat(119)}...`,
+  );
 });

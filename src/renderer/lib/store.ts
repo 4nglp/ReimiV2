@@ -368,6 +368,8 @@ export type Notice = {
   at: number;
   seen: boolean;
   title: string;
+  /** Said quietly beside the title */
+  note?: string;
   text: string;
   /** Where it leads */
   path: string;

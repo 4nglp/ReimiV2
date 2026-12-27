@@ -3,7 +3,7 @@ import { circle, inCircle, isFriend, lookAround, setSeen } from './circle';
 import { askCloud } from './cloud';
 import { dropNotices, notify } from './notices';
 import { problemOf } from './people';
-import { arrivals, news } from './presence';
+import { Doing, arrivals, around, news } from './presence';
 import { cloudUser, notices, prefs } from './store';
 import { lookForTips, tips } from './tips';
 
@@ -23,6 +23,12 @@ const NEW_AGAIN = 7 * 24 * HOUR;
 /** Whether it was said within that time */
 const wasSaid = (id: string, within: number) =>
   notices.get().some((one) => one.id === id && Date.now() - one.at < within);
+
+/** "Online, watching Frieren, Episode 5" */
+export const onlineAs = (doing?: Doing | null) =>
+  doing
+    ? `Online, ${doing.kind} ${[doing.title, doing.note].filter(Boolean).join(', ')}`
+    : 'Is online now';
 
 /** Mounted once: who came online or followed, and what friends recommend */
 export function useNews() {
@@ -55,7 +61,7 @@ export function useNews() {
             id: key,
             kind: 'online',
             title: known.name,
-            text: 'Is online',
+            text: onlineAs(around.get().get(username)),
             path: `/people/${username}`,
             username,
             user: id,

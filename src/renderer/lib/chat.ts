@@ -7,10 +7,11 @@ import { online } from './online';
 import { Found, facesOf, foundOf, problemOf } from './people';
 import { chatMark } from './presence';
 import createSignal from './signal';
-import { cloudUser, notices, prefs } from './store';
+import { Notice, cloudUser, notices, prefs } from './store';
 
 /* One room for everyone, and one for every two friends. An open room asks for
-   what changed since the last time; nothing said is kept on the computer. */
+   what changed since the last time; of what is said only the notification of
+   a message that wasn't read yet is kept on the computer. */
 
 /** `setup.sql` has the same. */
 export const MOST_WORDS = 500;
@@ -94,6 +95,9 @@ export type Answer = {
   until?: number;
   mod: boolean;
 };
+
+/** So much of the newest message comes with a list of chats. */
+const MOST_SENT = 120;
 
 const REFUSALS: string[] = ['private', 'friends', 'muted'] as Refusal[];
 
@@ -452,7 +456,7 @@ export function readChats(value: unknown) {
       return {
         ...speaker,
         last: numberOf(last),
-        words: textOf(words, 120),
+        words: textOf(words, MOST_SENT),
         mine: mine === true,
         at: numberOf(at),
         friend: friend === true,
@@ -534,6 +538,29 @@ export function newsOf(before: Map<string, number>, all: Chat[]) {
   );
 }
 
+/** What a notification says of the newest message */
+export const saidIn = ({ words, unread }: Pick<Chat, 'words' | 'unread'>) => ({
+  note: unread > 1 ? `${unread} messages` : 'Message',
+  // The database sends the beginning of a long one.
+  text: words.length < MOST_SENT ? words : `${words.trimEnd()}...`,
+});
+
+/** Those that were read, also on another computer, or changed since */
+function keepUp(all: Chat[]) {
+  const byKey = new Map(all.map((one) => [`message:${one.username}`, one]));
+  dropNotices(({ id, kind }) => kind === 'message' && !byKey.get(id)?.unread);
+  const isOld = ({ id, note, text }: Notice) => {
+    const now = byKey.get(id);
+    return !!now && (saidIn(now).text !== text || saidIn(now).note !== note);
+  };
+  if (!notices.get().some(isOld)) return;
+  notices.update((kept) =>
+    kept.map((one) =>
+      isOld(one) ? { ...one, ...saidIn(byKey.get(one.id)!) } : one,
+    ),
+  );
+}
+
 /** Mounted once: says when somebody wrote */
 export function useChats() {
   const user = cloudUser.use();
@@ -566,7 +593,7 @@ export function useChats() {
   useEffect(() => {
     if (!id || now?.user !== id) return;
     newsOf(told.current, now.chats).forEach(
-      ({ username, name, unread, last, at }) => {
+      ({ username, name, unread, words, last, at }) => {
         told.current.set(username, last);
         const key = `message:${username}`;
         const isHere = open.get() === username && isLookedAt();
@@ -579,14 +606,14 @@ export function useChats() {
           id: key,
           kind: 'message',
           title: name,
-          text:
-            unread === 1 ? 'Sent you a message' : `Sent you ${unread} messages`,
+          ...saidIn({ words, unread }),
           path: `/chat/${username}`,
           username,
           user: id,
         });
       },
     );
+    keepUp(now.chats);
     if (now.reports > reports.current) {
       notify({
         id: 'reports',

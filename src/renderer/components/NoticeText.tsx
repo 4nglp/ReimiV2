@@ -6,7 +6,7 @@ import { Notice } from '../lib/store';
 
 /** A picture and two lines, in an alert and in the bell's list */
 export default function NoticeText({ notice }: { notice: Notice }) {
-  const { kind, title, text, path, coverURL = '', username } = notice;
+  const { kind, title, note, text, path, coverURL = '', username } = notice;
   const posterOf = usePosters();
   // Their own pictures are long, so they aren't kept with it.
   const person = username
@@ -29,9 +29,10 @@ export default function NoticeText({ notice }: { notice: Notice }) {
         />
       )}
       <span className="min-w-0 flex-1">
-        <bdi className="block truncate text-[15px] font-semibold leading-5">
-          {title}
-        </bdi>
+        <span className="flex items-baseline gap-2 leading-5">
+          <bdi className="truncate text-[15px] font-semibold">{title}</bdi>
+          {note && <span className="shrink-0 text-xs text-muted">{note}</span>}
+        </span>
         <bdi className="mt-0.5 line-clamp-2 text-sm leading-5 text-ink/75">
           {text}
         </bdi>

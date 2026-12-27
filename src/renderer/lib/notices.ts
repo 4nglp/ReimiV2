@@ -1,7 +1,7 @@
 import createSignal from './signal';
 import { Notice, notices } from './store';
 
-/* What the bell lists, and what slides in at the bottom left for a moment */
+/* What the bell lists, and what slides in at the bottom right for a moment */
 
 const MOST = 50;
 

@@ -54,7 +54,7 @@ function Alert({ notice }: { notice: Notice }) {
   );
 }
 
-/** Mounted once: what just happened, at the bottom left for a moment */
+/** Mounted once: what just happened, at the bottom right for a moment */
 export default function Alerts() {
   const all = alerts.use();
   const { pathname } = useLocation();
@@ -70,7 +70,8 @@ export default function Alerts() {
     <ul
       role="status"
       aria-label="Notifications"
-      className="alerts fixed start-4 z-50 flex w-[340px] flex-col gap-2"
+      data-high={pathname.startsWith('/chat') || undefined}
+      className="alerts fixed end-4 z-50 flex w-[340px] flex-col gap-2"
     >
       {!busy &&
         all
