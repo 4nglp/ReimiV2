@@ -152,6 +152,8 @@ export default function Mp4() {
   const resumeAt = useRef(0);
   /** Goes up with every request, so a late answer to an old one is ignored */
   const request = useRef(0);
+  /** Where the intro and credits begin that were skipped already */
+  const passed = useRef(new Set<number>());
   /** What is playing, for the Continue watching list */
   const playingNow = useRef<About | null>(null);
   const position = useRef({ time: 0, duration: 0, savedAt: 0 });
@@ -432,6 +434,7 @@ export default function Mp4() {
     setEnded(false);
     setWaiting(false);
     setDismissed(false);
+    passed.current.clear();
     load();
     describe();
     return () => {
@@ -460,6 +463,10 @@ export default function Mp4() {
 
   const seek = (to: number) => {
     if (!vid.current) return;
+    // Whoever goes into an intro wants to see it.
+    skips
+      .filter(({ start, end }) => to >= start && to < end)
+      .forEach(({ start }) => passed.current.add(start));
     vid.current.currentTime = to;
     // Kept even if one leaves before the video is there.
     position.current.time = to;
@@ -548,6 +555,22 @@ export default function Mp4() {
     if (offerNext) open(next);
     else if (skip) seek(skip.end);
   };
+
+  // Once each: going back to it shows it.
+  const passing =
+    ready &&
+    playing &&
+    !!skip &&
+    ((skip.kind === 'intro' && chosen.skipIntro) ||
+      (credits && chosen.skipCredits)) &&
+    !passed.current.has(skip.start);
+  useEffect(() => {
+    if (!passing || !skip) return;
+    passed.current.add(skip.start);
+    // At the very end the next episode is offered, as always.
+    seek(Math.min(skip.end, duration - 0.3));
+    flash(credits ? 'Credits' : 'Intro', 'Skipped', 1500);
+  }, [passing]);
 
   const embedded = copies.some((copy) => copy.embed && copy.label === server);
 

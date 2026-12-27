@@ -300,6 +300,9 @@ export type Prefs = {
   audio: Wanted;
   subtitles: Wanted;
   subtitlesOn: boolean;
+  /** Whether these are passed over without being asked */
+  skipIntro: boolean;
+  skipCredits: boolean;
   /** Whether the Discord profile shows what is watched and read */
   discord: boolean;
   /** Whether AniList is told what is finished */
@@ -335,6 +338,8 @@ export const defaultPrefs: Prefs = {
   audio: { language: 'ja', name: '' },
   subtitles: { language: 'en', name: '' },
   subtitlesOn: true,
+  skipIntro: false,
+  skipCredits: false,
   discord: true,
   track: true,
   catchUp: true,

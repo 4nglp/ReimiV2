@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Panel, { Choice, Corner, PanelHead, ROW, Shortcut } from '../ui/Panel';
+import { prefs } from '../../lib/store';
 import { Track, languageOf } from '../../lib/subtitles';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => ({
@@ -129,6 +130,31 @@ function TracksRow({
   );
 }
 
+function Toggle({
+  name,
+  on,
+  onChange,
+}: {
+  name: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className={ROW}
+    >
+      {name}
+      <span className={`ms-auto text-sm ${on ? 'font-medium' : 'text-muted'}`}>
+        {on ? 'On' : 'Off'}
+      </span>
+    </button>
+  );
+}
+
 export default function SettingsPanel({
   at,
   servers,
@@ -152,6 +178,7 @@ export default function SettingsPanel({
   subtitles: Tracks;
   onClose: () => void;
 }) {
+  const { skipIntro, skipCredits } = prefs.use();
   const [page, setPage] = useState<'Audio' | 'Subtitles' | null>(null);
   if (page) {
     const { list, current, onPick } = page === 'Audio' ? audio : subtitles;
@@ -199,6 +226,24 @@ export default function SettingsPanel({
           options={SPEEDS}
           onChange={onSpeed}
         />
+      )}
+      {onSpeed && (
+        <>
+          <Toggle
+            name="Skip intros"
+            on={skipIntro}
+            onChange={(on) =>
+              prefs.update((all) => ({ ...all, skipIntro: on }))
+            }
+          />
+          <Toggle
+            name="Skip credits"
+            on={skipCredits}
+            onChange={(on) =>
+              prefs.update((all) => ({ ...all, skipCredits: on }))
+            }
+          />
+        </>
       )}
       {audio.list.length > 1 && (
         <TracksRow

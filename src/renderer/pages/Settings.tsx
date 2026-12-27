@@ -99,6 +99,29 @@ export default function Settings() {
         </Setting>
       </Section>
 
+      <Section title="Player">
+        <Setting
+          title="Skip intros"
+          hint="Goes past the opening by itself, where viewers have marked it. New episodes often have no marks yet."
+        >
+          <Switch
+            label="Skip intros"
+            on={settings.skipIntro}
+            onChange={(skipIntro) => change({ skipIntro })}
+          />
+        </Setting>
+        <Setting
+          title="Skip credits"
+          hint="Goes past the ending to what comes after it, or to the next episode."
+        >
+          <Switch
+            label="Skip credits"
+            on={settings.skipCredits}
+            onChange={(skipCredits) => change({ skipCredits })}
+          />
+        </Setting>
+      </Section>
+
       <Section title="Browsing">
         <Setting
           title="Hide 18+ titles"
