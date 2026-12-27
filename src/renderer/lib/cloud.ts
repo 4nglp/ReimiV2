@@ -10,6 +10,12 @@ const KEY = 'sb_publishable__Btc7LYv_1mxgnu5vZEynA_cu-3fwYD';
 
 export const hasCloud = !!PROJECT && !!KEY;
 
+/** Where a picture of someone's own is, for Discord */
+export const faceURL = (face: unknown) =>
+  typeof face === 'string' && /^[0-9a-f]{32}$/.test(face)
+    ? `${PROJECT}/rest/v1/rpc/face?of=${face}&apikey=${KEY}`
+    : undefined;
+
 const TIMEOUT = 20_000;
 /** The token is changed for a new one this long before it runs out. */
 const EARLY = 60_000;

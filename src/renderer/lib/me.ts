@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import shrinkAnimated from './animated';
 import { useArt } from './art';
 import { findSince } from './cloud';
 import { useGoing } from './continue';
@@ -43,6 +44,14 @@ export function useMe() {
   };
 }
 
+/** "@someone, 3 followers" */
+const handle = (username: string, followers?: number) =>
+  `@${username}${
+    followers === undefined
+      ? ''
+      : `, ${followers} ${followers === 1 ? 'follower' : 'followers'}`
+  }`;
+
 /**
  * What Discord shows while the profile is open: the picture that is on it, and
  * the name chosen for it or AniList's. Everyone there can see it, so the name
@@ -52,14 +61,18 @@ export function profilePresence(
   { name }: Me,
   picture?: string,
   aniListName?: string,
+  /** Once it is public */
+  page?: { username: string; followers?: number; pictureURL?: string },
 ): Presence {
   const shown = name ?? aniListName;
   return {
     kind: 'browsing',
     title: shown ?? 'On the profile',
-    label: shown && 'On the profile',
-    // One from the computer has no address, so it is the logo then.
-    coverURL: picture,
+    label: page
+      ? handle(page.username, page.followers)
+      : shown && 'On the profile',
+    // One from the computer only has an address on a public profile.
+    coverURL: picture?.startsWith('data:') ? page?.pictureURL : picture,
   };
 }
 
@@ -68,11 +81,13 @@ export const personPresence = (person: {
   username: string;
   name: string;
   picture?: string;
+  pictureURL?: string;
+  followers?: number;
 }): Presence => ({
   kind: 'browsing',
   title: `Checking ${person.name}'s profile`,
-  label: `@${person.username}`,
-  coverURL: person.picture,
+  label: handle(person.username, person.followers),
+  coverURL: person.pictureURL ?? person.picture,
 });
 
 /** Asks for it once, where it isn't known yet */
@@ -102,6 +117,25 @@ export function useOwnBanner() {
 
 /** The account keeps it, and takes no more than this */
 const MAX_BYTES = 130_000;
+/** What others are sent; one that moves is never larger, here either. */
+export const MOST = { picture: 75_000, banner: 130_000 };
+const MOVING = {
+  picture: { width: 288, height: 288 },
+  banner: { width: 1280, height: 427 },
+};
+const SENT = {
+  // One that is still needs no more.
+  picture: { width: 256, height: 256, most: 30_000 },
+  banner: { width: 1920, height: 640, most: MOST.banner },
+};
+
+const toURL = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 
 /**
  * Makes a picture from the computer small enough to be kept in the account:
@@ -157,25 +191,45 @@ export async function shrink(
   }
   image.close();
   if (!small || small.size > most) throw new Error('Too large');
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(small);
-  });
+  return toURL(small);
 }
 
+type Shape = keyof typeof MOST;
+
+/** A GIF that goes on moving, or `null` for a picture that doesn't */
+export async function shrinkMoving(file: Blob, shape: Shape) {
+  const { width, height } = MOVING[shape];
+  const small = await shrinkAnimated(file, width, height, MOST[shape]);
+  return small && toURL(small);
+}
+
+/** Making one that moves takes seconds, so each is only made once. */
+const moving = new Map<string, Promise<string | null>>();
+const movingFrom = (url: string, file: Blob, shape: Shape) => {
+  const key = `${shape}:${url}`;
+  const made =
+    moving.get(key) ??
+    shrinkMoving(file, shape).catch((error) => {
+      // A still one is better than none.
+      console.error(error);
+      return null;
+    });
+  moving.set(key, made);
+  return made;
+};
+
 /** The picture itself instead of its address, or nothing if it's gone */
-export const embed = (
-  url: string,
-  width: number,
-  height: number,
-  most: number,
-) =>
-  load(`embedded:${width}:${url}`, async () => {
+export const embed = (url: string, shape: Shape) =>
+  load(`embedded:${shape}:${url}`, async () => {
+    // One that moves was made small when it was chosen.
+    if (url.startsWith('data:image/avif;')) return url;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`The picture answered ${res.status}`);
-    return shrink(await res.blob(), width, height, most);
+    const file = await res.blob();
+    const { width, height, most } = SENT[shape];
+    return (
+      (await movingFrom(url, file, shape)) ?? shrink(file, width, height, most)
+    );
   }).catch((error) => {
     console.error(error);
     return undefined;

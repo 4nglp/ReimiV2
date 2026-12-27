@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { picturesOf } from './art';
-import { CloudError, askCloud, hasCloud } from './cloud';
+import { CloudError, askCloud, faceURL, hasCloud } from './cloud';
 import { goingNow } from './continue';
 import { entryAt } from './entryLink';
 import { forget, load, peek, useLoad } from './load';
-import { MAX_BIO, MAX_NAME, embed } from './me';
+import { MAX_BIO, MAX_NAME, MOST, embed } from './me';
 import { online } from './online';
 import { getNumbers } from './profile';
 import { statsOf } from './stats';
@@ -27,7 +27,7 @@ import { suitable } from '../ext/atsumaru';
 /** `setup.sql` has the same rule. */
 const USERNAME = /^[a-z0-9_]{3,20}$/;
 export const MAX_USERNAME = 20;
-const MOST = 12;
+const MAX_ENTRIES = 12;
 
 export type Entry = {
   title: string;
@@ -58,6 +58,8 @@ export type Person = Found & {
   /** Not known by a database that wasn't told of them yet */
   followers?: number;
   following?: number;
+  /** Of a picture that was sent itself */
+  pictureURL?: string;
   banner?: string;
   since: string;
   favorites: Entry[];
@@ -118,16 +120,14 @@ const avatarFrom = (url?: string) => pictureFrom(AVATARS, url);
 export const coverFrom = (url?: string) => pictureFrom(COVERS, url);
 export const publicBanner = (url?: string) => pictureFrom(ARTWORK, url);
 
-/** In bytes. `setup.sql` has the same limits, in letters: a third more. */
-const MOST_PICTURE = 30_000;
-const MOST_BANNER = 130_000;
+/** In letters, a third more than bytes; `setup.sql` has the same. */
 const lettersOf = (bytes: number) => Math.ceil(bytes / 3) * 4 + 40;
 
 /** One that was sent itself */
 const sentPicture = (value: unknown, bytes: number) =>
   typeof value === 'string' &&
   value.length <= lettersOf(bytes) &&
-  /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+  /^data:image\/(?:webp|jpeg|png|avif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
     ? value
     : undefined;
 
@@ -145,7 +145,7 @@ const partsOf = (value: unknown): Record<string, unknown> =>
 function entriesOf(value: unknown): Entry[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
-  return value.slice(0, MOST).flatMap((one) => {
+  return value.slice(0, MAX_ENTRIES).flatMap((one) => {
     const { title, path, coverURL, note } = partsOf(one);
     const page = typeof path === 'string' && entryAt(path);
     if (!page || !title || seen.has(page)) return [];
@@ -183,7 +183,7 @@ const foundOf = (value: unknown): Found => {
     picture:
       publicPicture(picture as string) ??
       avatarFrom(picture as string) ??
-      sentPicture(picture, MOST_PICTURE),
+      sentPicture(picture, MOST.picture),
   };
 };
 
@@ -205,13 +205,14 @@ export function readPerson(value: unknown): Person | null {
   return {
     ...found,
     mark: textOf(all.mark, 40),
+    pictureURL: faceURL(all.face),
     ...('followers' in all && {
       followers: numberOf(all.followers),
       following: numberOf(all.following),
     }),
     banner:
       publicBanner(all.banner as string) ??
-      sentPicture(all.banner, MOST_BANNER),
+      sentPicture(all.banner, MOST.banner),
     since: textOf(all.since, 30),
     favorites: entriesOf(all.favorites),
     watched: entriesOf(last.watched),
@@ -453,7 +454,7 @@ export async function pageOf(username: string, shows: Part[]) {
     all: { title: string; path: string; coverURL: string; note?: string }[],
   ) =>
     entriesOf(
-      all.slice(0, MOST).map(({ title, path, coverURL, note = '' }) => ({
+      all.slice(0, MAX_ENTRIES).map(({ title, path, coverURL, note = '' }) => ({
         title,
         path,
         coverURL,
@@ -473,7 +474,7 @@ export async function pageOf(username: string, shows: Part[]) {
     ? entries(
         favorites
           .get()
-          .slice(-MOST)
+          .slice(-MAX_ENTRIES)
           .reverse()
           .map(({ title, path, posterURL }) => ({
             title,
@@ -507,8 +508,8 @@ export async function pageOf(username: string, shows: Part[]) {
       mine.picture ??
         // Discord can show it from there.
         avatarFrom(own.picture) ??
-        (own.picture && embed(own.picture, 256, 256, MOST_PICTURE)),
-      mine.banner ?? (own.banner && embed(own.banner, 1920, 640, MOST_BANNER)),
+        (own.picture && embed(own.picture, 'picture')),
+      mine.banner ?? (own.banner && embed(own.banner, 'banner')),
     ]);
   }
   // As on one's own profile, but never of a title that others aren't shown

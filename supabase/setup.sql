@@ -131,6 +131,12 @@ alter table public.people
 -- Set by hand, for those that the app suggests to everyone
 alter table public.people
   add column if not exists suggested boolean not null default false;
+-- What a picture of their own is asked for by, see `face`
+alter table public.people
+  add column if not exists face text generated always as (
+    case when picture like 'data:%' then md5(picture) end
+  ) stored;
+create index if not exists people_face on public.people (face);
 alter table public.people enable row level security;
 revoke all on public.people from public, anon, authenticated;
 
@@ -245,7 +251,8 @@ as $$
     'listed', p.listed,
     'hidden', p.hidden,
     'shows', p.shows,
-    'titles', public.titles_of(p.user_id)
+    'titles', public.titles_of(p.user_id),
+    'face', p.face
   )
   from public.people p
   where p.user_id = (select auth.uid());
@@ -266,21 +273,21 @@ declare
   new_bio text := btrim(coalesce(page ->> 'bio', ''));
   new_picture text := page ->> 'picture';
   new_banner text := page ->> 'banner';
-  own constant text := '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$';
+  own constant text := '^data:image/(webp|jpeg|png|avif);base64,[A-Za-z0-9+/]+={0,2}$';
   own_allowed boolean := exists (
     select 1 from public.people p
     where p.user_id = owner and 'pictures' = any (p.shows)
   );
 begin
   if jsonb_typeof(page) is distinct from 'object'
-    or octet_length(page::text) > 280000
+    or octet_length(page::text) > 340000
     or octet_length((page - 'picture' - 'banner')::text) > 60000
     or length(new_name) > 40
     or length(new_bio) > 300
   then
     raise exception 'Too large' using errcode = '22023';
   end if;
-  if own_allowed and length(new_picture) <= 40040 and new_picture ~ own then
+  if own_allowed and length(new_picture) <= 100040 and new_picture ~ own then
     null;
   elsif own_allowed and new_picture !~ '\.\.' and new_picture
     ~ '^https://s4\.anilist\.co/file/anilistcdn/user/avatar/[A-Za-z0-9_/.-]{1,200}$'
@@ -537,6 +544,7 @@ as $$
     'picture', p.picture,
     'banner', p.banner,
     'mark', public.person_mark(p.username),
+    'face', p.face,
     'titles', public.titles_of(p.user_id),
     -- The day is nobody's business.
     'since', to_char(u.created_at, 'YYYY-MM-"15"')
@@ -936,6 +944,43 @@ as $$
     and not public.apart(p.user_id, (select auth.uid()));
 $$;
 
+-- A picture of someone's own as a picture, for Discord, which only shows what
+-- has an address. Anyone may ask, but only by its md5, which nobody can guess
+-- and only those who see the profile are told. It ends with the picture.
+do $$
+begin
+  create domain public."*/*" as bytea;
+exception when duplicate_object then
+  null;
+end;
+$$;
+create or replace function public.face(of text)
+returns public."*/*"
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  found_picture text;
+begin
+  select p.picture into found_picture
+  from public.people p
+  where p.face = face.of and p.listed and not p.hidden
+  limit 1;
+  if found_picture is null then
+    raise sqlstate 'PT404' using message = 'No such picture';
+  end if;
+  perform set_config('response.headers', jsonb_build_array(
+    jsonb_build_object('Content-Type', substring(found_picture from 6 for
+      position(';' in found_picture) - 6)),
+    jsonb_build_object('Cache-Control', 'public, max-age=86400'),
+    jsonb_build_object('X-Content-Type-Options', 'nosniff')
+  )::text, true);
+  return decode(split_part(found_picture, ',', 2), 'base64');
+end;
+$$;
+
 -- Reports are read in the Table Editor.
 create or replace function public.report_person(wanted text, reason text)
 returns void
@@ -996,6 +1041,7 @@ revoke all on function public.news_seen() from public, anon;
 revoke all on function public.here(jsonb) from public, anon;
 revoke all on function public.gone() from public, anon;
 revoke all on function public.faces(text[]) from public, anon;
+revoke all on function public.face(text) from public;
 revoke all on function public.report_person(text, text) from public, anon;
 grant execute on function public.my_page() to authenticated;
 grant execute on function public.suggested_people() to authenticated;
@@ -1017,4 +1063,5 @@ grant execute on function public.news_seen() to authenticated;
 grant execute on function public.here(jsonb) to authenticated;
 grant execute on function public.gone() to authenticated;
 grant execute on function public.faces(text[]) to authenticated;
+grant execute on function public.face(text) to anon, authenticated;
 grant execute on function public.report_person(text, text) to authenticated;

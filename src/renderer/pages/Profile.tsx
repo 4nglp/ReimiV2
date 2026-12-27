@@ -15,7 +15,7 @@ import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
 import useDetails from '../components/useDetails';
 import { circle, useFans } from '../lib/circle';
-import { hasCloud, stopSignIn } from '../lib/cloud';
+import { faceURL, hasCloud, stopSignIn } from '../lib/cloud';
 import {
   useCovers,
   useHistory,
@@ -30,6 +30,18 @@ import { Stats, statsOf } from '../lib/stats';
 import { account, favorites, me, publicPage } from '../lib/store';
 
 const MAX_FAVORITES = 12;
+
+/** What others can find of it, for Discord */
+function usePublic() {
+  const mine = publicPage.use();
+  const around = circle.use()?.people;
+  if (!mine?.listed || mine.hidden) return undefined;
+  return {
+    username: mine.username,
+    followers: around?.filter((one) => one.followed).length,
+    pictureURL: faceURL(mine.face),
+  };
+}
 
 function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
   const { name = 'Your profile', bio, picture, since, user } = useMe();
@@ -192,7 +204,9 @@ export default function Profile() {
   const { search } = useLocation();
   const navigate = useNavigate();
   useSince();
-  useDiscord(profilePresence(me.use(), picture, account.use()?.name));
+  useDiscord(
+    profilePresence(me.use(), picture, account.use()?.name, usePublic()),
+  );
   const tab: Tab =
     new URLSearchParams(search).get('tab') === 'anilist' ? 'anilist' : 'reimi';
 

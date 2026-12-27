@@ -33,6 +33,21 @@ test('a picture from the computer is not sent', () => {
   expect(JSON.stringify(activity)).not.toContain('AAAA');
 });
 
+test('a public profile says its username and followers', () => {
+  const page = { username: 'me_', followers: 1, pictureURL: 'https://a/face' };
+  const own = profilePresence({ name: 'Me' }, 'data:image/avif;base64,AA', '', {
+    ...page,
+  });
+  expect(toActivity(own, 0)).toMatchObject({
+    details: 'Me',
+    state: '@me_, 1 follower',
+    assets: { large_image: 'https://a/face' },
+  });
+  // A picture with an address of its own keeps it.
+  const linked = profilePresence({ name: 'Me' }, 'https://b/c.png', '', page);
+  expect(linked.coverURL).toBe('https://b/c.png');
+});
+
 test("someone else's profile says whose it is", () => {
   const one = { username: 'odlan', name: 'Odlan' };
   const picture = 'https://s4.anilist.co/file/anilistcdn/user/avatar/b1.png';
@@ -41,7 +56,14 @@ test("someone else's profile says whose it is", () => {
     state: '@odlan',
     assets: { large_image: picture },
   });
-  // One that was sent itself has no address.
+  expect(personPresence({ ...one, followers: 3 }).label).toBe(
+    '@odlan, 3 followers',
+  );
+  // One that was sent itself has another address, if the database knows it.
   const own = personPresence({ ...one, picture: 'data:image/webp;base64,AA' });
   expect(toActivity(own, 0).assets.large_image).toBe('logo');
+  expect(
+    personPresence({ ...one, picture: 'data:,', pictureURL: 'https://a/f' })
+      .coverURL,
+  ).toBe('https://a/f');
 });

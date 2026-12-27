@@ -466,6 +466,8 @@ export type PublicPage = {
   shows: Part[];
   /** Given by whoever runs Reimi */
   titles?: string[];
+  /** By what the picture is asked for, if it is one of their own */
+  face?: string | null;
   /** What others see, as it was last sent; pictures only by their mark */
   sent?: string;
 };

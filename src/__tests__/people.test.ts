@@ -33,10 +33,10 @@ jest.mock('../renderer/ext/atsumaru', () => ({
 
 jest.mock('../renderer/lib/me', () => ({
   ...jest.requireActual('../renderer/lib/me'),
-  embed: async (url: string, width: number) =>
+  embed: async (url: string, shape: string) =>
     url.includes('gone')
       ? undefined
-      : `data:image/webp;base64,${width}${btoa(url)}`,
+      : `data:image/webp;base64,${shape}${btoa(url)}`,
 }));
 
 const mockNumbers = jest.fn();
@@ -110,7 +110,7 @@ test("one's own pictures are sent themselves, once that is on", async () => {
   const page = await pageOf('someone', ['pictures']);
   // AniList keeps it, so nobody else learns who looks.
   expect(page.picture).toBe(avatar);
-  expect(page.banner).toBe(`data:image/webp;base64,1920${btoa(link)}`);
+  expect(page.banner).toBe(`data:image/webp;base64,banner${btoa(link)}`);
   expect(JSON.stringify(page)).not.toMatch(/my\.own/);
   expect(readPerson({ username: 'someone', ...page })).toMatchObject({
     picture: page.picture,
@@ -119,7 +119,7 @@ test("one's own pictures are sent themselves, once that is on", async () => {
 
   me.set({ picture: link });
   expect((await pageOf('someone', ['pictures'])).picture).toBe(
-    `data:image/webp;base64,256${btoa(link)}`,
+    `data:image/webp;base64,picture${btoa(link)}`,
   );
 
   // What was picked in the app goes first, and Google's never.

@@ -20,6 +20,7 @@ import {
   MAX_NAME,
   largePicture,
   shrink,
+  shrinkMoving,
   useMe,
   useOwnBanner,
 } from '../../lib/me';
@@ -255,6 +256,7 @@ function Picker({
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState('');
   const [added, setAdded] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const choose = useRef(onPick);
   choose.current = onPick;
@@ -296,11 +298,19 @@ function Picker({
     // So that the same one can be chosen again
     e.target.value = '';
     if (!chosen) return;
+    setBusy(true);
+    setProblem('');
     try {
-      add(await shrink(chosen, sizes[part].width, sizes[part].height));
+      const { width, height } = sizes[part];
+      add(
+        (await shrinkMoving(chosen, part)) ??
+          (await shrink(chosen, width, height)),
+      );
     } catch (error) {
       console.error(error);
       setProblem("This file can't be used as a picture.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -330,6 +340,7 @@ function Picker({
         />
         <button
           type="button"
+          disabled={busy}
           onClick={() => file.current?.click()}
           className="btn shrink-0 bg-ink/10 hover:bg-ink/20"
         >
@@ -337,7 +348,7 @@ function Picker({
         </button>
       </div>
       <p role="status" className="min-h-6 pt-1.5 text-[13px] text-muted">
-        {problem}
+        {busy ? 'Getting it ready…' : problem || 'GIFs work too.'}
       </p>
       <ul
         className={`-mx-2 grid h-[min(260px,30vh)] content-start gap-3 overflow-y-auto overscroll-contain px-2 py-1 [scrollbar-gutter:stable] ${part === 'picture' ? 'grid-cols-6' : 'grid-cols-3'}`}
