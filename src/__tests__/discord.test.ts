@@ -1,5 +1,5 @@
 import { toActivity } from '../renderer/lib/discord';
-import { profilePresence } from '../renderer/lib/me';
+import { personPresence, profilePresence } from '../renderer/lib/me';
 
 jest.mock('../renderer/lib/changes', () => ({ version: '1.2.3' }));
 
@@ -31,4 +31,17 @@ test('a picture from the computer is not sent', () => {
   const activity = toActivity(profilePresence({ name: 'Me' }, picture), 0);
   expect(activity.assets.large_image).toBe('logo');
   expect(JSON.stringify(activity)).not.toContain('AAAA');
+});
+
+test("someone else's profile says whose it is", () => {
+  const one = { username: 'odlan', name: 'Odlan' };
+  const picture = 'https://s4.anilist.co/file/anilistcdn/user/avatar/b1.png';
+  expect(toActivity(personPresence({ ...one, picture }), 0)).toMatchObject({
+    details: "Checking Odlan's profile",
+    state: '@odlan',
+    assets: { large_image: picture },
+  });
+  // One that was sent itself has no address.
+  const own = personPresence({ ...one, picture: 'data:image/webp;base64,AA' });
+  expect(toActivity(own, 0).assets.large_image).toBe('logo');
 });

@@ -108,13 +108,19 @@ test("one's own pictures are sent themselves, once that is on", async () => {
   expect([off.picture, off.banner]).toEqual([undefined, undefined]);
 
   const page = await pageOf('someone', ['pictures']);
-  expect(page.picture).toBe(`data:image/webp;base64,256${btoa(avatar)}`);
+  // AniList keeps it, so nobody else learns who looks.
+  expect(page.picture).toBe(avatar);
   expect(page.banner).toBe(`data:image/webp;base64,1920${btoa(link)}`);
-  expect(JSON.stringify(page)).not.toMatch(/my\.own|avatar/);
+  expect(JSON.stringify(page)).not.toMatch(/my\.own/);
   expect(readPerson({ username: 'someone', ...page })).toMatchObject({
     picture: page.picture,
     banner: page.banner,
   });
+
+  me.set({ picture: link });
+  expect((await pageOf('someone', ['pictures'])).picture).toBe(
+    `data:image/webp;base64,256${btoa(link)}`,
+  );
 
   // What was picked in the app goes first, and Google's never.
   me.set({ picture: CHARACTER, banner: 'https://gone.com/a.png' });

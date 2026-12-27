@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Blocked from '../components/profile/Blocked';
 import FoundPerson from '../components/profile/FoundPerson';
+import Suggested from '../components/profile/Suggested';
 import Tips from '../components/profile/Tips';
 import PublicProfile from '../components/profile/PublicProfile';
 import useLogIn from '../components/settings/useLogIn';
@@ -207,6 +208,7 @@ export default function People() {
       <h1 className="mb-6 text-4xl font-bold tracking-[-0.02em]">People</h1>
       {active && !canFind(query) && <Tips />}
       {content}
+      {active && !canFind(query) && <Suggested />}
       {active && !canFind(query) && <Blocked />}
       <PublicProfile open={editing} onClose={() => setEditing(false)} />
     </div>

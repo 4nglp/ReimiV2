@@ -63,6 +63,18 @@ export function profilePresence(
   };
 }
 
+/** While someone else's profile is open: they made it public themselves. */
+export const personPresence = (person: {
+  username: string;
+  name: string;
+  picture?: string;
+}): Presence => ({
+  kind: 'browsing',
+  title: `Checking ${person.name}'s profile`,
+  label: `@${person.username}`,
+  coverURL: person.picture,
+});
+
 /** Asks for it once, where it isn't known yet */
 export function useSince() {
   const user = cloudUser.use();

@@ -78,6 +78,10 @@ export type Person = Found & {
 const CHARACTERS = [
   /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/character\/[\w/.-]+$/,
 ];
+/** Someone's own, but kept by AniList: only for who shows their own picture */
+const AVATARS = [
+  /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/user\/avatar\/[\w/.-]+$/,
+];
 const ARTWORK = [
   /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/[\w/.-]+$/,
   /^https:\/\/artworks\.thetvdb\.com\/banners\/[\w/.-]+$/,
@@ -109,6 +113,7 @@ function pictureFrom(places: RegExp[], picture: unknown) {
 }
 
 export const publicPicture = (url?: string) => pictureFrom(CHARACTERS, url);
+const avatarFrom = (url?: string) => pictureFrom(AVATARS, url);
 /** Of a title, if it is where the sources keep theirs */
 export const coverFrom = (url?: string) => pictureFrom(COVERS, url);
 export const publicBanner = (url?: string) => pictureFrom(ARTWORK, url);
@@ -176,16 +181,18 @@ const foundOf = (value: unknown): Found => {
     name: textOf(name, MAX_NAME) || known,
     bio: textOf(bio, MAX_BIO),
     picture:
-      publicPicture(picture as string) ?? sentPicture(picture, MOST_PICTURE),
+      publicPicture(picture as string) ??
+      avatarFrom(picture as string) ??
+      sentPicture(picture, MOST_PICTURE),
   };
 };
 
-/** They have the same rule in `give_titles`. */
+/** At most six are given, after which of the first members someone is. */
 export const titlesOf = (value: unknown) =>
   (Array.isArray(value) ? value : [])
     .map((title) => textOf(title, 24).trim())
     .filter((title, i, all) => title && all.indexOf(title) === i)
-    .slice(0, 6);
+    .slice(0, 7);
 
 export function readPerson(value: unknown): Person | null {
   const all = partsOf(value);
@@ -313,6 +320,23 @@ export const readTips = (rows: unknown) =>
           fresh: all.new === true,
         }
       : [];
+  });
+
+/** Whom to follow at first */
+export const useSuggested = () =>
+  useLoad('suggested', async () => {
+    try {
+      const rows = await askCloud<unknown[]>(
+        '/rest/v1/rpc/suggested_people',
+        {},
+      );
+      return rows
+        .map(foundOf)
+        .filter(({ username }) => USERNAME.test(username));
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 404) return [];
+      throw error;
+    }
   });
 
 /** Those one blocked, the newest first */
@@ -481,6 +505,8 @@ export async function pageOf(username: string, shows: Part[]) {
     const own = ownPictures(me.get());
     [mine.picture, mine.banner] = await Promise.all([
       mine.picture ??
+        // Discord can show it from there.
+        avatarFrom(own.picture) ??
         (own.picture && embed(own.picture, 256, 256, MOST_PICTURE)),
       mine.banner ?? (own.banner && embed(own.banner, 1920, 640, MOST_BANNER)),
     ]);

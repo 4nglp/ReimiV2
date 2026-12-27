@@ -98,7 +98,7 @@ export function screenAt(
   if (first === 'favorites') return browsing('In the favorites', wanted);
   if (first === 'downloads') return browsing('In the downloads');
   if (first === 'profile') return browsing('On the profile');
-  // Whom one looks at is for nobody else.
+  // Someone's profile says whose it is once it is there.
   if (first === 'people') return browsing('Finding people');
   if (first === 'settings') return browsing('In the settings');
   const anime = isAnimeSource(first);

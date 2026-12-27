@@ -52,3 +52,11 @@ select give_titles('someone', array['Day One', 'Tester']);
 
 They take the place of those they had, so name all of them; `'{}'` takes them
 away. At most six, of up to 24 letters each. They stay when the username changes.
+
+The first ten accounts have "1st member" to "10th member" before those, by when
+they were made.
+
+## Suggested people
+
+The People page suggests the profiles whose `suggested` is true in the table
+`people`, to everyone who doesn't follow them yet.

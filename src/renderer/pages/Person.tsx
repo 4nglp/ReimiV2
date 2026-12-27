@@ -21,7 +21,8 @@ import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
 import useDetails from '../components/useDetails';
 import { RECENT, circle, inCircle, lookAround, useFans } from '../lib/circle';
-import { sinceText } from '../lib/me';
+import useDiscord from '../lib/discord';
+import { personPresence, sinceText } from '../lib/me';
 import { AniListStats, Entry, usePerson } from '../lib/people';
 import { usePosters } from '../lib/posters';
 import { timeText } from '../lib/stats';
@@ -128,6 +129,10 @@ export default function Person() {
   useEffect(() => circle.subscribe(() => latest.current()), []);
   const { ask, details } = useDetails();
   const people = circle.use()?.people;
+  const shown = active && !error ? data?.person : null;
+  useDiscord(
+    shown && shown.username !== mine?.username ? personPresence(shown) : null,
+  );
   useEffect(() => {
     lookAround(RECENT);
   }, [username]);

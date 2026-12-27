@@ -6,6 +6,11 @@ const REASONS: Record<string, string> = {
   Tester: 'Tries new things before everyone else',
 };
 
+const reasonOf = (title: string) =>
+  /^\d+\w\w member$/.test(title)
+    ? 'One of the first ten accounts'
+    : REASONS[title];
+
 /** What someone was given by whoever runs Reimi; nobody can choose their own */
 export default function Titles({ titles }: { titles: string[] }) {
   if (!titles.length) return null;
@@ -14,7 +19,7 @@ export default function Titles({ titles }: { titles: string[] }) {
       {titles.map((title) => (
         <li
           key={title}
-          title={REASONS[title]}
+          title={reasonOf(title)}
           className={`cursor-default rounded-md px-2.5 py-1 text-sm font-semibold leading-5 ${
             title === 'Creator'
               ? 'bg-ink text-paper'

@@ -128,6 +128,9 @@ alter table public.people
 -- Only given by hand, with `give_titles`
 alter table public.people
   add column if not exists titles text[] not null default '{}';
+-- Set by hand, for those that the app suggests to everyone
+alter table public.people
+  add column if not exists suggested boolean not null default false;
 alter table public.people enable row level security;
 revoke all on public.people from public, anon, authenticated;
 
@@ -205,6 +208,30 @@ create table if not exists public.presence (
 alter table public.presence enable row level security;
 revoke all on public.presence from public, anon, authenticated;
 
+-- "3rd member" for the first ten accounts, then the titles given by hand; used
+-- by `my_page` and `person`
+create or replace function public.titles_of(who uuid)
+returns text[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with place as (
+    select count(*) as n
+    from auth.users u
+    join auth.users one on one.id = who
+    where (u.created_at, u.id) <= (one.created_at, one.id)
+  )
+  select case
+      when place.n between 1 and 10
+      then array[to_char(place.n, 'FM99th') || ' member']
+      else '{}'
+    end || p.titles
+  from public.people p, place
+  where p.user_id = who;
+$$;
+
 -- What someone is told of their own profile
 create or replace function public.my_page()
 returns jsonb
@@ -218,7 +245,7 @@ as $$
     'listed', p.listed,
     'hidden', p.hidden,
     'shows', p.shows,
-    'titles', p.titles
+    'titles', public.titles_of(p.user_id)
   )
   from public.people p
   where p.user_id = (select auth.uid());
@@ -254,6 +281,11 @@ begin
     raise exception 'Too large' using errcode = '22023';
   end if;
   if own_allowed and length(new_picture) <= 40040 and new_picture ~ own then
+    null;
+  elsif own_allowed and new_picture !~ '\.\.' and new_picture
+    ~ '^https://s4\.anilist\.co/file/anilistcdn/user/avatar/[A-Za-z0-9_/.-]{1,200}$'
+  then
+    -- AniList's own copy of it, so nobody else learns who looks.
     null;
   elsif new_picture !~ '^https://s4\.anilist\.co/file/anilistcdn/character/[A-Za-z0-9_/.-]{1,200}$'
     or new_picture ~ '\.\.'
@@ -429,6 +461,27 @@ as $$
   limit 30;
 $$;
 
+-- Whom to follow at first, as set by hand
+create or replace function public.suggested_people()
+returns table (username text, name text, bio text, picture text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.username, p.name, p.bio, p.picture
+  from public.people p
+  join auth.users u on u.id = p.user_id
+  where (select auth.uid()) is not null
+    and p.suggested
+    and p.listed
+    and not p.hidden
+    and p.user_id <> (select auth.uid())
+    and not public.apart(p.user_id, (select auth.uid()))
+  order by u.created_at
+  limit 10;
+$$;
+
 -- How many follow someone and whom they follow, only counting those who are
 -- public; used by the two after it
 create or replace function public.follow_counts(who uuid)
@@ -484,7 +537,7 @@ as $$
     'picture', p.picture,
     'banner', p.banner,
     'mark', public.person_mark(p.username),
-    'titles', p.titles,
+    'titles', public.titles_of(p.user_id),
     -- The day is nobody's business.
     'since', to_char(u.created_at, 'YYYY-MM-"15"')
   )
@@ -918,6 +971,8 @@ revoke all on function public.write_page(uuid, jsonb)
   from public, anon, authenticated;
 revoke all on function public.give_titles(text, text[])
   from public, anon, authenticated;
+revoke all on function public.titles_of(uuid) from public, anon, authenticated;
+revoke all on function public.suggested_people() from public, anon;
 revoke all on function public.my_page() from public, anon;
 revoke all on function public.open_page(text, text[], jsonb) from public, anon;
 revoke all on function public.update_page(jsonb) from public, anon;
@@ -943,6 +998,7 @@ revoke all on function public.gone() from public, anon;
 revoke all on function public.faces(text[]) from public, anon;
 revoke all on function public.report_person(text, text) from public, anon;
 grant execute on function public.my_page() to authenticated;
+grant execute on function public.suggested_people() to authenticated;
 grant execute on function public.open_page(text, text[], jsonb) to authenticated;
 grant execute on function public.update_page(jsonb) to authenticated;
 grant execute on function public.close_page() to authenticated;
