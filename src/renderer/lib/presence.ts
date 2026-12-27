@@ -24,6 +24,9 @@ export const around = createSignal<Map<string, Doing | null>>(new Map());
 /** Another one when someone followed, or recommended something */
 export const news = createSignal('');
 
+/** Another one when somebody wrote, see `lib/chat.ts` */
+export const chatMark = createSignal('');
+
 /** Those who just came online; not who already was when the app opened */
 export const arrivals = createSignal<string[]>([]);
 
@@ -54,8 +57,8 @@ export function readAround(rows: unknown) {
   return all;
 }
 
-export const newsIn = (rows: unknown) =>
-  text(Array.isArray(rows) ? rows[0]?.news : '', 40);
+export const newsIn = (rows: unknown, which: 'news' | 'chat' = 'news') =>
+  text(Array.isArray(rows) ? rows[0]?.[which] : '', 40);
 
 /** Without how far it is: that would be another thing with every page. */
 export function doingOf(presence: Presence | null): Doing | null {
@@ -99,6 +102,7 @@ export function usePresence() {
     if (!hasCloud || !id || !isOnline) {
       around.set(new Map());
       news.set('');
+      chatMark.set('');
       return undefined;
     }
     let active = true;
@@ -123,6 +127,7 @@ export function usePresence() {
         before = new Set(here.keys());
         around.set(here);
         news.set(newsIn(rows));
+        chatMark.set(newsIn(rows, 'chat'));
         if (came.length) arrivals.set(came);
       } catch (error) {
         // The database may not know of it yet.

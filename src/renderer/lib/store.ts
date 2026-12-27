@@ -306,6 +306,8 @@ export type Prefs = {
   catchUp: boolean;
   /** Whether it is said when friends come online */
   notifyOnline: boolean;
+  /** Whether it is said when friends write */
+  notifyMessages: boolean;
   /** Whether the library is checked for new chapters and episodes */
   notifyReleases: boolean;
 };
@@ -334,6 +336,7 @@ export const defaultPrefs: Prefs = {
   track: true,
   catchUp: true,
   notifyOnline: true,
+  notifyMessages: true,
   notifyReleases: true,
 };
 
@@ -345,7 +348,7 @@ export const prefs = createStore<Prefs>('reader settings', (value) => ({
 /** What the bell lists */
 export type Notice = {
   id: string;
-  kind: 'online' | 'follow' | 'tip' | 'release';
+  kind: 'online' | 'follow' | 'tip' | 'release' | 'message' | 'report';
   at: number;
   seen: boolean;
   title: string;

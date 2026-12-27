@@ -90,6 +90,19 @@ export const personPresence = (person: {
   coverURL: person.pictureURL ?? person.picture,
 });
 
+/** While a chat with a friend is open: with whom, never what is said */
+export const chatPresence = (friend: {
+  username: string;
+  name: string;
+  picture?: string;
+  pictureURL?: string;
+}): Presence => ({
+  kind: 'browsing',
+  title: `Talking to ${friend.name}`,
+  label: handle(friend.username),
+  coverURL: friend.pictureURL ?? friend.picture,
+});
+
 /** Asks for it once, where it isn't known yet */
 export function useSince() {
   const user = cloudUser.use();

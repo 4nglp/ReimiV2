@@ -58,6 +58,23 @@ those by themselves, by when they were made. Nobody after them gets either: the
 places are kept in the table `first_members`, and one whose account is deleted
 stays taken.
 
+## Chat
+
+`setup.sql` has it too. Its limits are in `chat_send`, and how long messages are
+kept in `chat_tidy`.
+
+Moderators can delete messages in the chat of everyone, mute people there and
+see what was reported, all in the app. Only you can make someone one, in the
+**SQL Editor**, and with `false` no longer:
+
+```sql
+select make_mod('someone', true);
+```
+
+They never see private messages, apart from one that was reported. They can't
+mute each other. A mute belongs to the account, so it is gone if someone deletes
+theirs and makes another.
+
 ## Suggested people
 
 The People page suggests the profiles whose `suggested` is true in the table

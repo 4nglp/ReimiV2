@@ -13,6 +13,7 @@ import Library from './pages/Library';
 import Watch from './pages/animerco/Watch';
 import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
+import Chat from './pages/Chat';
 import People from './pages/People';
 import Person from './pages/Person';
 import Profile from './pages/Profile';
@@ -30,6 +31,7 @@ import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
 import { resumeDownloads } from './lib/downloads';
 import { useEntryLinks } from './lib/entryLink';
+import { useChats } from './lib/chat';
 import { useCircle } from './lib/circle';
 import { usePublicPage } from './lib/people';
 import { useNews } from './lib/news';
@@ -97,6 +99,7 @@ function AppRoutes() {
   useCircle();
   usePresence();
   useNews();
+  useChats();
   useReleases();
   useEntryLinks();
 
@@ -141,6 +144,9 @@ function AppRoutes() {
               <Route path="/profile" element={<Profile />} />
               <Route path="/people" element={<People />} />
               <Route path="/people/:username" element={<Person />} />
+              <Route path="/chat" element={<Chat />} />
+              <Route path="/chat/-/reports" element={<Chat reports />} />
+              <Route path="/chat/:username" element={<Chat />} />
               <Route path="/testing" element={<Testing />} />
               {/* Animerco */}
               <Route

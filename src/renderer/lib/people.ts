@@ -173,7 +173,7 @@ const scoredOf = (value: unknown): Scored => ({
   score: Math.min(100, numberOf(partsOf(value).score)),
 });
 
-const foundOf = (value: unknown): Found => {
+export const foundOf = (value: unknown): Found => {
   const { username, name, bio, picture } = partsOf(value);
   const known = textOf(username, MAX_USERNAME);
   return {

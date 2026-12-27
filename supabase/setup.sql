@@ -436,7 +436,8 @@ begin
 end;
 $$;
 
--- Makes it private, and forgets everything but the username.
+-- Makes it private, and forgets everything but the username. What they wrote
+-- to friends stays, but nobody sees it until they are public again.
 create or replace function public.close_page()
 returns jsonb
 language plpgsql
@@ -453,6 +454,12 @@ begin
     parts = '{}',
     changed_at = now()
   where p.user_id = auth.uid();
+  -- What they said to everyone goes too.
+  perform public.lock_room('');
+  update public.messages m
+  set words = '', gone = 'sender', rev = nextval('public.message_rev')
+  where m.sender = auth.uid() and m.room = ''
+    and m.gone is distinct from 'mod' and m.gone is distinct from 'sender';
   return public.my_page();
 end;
 $$;
@@ -737,7 +744,8 @@ $$;
 -- Asked about once a minute while the app is open. Says that one is online and
 -- what one is doing, if one's profile shows that, and is told the same of
 -- those one follows. `news` is another one when somebody followed one or
--- recommended something, or no longer does.
+-- recommended something, or no longer does; `chat` when somebody wrote one, or
+-- a moderator has something to look at.
 create or replace function public.here(doing jsonb)
 returns jsonb
 language plpgsql
@@ -779,6 +787,16 @@ begin
       where t.receiver = me and not t.dropped
     ),
     (select max(t.id) from public.tips t where t.receiver = me)
+  )), 'chat', md5(concat_ws(' ',
+    (
+      select max(m.id) from public.messages m
+      where m.receiver = me and m.gone is null
+    ),
+    (select sum(c.up_to) from public.chat_seen c where c.user_id = me),
+    (
+      select max(r.reported_at) from public.message_reports r
+      where r.settled_at is null and public.is_mod(me)
+    )
   )))) || (
     select coalesce(jsonb_agg(
       jsonb_build_object('username', p.username, 'doing', o.doing)
@@ -1107,3 +1125,715 @@ grant execute on function public.gone() to authenticated;
 grant execute on function public.faces(text[]) to authenticated;
 grant execute on function public.face(text) to anon, authenticated;
 grant execute on function public.report_person(text, text) to authenticated;
+
+-- Chat: one room for everyone, and one for every two friends. Everything goes
+-- through the functions below, as with the profiles.
+alter table public.people
+  -- Only given by hand, with `make_mod`
+  add column if not exists mod boolean not null default false;
+
+-- Another one with every change to a message, so that the app only has to ask
+-- for what came after the last
+create sequence if not exists public.message_rev;
+revoke all on sequence public.message_rev from public, anon, authenticated;
+
+create table if not exists public.messages (
+  id bigint generated always as identity primary key,
+  rev bigint not null default nextval('public.message_rev'),
+  -- Empty for the room of everyone, otherwise see `room_of`
+  room text not null,
+  sender uuid not null references public.people (user_id) on delete cascade,
+  receiver uuid references public.people (user_id) on delete cascade,
+  words text not null,
+  sent_at timestamptz not null default now(),
+  -- Taken away by whoever sent it, a moderator, or for now by three reports.
+  -- It stays for a week without its words, so that open chats hear of it.
+  gone text check (gone in ('sender', 'mod', 'reports')),
+  gone_by uuid
+);
+create index if not exists messages_rev on public.messages (room, rev);
+create index if not exists messages_id on public.messages (room, id);
+create index if not exists messages_sender on public.messages (sender, sent_at);
+create index if not exists messages_receiver on public.messages (receiver, id);
+create index if not exists messages_gone on public.messages (sent_at)
+  where gone is not null;
+alter table public.messages enable row level security;
+revoke all on public.messages from public, anon, authenticated;
+
+-- Up to which message someone read what another wrote them
+create table if not exists public.chat_seen (
+  user_id uuid not null references public.people (user_id) on delete cascade,
+  other uuid not null references public.people (user_id) on delete cascade,
+  up_to bigint not null,
+  primary key (user_id, other)
+);
+create index if not exists chat_seen_other on public.chat_seen (other);
+alter table public.chat_seen enable row level security;
+revoke all on public.chat_seen from public, anon, authenticated;
+
+-- Those who can't write in the room of everyone for a while
+create table if not exists public.mutes (
+  user_id uuid primary key references public.people (user_id) on delete cascade,
+  until timestamptz not null,
+  muted_by uuid,
+  muted_at timestamptz not null default now()
+);
+alter table public.mutes enable row level security;
+revoke all on public.mutes from public, anon, authenticated;
+
+-- With a copy of the words, as the message may be deleted
+create table if not exists public.message_reports (
+  message bigint not null,
+  reporter uuid not null references public.people (user_id) on delete cascade,
+  person uuid not null references public.people (user_id) on delete cascade,
+  everyone boolean not null,
+  words text not null,
+  reason text not null,
+  reported_at timestamptz not null default now(),
+  settled_at timestamptz,
+  primary key (message, reporter)
+);
+create index if not exists message_reports_open
+  on public.message_reports (reported_at) where settled_at is null;
+create index if not exists message_reports_reporter
+  on public.message_reports (reporter, reported_at);
+create index if not exists message_reports_person
+  on public.message_reports (person);
+alter table public.message_reports enable row level security;
+revoke all on public.message_reports from public, anon, authenticated;
+
+create or replace function public.room_of(one uuid, other uuid)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when other is null then ''
+    else least(one, other)::text || ' ' || greatest(one, other)::text
+  end;
+$$;
+
+-- One change to a room at a time. Otherwise a later `rev` could be there
+-- before an earlier one, which nobody would ask for any more.
+create or replace function public.lock_room(room text)
+returns void
+language sql
+set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtext('public.messages'), hashtext(room));
+$$;
+
+create or replace function public.is_mod(who uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.people p
+    where p.user_id = who and p.mod and not p.hidden
+  );
+$$;
+
+-- Both follow each other, and both are public
+create or replace function public.are_friends(one uuid, other uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.follows f
+    join public.follows back
+      on back.follower = f.person and back.person = f.follower
+    join public.people a on a.user_id = f.follower
+    join public.people b on b.user_id = f.person
+    where f.follower = one and f.person = other
+      and a.listed and not a.hidden and b.listed and not b.hidden
+  );
+$$;
+
+-- Why someone can't write there, or nothing
+create or replace function public.chat_refusal(who uuid, other uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when not exists (
+      select 1 from public.people p
+      where p.user_id = who and p.listed and not p.hidden
+    ) then 'private'
+    when other is not null and not public.are_friends(who, other)
+      then 'friends'
+    when other is null and exists (
+      select 1 from public.mutes m where m.user_id = who and m.until > now()
+    ) then 'muted'
+  end;
+$$;
+
+-- What is said beside a message: of their titles, the most special one
+create or replace function public.chat_person(who uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'username', p.username,
+    'name', p.name,
+    'picture', case when p.picture like 'https:%' then p.picture end,
+    'face', p.face,
+    'mod', p.mod,
+    'title', (
+      select t.title
+      from unnest(public.titles_of(who)) with ordinality t (title, place)
+      where t.title <> 'Day One'
+      order by t.title like '% member', t.place
+      limit 1
+    )
+  )
+  from public.people p where p.user_id = who;
+$$;
+
+-- What is kept no longer: a week of the room of everyone, and what was deleted
+create or replace function public.chat_tidy()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from public.messages m
+  where m.room = '' and m.id <= (
+    select max(o.id) from public.messages o
+    where o.room = '' and o.sent_at < now() - interval '7 days'
+  );
+  delete from public.messages m
+  where m.gone is not null and m.sent_at < now() - interval '7 days';
+  delete from public.message_reports r
+  where r.settled_at < now() - interval '30 days';
+$$;
+
+-- A room, the one of everyone without a name: its newest 50 messages, those
+-- before one of them, or with `after` what changed since that `rev`. Nothing if
+-- there is nobody of that name.
+create or replace function public.chat(
+  with_whom text, after bigint, before bigint)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  other uuid;
+  this_room text;
+  newest bigint;
+  found_rows jsonb;
+  found_people jsonb;
+  last_rev bigint;
+  amount int;
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  if with_whom is not null then
+    select p.user_id into other from public.people p
+    where p.username = lower(with_whom) and p.user_id <> me
+      and p.listed and not p.hidden and not public.apart(p.user_id, me);
+    if other is null then
+      return null;
+    end if;
+  end if;
+  this_room := public.room_of(me, other);
+  select coalesce(max(m.rev), 0) into newest
+  from public.messages m where m.room = this_room;
+
+  with picked as (
+    select m.*, p.username
+    from public.messages m
+    join public.people p on p.user_id = m.sender
+    where m.room = this_room
+      and (
+        m.sender = me
+        or (p.listed and not p.hidden and not public.apart(p.user_id, me))
+      )
+      and (other is not null or m.sent_at > now() - interval '7 days')
+      and case
+        when after > 0 then m.rev > after
+        else m.gone is null and (coalesce(before, 0) = 0 or m.id < before)
+      end
+    order by
+      case when after > 0 then m.rev end,
+      m.id desc
+    limit case when after > 0 then 200 else 50 end
+  )
+  select
+    coalesce(jsonb_agg(
+      case
+        when k.gone is not null
+        then jsonb_build_object('id', k.id, 'gone', true)
+        else jsonb_build_object(
+          'id', k.id,
+          'username', k.username,
+          'words', k.words,
+          'at', round(extract(epoch from k.sent_at) * 1000)
+        )
+      end
+      order by k.id
+    ), '[]'),
+    max(k.rev),
+    count(*),
+    (
+      select coalesce(jsonb_agg(public.chat_person(s.sender)), '[]')
+      from (
+        select distinct d.sender from picked d where d.gone is null
+      ) s
+    )
+  into found_rows, last_rev, amount, found_people
+  from picked k;
+
+  return jsonb_build_object(
+    'messages', found_rows,
+    'people', found_people,
+    'rev', case
+      when after > 0 and amount = 200 then last_rev
+      else greatest(newest, coalesce(after, 0))
+    end,
+    'more', case when after > 0 then null else amount = 50 end,
+    'with', case when other is not null then public.chat_person(other) end,
+    'refusal', public.chat_refusal(me, other),
+    'until', (
+      select round(extract(epoch from
+        least(m.until, now() + interval '10 years')) * 1000)
+      from public.mutes m
+      where other is null and m.user_id = me and m.until > now()
+    ),
+    'mod', public.is_mod(me)
+  );
+end;
+$$;
+
+-- Says something there. What it answers is the number of the message.
+create or replace function public.chat_send(with_whom text, words text)
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  other uuid;
+  this_room text;
+  why text;
+  said text := coalesce(words, '');
+  made bigint;
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  if length(said) > 4000 then
+    raise exception 'chat:long' using errcode = '22023';
+  end if;
+  -- Without what isn't seen or turns the text of others around
+  said := regexp_replace(said, E'\r\n?', E'\n', 'g');
+  said := regexp_replace(
+    said, E'[\u0001-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]',
+    '', 'g');
+  said := regexp_replace(said, E'\n[ \t]*\n([ \t]*\n)+', E'\n\n', 'g');
+  said := regexp_replace(said, E'^\\s+|\\s+$', '', 'g');
+  if length(said) > 500 then
+    raise exception 'chat:long' using errcode = '22023';
+  end if;
+  if regexp_replace(
+    said, E'[\\s\u00ad\u115f\u1160\u200b-\u200f\u2060-\u2064\u3164\ufeff\uffa0]',
+    '', 'g') = ''
+  then
+    raise exception 'chat:empty' using errcode = '22023';
+  end if;
+  if with_whom is not null then
+    select p.user_id into other from public.people p
+    where p.username = lower(with_whom) and p.user_id <> me
+      and not public.apart(p.user_id, me);
+    if other is null then
+      raise exception 'chat:friends' using errcode = '22023';
+    end if;
+  end if;
+  why := public.chat_refusal(me, other);
+  if why is not null then
+    raise exception 'chat:%', why using errcode = '22023';
+  end if;
+
+  -- One at a time, or many at once would all be within the limits
+  perform pg_advisory_xact_lock(hashtext('public.chat_send'), hashtext(me::text));
+  if other is null and (
+    (
+      select count(*) from public.messages m
+      where m.sender = me and m.room = ''
+        and m.sent_at > now() - interval '15 seconds'
+    ) >= 5
+    or (
+      select count(*) from public.messages m
+      where m.sender = me and m.room = ''
+        and m.sent_at > now() - interval '5 minutes'
+    ) >= 40
+  ) or (
+    select count(*) from public.messages m
+    where m.sender = me and m.sent_at > now() - interval '1 minute'
+  ) >= 40
+  or (
+    select count(*) from public.messages m
+    where m.sender = me and m.sent_at > now() - interval '1 day'
+  ) >= 2000
+  then
+    raise exception 'chat:fast' using errcode = '54000';
+  end if;
+  if other is null and exists (
+    select 1 from public.messages m
+    where m.sender = me and m.room = '' and m.words = said
+      and m.sent_at > now() - interval '1 minute'
+  ) then
+    raise exception 'chat:same' using errcode = '22023';
+  end if;
+
+  this_room := public.room_of(me, other);
+  perform public.lock_room(this_room);
+  insert into public.messages (room, sender, receiver, words)
+  values (this_room, me, other, said)
+  returning id into made;
+  -- The newest 1000 of a private one are kept, and 5000 of everyone's.
+  if made % 20 = 0 then
+    delete from public.messages m
+    where m.room = this_room and m.id < (
+      select o.id from public.messages o
+      where o.room = this_room
+      order by o.id desc
+      offset case when other is null then 4999 else 999 end
+      limit 1
+    );
+    perform public.chat_tidy();
+  end if;
+  return made;
+end;
+$$;
+
+-- Takes away a message of one's own or, in the room of everyone, as a
+-- moderator that of anyone.
+create or replace function public.chat_remove(message bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  it public.messages;
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  select * into it from public.messages m where m.id = message;
+  if it.id is null then
+    return;
+  end if;
+  if it.sender <> me and not (it.room = '' and public.is_mod(me)) then
+    raise exception 'Not yours' using errcode = '42501';
+  end if;
+  perform public.lock_room(it.room);
+  update public.messages m
+  set words = '',
+    gone = case when it.sender = me then 'sender' else 'mod' end,
+    gone_by = me,
+    rev = nextval('public.message_rev')
+  where m.id = message and m.gone is distinct from 'mod';
+  if it.sender <> me then
+    update public.message_reports r set settled_at = now()
+    where r.message = chat_remove.message and r.settled_at is null;
+  end if;
+end;
+$$;
+
+-- Up to where one read what someone wrote
+create or replace function public.chat_read(with_whom text, up_to bigint)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.chat_seen as s (user_id, other, up_to)
+  select me.user_id, p.user_id, least(chat_read.up_to, (
+    select max(m.id) from public.messages m
+    where m.room = public.room_of(me.user_id, p.user_id)
+  ))
+  from public.people p, public.people me
+  where p.username = lower(with_whom) and p.user_id <> me.user_id
+    and me.user_id = (select auth.uid())
+    and exists (
+      select 1 from public.messages m
+      where m.room = public.room_of(me.user_id, p.user_id)
+    )
+  on conflict (user_id, other) do update
+  set up_to = greatest(s.up_to, excluded.up_to);
+$$;
+
+-- With whom one wrote, the last message of each and how many are new
+create or replace function public.my_chats()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  perform public.chat_tidy();
+  return jsonb_build_object(
+    'mod', public.is_mod(me),
+    'reports', case when public.is_mod(me) then (
+      select count(distinct r.message) from public.message_reports r
+      where r.settled_at is null
+    ) else 0 end,
+    'chats', (
+      with rooms as (
+        select
+          case when m.sender = me then m.receiver else m.sender end as other,
+          max(m.id) as last
+        from public.messages m
+        where m.receiver is not null and m.gone is null
+          and (m.sender = me or m.receiver = me)
+        group by 1
+      )
+      select coalesce(jsonb_agg(c.line order by c.last desc), '[]')
+      from (
+        select r.last, public.chat_person(r.other) || jsonb_build_object(
+          'last', r.last,
+          'words', left(m.words, 120),
+          'mine', m.sender = me,
+          'at', round(extract(epoch from m.sent_at) * 1000),
+          'friend', public.are_friends(me, r.other),
+          'unread', (
+            select count(*) from public.messages n
+            where n.room = m.room and n.receiver = me and n.gone is null
+              and n.id > coalesce((
+                select s.up_to from public.chat_seen s
+                where s.user_id = me and s.other = r.other
+              ), 0)
+          )
+        ) as line
+        from rooms r
+        join public.messages m on m.id = r.last
+        join public.people p on p.user_id = r.other
+        where p.listed and not p.hidden and not public.apart(r.other, me)
+        order by r.last desc
+        limit 100
+      ) c
+    )
+  );
+end;
+$$;
+
+-- Tells the moderators of a message. Three who do hide one in the room of
+-- everyone until a moderator looked at it.
+create or replace function public.chat_report(message bigint, reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  it public.messages;
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  if reason is null
+    or reason not in ('spam', 'insults', 'adult', 'spoilers', 'other')
+  then
+    raise exception 'Not a reason' using errcode = '22023';
+  end if;
+  -- Only those with a profile of their own, so that three are three people
+  if public.chat_refusal(me, null) = 'private' then
+    raise exception 'chat:private' using errcode = '22023';
+  end if;
+  select * into it from public.messages m
+  where m.id = message and m.gone is null and m.sender <> me
+    and (m.room = '' or m.receiver = me);
+  if it.id is null then
+    return;
+  end if;
+  if (
+    select count(*) from public.message_reports r
+    where r.reporter = me and r.reported_at > now() - interval '1 day'
+  ) >= 20 then
+    raise exception 'Too many' using errcode = '54000';
+  end if;
+  insert into public.message_reports
+    (message, reporter, person, everyone, words, reason)
+  values (it.id, me, it.sender, it.room = '', it.words, reason)
+  on conflict do nothing;
+  if it.room = '' and not public.is_mod(it.sender) then
+    perform public.lock_room('');
+    update public.messages m
+    set gone = 'reports', rev = nextval('public.message_rev')
+    where m.id = it.id and m.gone is null and 3 <= (
+      select count(*) from public.message_reports r
+      where r.message = it.id and r.settled_at is null
+    );
+  end if;
+end;
+$$;
+
+-- For moderators: what was reported and not looked at yet
+create or replace function public.chat_reports()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_mod(auth.uid()) then
+    raise exception 'Not a moderator' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(jsonb_agg(g.line order by g.newest desc), '[]')
+    from (
+      select max(r.reported_at) as newest, public.chat_person(r.person)
+        || jsonb_build_object(
+          'id', r.message,
+          'words', min(r.words),
+          'everyone', bool_or(r.everyone),
+          'reasons', jsonb_agg(distinct r.reason),
+          'count', count(*),
+          'at', round(extract(epoch from max(r.reported_at)) * 1000),
+          'muted', exists (
+            select 1 from public.mutes m
+            where m.user_id = r.person and m.until > now()
+          )
+        ) as line
+      from public.message_reports r
+      where r.settled_at is null
+      group by r.message, r.person
+      order by newest desc
+      limit 50
+    ) g
+  );
+end;
+$$;
+
+-- A moderator looked at it and it is fine. One that reports hid is back.
+create or replace function public.chat_settle(message bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_mod(auth.uid()) then
+    raise exception 'Not a moderator' using errcode = '42501';
+  end if;
+  update public.message_reports r set settled_at = now()
+  where r.message = chat_settle.message and r.settled_at is null;
+  perform public.lock_room('');
+  update public.messages m
+  set gone = null, rev = nextval('public.message_rev')
+  where m.id = chat_settle.message and m.gone = 'reports';
+end;
+$$;
+
+-- A moderator keeps someone from writing in the room of everyone: for so many
+-- hours, without a number for good, and with 0 no longer.
+create or replace function public.chat_mute(wanted text, hours int)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  them uuid;
+begin
+  if not public.is_mod(me) then
+    raise exception 'Not a moderator' using errcode = '42501';
+  end if;
+  select p.user_id into them from public.people p
+  where p.username = lower(wanted) and not p.mod;
+  if them is null then
+    raise exception 'chat:mod' using errcode = '22023';
+  end if;
+  if hours <= 0 then
+    delete from public.mutes m where m.user_id = them;
+    return;
+  end if;
+  insert into public.mutes as m (user_id, until, muted_by)
+  values (
+    them,
+    coalesce(now() + least(hours, 87600) * interval '1 hour', 'infinity'),
+    me
+  )
+  on conflict (user_id) do update
+  set until = excluded.until, muted_by = me, muted_at = now();
+end;
+$$;
+
+-- Makes someone a moderator, or no longer:
+--   select public.make_mod('someone', true);
+-- Only from the SQL Editor; the app can't.
+create or replace function public.make_mod(wanted text, is_one boolean)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+begin
+  update public.people p set mod = coalesce(is_one, false)
+  where p.username = lower(wanted);
+  if not found then
+    raise exception 'Nobody is called %', wanted using errcode = 'P0002';
+  end if;
+  return lower(wanted) || case when is_one then ' is a moderator' else ' is no moderator' end;
+end;
+$$;
+
+revoke all on function public.room_of(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.lock_room(text) from public, anon, authenticated;
+revoke all on function public.is_mod(uuid) from public, anon, authenticated;
+revoke all on function public.are_friends(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.chat_refusal(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.chat_person(uuid)
+  from public, anon, authenticated;
+revoke all on function public.chat_tidy() from public, anon, authenticated;
+revoke all on function public.make_mod(text, boolean)
+  from public, anon, authenticated;
+revoke all on function public.chat(text, bigint, bigint) from public, anon;
+revoke all on function public.chat_send(text, text) from public, anon;
+revoke all on function public.chat_remove(bigint) from public, anon;
+revoke all on function public.chat_read(text, bigint) from public, anon;
+revoke all on function public.my_chats() from public, anon;
+revoke all on function public.chat_report(bigint, text) from public, anon;
+revoke all on function public.chat_reports() from public, anon;
+revoke all on function public.chat_settle(bigint) from public, anon;
+revoke all on function public.chat_mute(text, int) from public, anon;
+grant execute on function public.chat(text, bigint, bigint) to authenticated;
+grant execute on function public.chat_send(text, text) to authenticated;
+grant execute on function public.chat_remove(bigint) to authenticated;
+grant execute on function public.chat_read(text, bigint) to authenticated;
+grant execute on function public.my_chats() to authenticated;
+grant execute on function public.chat_report(bigint, text) to authenticated;
+grant execute on function public.chat_reports() to authenticated;
+grant execute on function public.chat_settle(bigint) to authenticated;
+grant execute on function public.chat_mute(text, int) to authenticated;

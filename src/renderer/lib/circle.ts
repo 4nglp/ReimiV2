@@ -28,6 +28,9 @@ export const circle = createSignal<{ user: string; people: Known[] } | null>(
   null,
 );
 
+/** Another one when someone was blocked, or no longer is */
+export const blockChanges = createSignal(0);
+
 export const isFriend = ({ follows, followed }: Known) => follows && followed;
 
 /** What someone is to whoever uses the app */
@@ -150,6 +153,7 @@ export async function block(username: string, blocks: boolean) {
       people: now.people.filter((one) => one.username !== username),
     });
   }
+  blockChanges.set(blockChanges.get() + 1);
   // What was loaded before isn't so any more.
   [`person:${username}`, 'blocks'].forEach((key) => forget(key));
   await asking;

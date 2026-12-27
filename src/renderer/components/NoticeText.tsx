@@ -6,7 +6,7 @@ import { Notice } from '../lib/store';
 
 /** A picture and two lines, in an alert and in the bell's list */
 export default function NoticeText({ notice }: { notice: Notice }) {
-  const { title, text, path, coverURL = '', username } = notice;
+  const { kind, title, text, path, coverURL = '', username } = notice;
   const posterOf = usePosters();
   // Their own pictures are long, so they aren't kept with it.
   const person = username
@@ -14,7 +14,7 @@ export default function NoticeText({ notice }: { notice: Notice }) {
     : undefined;
   return (
     <>
-      {username ? (
+      {username || kind === 'report' ? (
         <Avatar
           src={person?.picture}
           name={title}

@@ -12,6 +12,7 @@ import { hasCloud } from '../lib/cloud';
 import { useGiven } from '../lib/given';
 import { downloadQueue, downloads, favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
+import { useUnread } from '../lib/chat';
 import { useNewCount } from '../lib/news';
 import { around } from '../lib/presence';
 import { online } from '../lib/online';
@@ -156,6 +157,7 @@ export default function SideBar() {
   const isOnline = online.use();
   const here = around.use().size;
   const fresh = useNewCount();
+  const unread = useUnread();
   const peopleNote = fresh ? `${fresh} new` : here > 0 && `${here} online`;
   const saved = Object.values(downloads.use()).length;
   let note: ReactNode = isOnline ? undefined : saved;
@@ -185,6 +187,11 @@ export default function SideBar() {
           {hasCloud && isOnline && (
             <Item to="/people" note={peopleNote}>
               People
+            </Item>
+          )}
+          {hasCloud && isOnline && (
+            <Item to="/chat" note={unread > 0 && `${unread} new`}>
+              Chat
             </Item>
           )}
           {!isOnline && toDownloads}

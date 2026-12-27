@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import createSignal from '../../lib/signal';
 
 const STAYS = 7000;
@@ -29,6 +30,8 @@ export const hush = () => message.set(null);
 export default function Toast() {
   const shown = message.use();
   const [held, setHeld] = useState(false);
+  // Over the field that one writes in
+  const isHigh = useLocation().pathname.startsWith('/chat');
 
   useEffect(() => setHeld(false), [shown]);
   useEffect(() => {
@@ -46,7 +49,7 @@ export default function Toast() {
       data-toast
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
-      className={`rise-in float fixed inset-x-0 bottom-6 z-50 mx-auto flex h-12 w-fit max-w-[90vw] items-center gap-2 rounded-[14px] ps-4 text-[15px] ${action ? 'pe-1.5' : 'pe-4'}`}
+      className={`rise-in float fixed inset-x-0 ${isHigh ? 'bottom-28' : 'bottom-6'} z-50 mx-auto flex h-12 w-fit max-w-[90vw] items-center gap-2 rounded-[14px] ps-4 text-[15px] ${action ? 'pe-1.5' : 'pe-4'}`}
     >
       <bdi className="truncate">{text}</bdi>
       {action && (

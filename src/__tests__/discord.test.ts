@@ -1,5 +1,9 @@
-import { toActivity } from '../renderer/lib/discord';
-import { personPresence, profilePresence } from '../renderer/lib/me';
+import { screenAt, toActivity } from '../renderer/lib/discord';
+import {
+  chatPresence,
+  personPresence,
+  profilePresence,
+} from '../renderer/lib/me';
 
 jest.mock('../renderer/lib/changes', () => ({ version: '1.2.3' }));
 
@@ -66,4 +70,22 @@ test("someone else's profile says whose it is", () => {
     personPresence({ ...one, picture: 'data:,', pictureURL: 'https://a/f' })
       .coverURL,
   ).toBe('https://a/f');
+});
+
+test('the chat says whether it is with everyone or a friend', () => {
+  expect(screenAt('/chat', '', [])).toMatchObject({
+    title: 'In the global chat',
+    label: 'Talking with everyone',
+  });
+  // Until it is known that they are friends, and for the reports
+  expect(screenAt('/chat/odlan', '', [])?.title).toBe('In the chat');
+  expect(screenAt('/chat/-/reports', '', [])?.title).toBe('In the chat');
+  const friend = { username: 'odlan', name: 'Odlan', picture: 'data:,' };
+  expect(
+    toActivity(chatPresence({ ...friend, pictureURL: 'https://a/f' }), 0),
+  ).toMatchObject({
+    details: 'Talking to Odlan',
+    state: '@odlan',
+    assets: { large_image: 'https://a/f' },
+  });
 });

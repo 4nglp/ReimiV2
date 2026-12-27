@@ -122,8 +122,9 @@ export default function Bell() {
             </ul>
           ) : (
             <p className="px-3 pb-3 pt-1 text-sm leading-6 text-muted">
-              Nothing yet. Friends who come online, what they recommend, and new
-              chapters and episodes of your library show up here.
+              Nothing yet. Friends who come online or write to you, what they
+              recommend, and new chapters and episodes of your library show up
+              here.
             </p>
           )}
         </div>

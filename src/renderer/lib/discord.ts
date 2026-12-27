@@ -100,6 +100,12 @@ export function screenAt(
   if (first === 'profile') return browsing('On the profile');
   // Someone's profile says whose it is once it is there.
   if (first === 'people') return browsing('Finding people');
+  if (first === 'chat') {
+    // One with a friend says who it is once it is there.
+    return second
+      ? browsing('In the chat')
+      : browsing('In the global chat', 'Talking with everyone');
+  }
   if (first === 'settings') return browsing('In the settings');
   const anime = isAnimeSource(first);
   const source = anime ? animeSources[first] : mangaSources[first]?.name;

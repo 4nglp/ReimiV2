@@ -121,6 +121,16 @@ export default function Settings() {
             onChange={(notifyOnline) => change({ notifyOnline })}
           />
         </Setting>
+        <Setting
+          title="Messages from friends"
+          hint="Not what is said in the chat of everyone."
+        >
+          <Switch
+            label="Messages from friends"
+            on={settings.notifyMessages}
+            onChange={(notifyMessages) => change({ notifyMessages })}
+          />
+        </Setting>
       </Section>
 
       <AniList />
@@ -128,7 +138,7 @@ export default function Settings() {
       <Section title="Discord" logo={DiscordLogo}>
         <Setting
           title="Show on your profile"
-          hint="Friends see what you watch, read and browse, with a button that opens it in their Reimi."
+          hint="Friends see what you watch, read and browse, and who you chat with. A button opens titles in their Reimi."
         >
           <Switch
             label="Show on your profile"

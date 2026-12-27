@@ -20,7 +20,14 @@ import Row from '../components/ui/Row';
 import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
 import useDetails from '../components/useDetails';
-import { RECENT, circle, inCircle, lookAround, useFans } from '../lib/circle';
+import {
+  RECENT,
+  circle,
+  inCircle,
+  isFriend,
+  lookAround,
+  useFans,
+} from '../lib/circle';
 import useDiscord from '../lib/discord';
 import { personPresence, sinceText } from '../lib/me';
 import { AniListStats, Entry, usePerson } from '../lib/people';
@@ -223,6 +230,14 @@ export default function Person() {
                   person={person}
                   onReport={() => setReporting(true)}
                 />
+                {known && isFriend(known) && (
+                  <Link
+                    to={`/chat/${person.username}`}
+                    className="btn btn-quiet"
+                  >
+                    Message
+                  </Link>
+                )}
                 <FollowButton person={person} />
               </>
             )
