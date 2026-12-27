@@ -223,12 +223,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
     <div className="px-8 pb-16 pt-6">
       {whole && !query && <Continue />}
       {whole && !query && <NewInLibrary />}
-      {whole && !query && isOnline && (
-        <>
-          <OnlineNow />
-          <Tips />
-        </>
-      )}
+      {whole && !query && isOnline && <OnlineNow />}
       {whole && !query && all.length > 0 && <Showcase series={latest} />}
       {categoryName && <CategoryHeader name={categoryName} items={latestIn} />}
 
@@ -380,6 +375,11 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
             ))}
           </ul>
         </section>
+      )}
+      {whole && !query && isOnline && (
+        <div className="mt-14 empty:hidden">
+          <Tips />
+        </div>
       )}
       {titleMenu}
 
