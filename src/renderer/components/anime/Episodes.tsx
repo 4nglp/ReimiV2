@@ -4,6 +4,7 @@ import useMarks, { OnMark } from '../ui/useMarks';
 import Segmented from '../ui/Segmented';
 import { MoreIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
+import { Fan } from '../../lib/circle';
 import { Watching, prefs } from '../../lib/store';
 import {
   countEpisodes,
@@ -29,6 +30,7 @@ export default function Episodes({
   series,
   names = {},
   saved,
+  fansAt,
   onMark,
 }: {
   eps: Ep[];
@@ -40,6 +42,8 @@ export default function Episodes({
   /** Known names, by episode number */
   names?: Record<string, string>;
   saved?: Watching;
+  /** Those one follows who are on an episode, by its label */
+  fansAt: (label: string) => Fan[];
   onMark: OnMark;
 }) {
   const { episodeOrder } = prefs.use();
@@ -216,6 +220,7 @@ export default function Episodes({
                   posterURL={ep.coverURL}
                   episode={names[ep.number]}
                   badge={badgeOf(ep.key)}
+                  fans={fansAt(ep.label)}
                   wide
                   watched={watched.has(ep.key)}
                   share={

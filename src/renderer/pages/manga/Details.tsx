@@ -4,6 +4,7 @@ import Chapters from '../../components/manga/Chapters';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError, Message } from '../../components/ui/States';
 import { catchUpManga } from '../../lib/catchUp';
+import { usePartFans } from '../../lib/circle';
 import { readNext } from '../../lib/continue';
 import { inOrder, upNextIn } from '../../lib/downloads';
 import { useLoad } from '../../lib/load';
@@ -59,6 +60,7 @@ function Loaded({
   const saved = progress.use()[key];
   const base = `/${source}/read/${encodeURIComponent(manga)}`;
   const path = `/${source}/manga/${manga}`;
+  const fansAt = usePartFans(path, details.title, details.altTitle);
 
   // Another cover or name, chapters that came out since
   useEffect(() => {
@@ -122,6 +124,7 @@ function Loaded({
           base={base}
           saved={saved}
           novel={mangaSources[source].novel}
+          fansAt={fansAt}
           onMark={(chapters, on) => markChapters(key, details, chapters, on)}
         />
       )}

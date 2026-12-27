@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import Still from './Still';
+import { FansHere } from '../profile/Fans';
 import Cover from '../ui/Cover';
+import { Fan } from '../../lib/circle';
 import { usePosters } from '../../lib/posters';
 import { safeDecode } from '../../lib/text';
 import { Opening } from '../../types';
@@ -21,6 +23,8 @@ type EpisodeCardProps = {
   watched?: boolean;
   /** How much of it was watched, from 0 to 1 */
   share?: number;
+  /** Those one follows who are on it */
+  fans?: Fan[];
 };
 
 export default function EpisodeCard({
@@ -34,6 +38,7 @@ export default function EpisodeCard({
   wide = false,
   watched = false,
   share = 0,
+  fans = [],
 }: EpisodeCardProps) {
   const posterOf = usePosters();
   const shape = `${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full [&_img]:group-hover:scale-105 ${watched ? 'opacity-50' : ''}`;
@@ -60,6 +65,7 @@ export default function EpisodeCard({
             {badge}
           </span>
         )}
+        <FansHere fans={fans} className="absolute end-2 top-2" />
         {share > 0 && (
           <span
             aria-hidden

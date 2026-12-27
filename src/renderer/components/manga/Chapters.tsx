@@ -8,9 +8,11 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import useMarks, { OnMark } from '../ui/useMarks';
 import DownloadMenu from './DownloadMenu';
+import { FansHere } from '../profile/Fans';
 import { sayUndo } from '../ui/Toast';
 import Segmented from '../ui/Segmented';
 import { CloseIcon, MoreIcon } from '../ui/icons';
+import { Fan } from '../../lib/circle';
 import { readNext } from '../../lib/continue';
 import {
   DownloadState,
@@ -74,6 +76,7 @@ function ChapterRow({
   target,
   picked,
   download: kept,
+  fans,
   handlers,
 }: {
   row: Row;
@@ -88,6 +91,8 @@ function ChapterRow({
   picked: boolean;
   /** Whether it can be read offline, or will be */
   download?: string;
+  /** Those one follows who are on this one */
+  fans: Fan[];
   handlers: HTMLAttributes<HTMLLIElement>;
 }) {
   let state = null;
@@ -124,6 +129,7 @@ function ChapterRow({
             <Found text={chapterLabel(row.title)} term={term} />
           </span>
           {state}
+          <FansHere fans={fans} />
         </span>
         <span
           className={`truncate text-center ${ARABIC.test(row.name ?? '') ? 'text-sm leading-8' : ''}`}
@@ -146,6 +152,7 @@ export default function Chapters({
   base,
   saved,
   novel = false,
+  fansAt,
   onMark,
 }: {
   /** `<source>/<manga>` */
@@ -155,6 +162,8 @@ export default function Chapters({
   saved?: Progress;
   /** Has no pages, so it says how much of a chapter is read */
   novel?: boolean;
+  /** Those one follows who are on a chapter, by its label */
+  fansAt: (label: string) => Fan[];
   onMark: OnMark;
 }) {
   const { states, share } = useDownloadStates(id);
@@ -452,6 +461,7 @@ export default function Chapters({
               }
               picked={isPicked(row.key)}
               download={downloadOf(row.key)}
+              fans={fansAt(chapterLabel(row.title))}
               handlers={rowProps(row.key)}
               term={term}
               target={!!term && i === 0}

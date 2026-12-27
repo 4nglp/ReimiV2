@@ -36,6 +36,42 @@ export default function Fans({ fans }: { fans: Fan[] }) {
   );
 }
 
+/** On a chapter or an episode: those who are at it */
+export function FansHere({
+  fans,
+  className = '',
+}: {
+  fans: Fan[];
+  className?: string;
+}) {
+  if (!fans.length) return null;
+  const names = fans.map(({ name }) => name).join(', ');
+  const text = `${names} ${fans.length > 1 ? 'are' : 'is'} here`;
+  const more = fans.length - MOST;
+  return (
+    <span
+      role="img"
+      aria-label={text}
+      title={text}
+      className={`flex shrink-0 items-center ps-0.5 ${className}`}
+    >
+      {fans.slice(0, MOST).map(({ username, name, picture }) => (
+        <Avatar
+          key={username}
+          src={picture}
+          name={name}
+          className="-me-1.5 h-6 w-6 !rounded-full !bg-line ring-2 ring-black last:me-0 [&_bdi]:-mx-2 [&_bdi]:text-[11px]"
+        />
+      ))}
+      {more > 0 && (
+        <span className="ms-2.5 text-xs font-semibold tabular-nums">
+          +{more}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const MOST_NAMED = 4;
 
 /** On its page: who they are and how far, each a way to their profile */

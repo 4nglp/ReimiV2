@@ -198,6 +198,8 @@ export type Fan = {
   friend: boolean;
   /** "Episode 5", or nothing where it is only a favorite */
   note: string;
+  /** The page of it that they have */
+  path: string;
 };
 
 type Kind = 'anime' | 'novel' | 'manga';
@@ -227,6 +229,7 @@ export function fansByTitle(people: Known[]) {
           picture,
           friend: isFriend(person),
           note,
+          path,
         };
         [path, nameKey(kindAt(path), title)].filter(Boolean).forEach((key) => {
           const there = all.get(key) ?? [];
@@ -263,4 +266,30 @@ export function useFans() {
       (a, b) => Number(b.friend) - Number(a.friend),
     );
   };
+}
+
+/** "Chapter 07" and "Chapter 7: Home" are the same one, on any site. */
+export function partKey(label: string) {
+  const number = label.match(/^(?:chapter|episode)\s+(\d+(?:\.\d+)?)/i)?.[1];
+  return number ? String(Number(number)) : label.trim().toLowerCase();
+}
+
+/** By the chapter or episode that they are on */
+export function fansByPart(fans: Fan[], path: string) {
+  const all = new Map<string, Fan[]>();
+  const page = entryAt(path);
+  fans.forEach((fan) => {
+    // Of a series in seasons, theirs isn't known.
+    const inSeasons = fan.path.startsWith('/animerco/animes/');
+    if (!fan.note || (inSeasons && fan.path !== page)) return;
+    const key = partKey(fan.note);
+    all.set(key, [...(all.get(key) ?? []), fan]);
+  });
+  return all;
+}
+
+/** On the page of a title: who is on a chapter or episode of it */
+export function usePartFans(path: string, ...titles: (string | undefined)[]) {
+  const parts = fansByPart(useFans()(path, ...titles), path);
+  return (label: string) => parts.get(partKey(label)) ?? [];
 }

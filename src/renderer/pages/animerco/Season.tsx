@@ -8,6 +8,7 @@ import { Ep } from '../../ext/animerco/types';
 import { anilistPage } from '../../lib/anilist';
 import { nextEpisode } from '../../lib/anilistAnime';
 import { catchUpAnime } from '../../lib/catchUp';
+import { usePartFans } from '../../lib/circle';
 import { useLoad } from '../../lib/load';
 import { markEpisodes, syncEpisodes } from '../../lib/marks';
 import { Watching, watching } from '../../lib/store';
@@ -150,6 +151,7 @@ export function SeasonPage({
   );
 
   const key = data?.key ?? '';
+  const fansAt = usePartFans(safeDecode(pathname), data?.title, data?.altTitle);
   // Episodes that came out since, and gaps from before
   useEffect(() => {
     if (!data) return;
@@ -212,6 +214,7 @@ export function SeasonPage({
           series={pathname}
           names={data.names}
           saved={saved}
+          fansAt={fansAt}
           onMark={(picked, on) => markEpisodes(key, data, picked, on)}
         />
       )}

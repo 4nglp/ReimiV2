@@ -1,8 +1,10 @@
 import {
   circle,
+  fansByPart,
   fansByTitle,
   follow,
   lookAround,
+  partKey,
   relationOf,
 } from '../renderer/lib/circle';
 import { CloudError } from '../renderer/lib/cloud';
@@ -154,4 +156,34 @@ test('a title is known by its page and by its name, friends first', () => {
   expect(all.get('anime|frieren')).toHaveLength(2);
   // Its manga is another thing.
   expect(all.get('manga|frieren')).toBeUndefined();
+});
+
+test('who is on which chapter or episode', () => {
+  expect(partKey('Chapter 07')).toBe(partKey('Chapter 7: Home'));
+  expect(partKey('Episode 7 (final)')).toBe('7');
+  expect(partKey('Chapter 10.5')).toBe('10.5');
+  expect(partKey('Chapter 7')).not.toBe(partKey('Special 7'));
+
+  const fan = (username: string, note: string, path = episode.path) => ({
+    username,
+    name: username,
+    friend: true,
+    note,
+    path,
+  });
+  const here = (path: string) =>
+    [
+      ...fansByPart(
+        [
+          fan('one', 'Episode 5'),
+          fan('two', 'Episode 05', '/shahiid/seasons/f'),
+          fan('only_a_heart', ''),
+          // Of which season isn't known.
+          fan('series', 'Episode 5', '/animerco/animes/f'),
+        ],
+        path,
+      ),
+    ].map(([key, fans]) => [key, fans.map(({ username }) => username)]);
+  expect(here('/anizone/seasons/f1')).toEqual([['5', ['one', 'two']]]);
+  expect(here('/animerco/animes/f')).toEqual([['5', ['one', 'two', 'series']]]);
 });
