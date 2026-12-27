@@ -40,8 +40,9 @@ export default function Dialog({
       }}
       className={`sheet m-auto w-[calc(100%-48px)] overflow-hidden rounded-2xl border border-ink/10 bg-surface p-0 text-ink shadow-[0_30px_80px_rgb(0_0_0/0.7)] ${wide ? 'max-w-[760px]' : 'max-w-md'}`}
     >
-      <div className="p-6">
-        <div className="mb-4 flex items-start justify-between gap-4">
+      {/* What doesn't fit the window scrolls, below the title. */}
+      <div className="flex max-h-[calc(100vh-48px)] flex-col">
+        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-4 pt-6">
           <h2 id={titleId} className="text-xl font-bold leading-8">
             {title}
           </h2>
@@ -55,7 +56,9 @@ export default function Dialog({
             <CloseIcon aria-hidden className="h-4 w-4" />
           </button>
         </div>
-        {children}
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-6 pb-6">
+          {children}
+        </div>
       </div>
     </dialog>
   );
