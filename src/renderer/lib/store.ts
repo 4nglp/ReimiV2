@@ -598,6 +598,27 @@ export const anilistMatches = createStore<Record<string, Match>>(
       : {},
 );
 
+type Ranked = Record<
+  string,
+  {
+    at: number;
+    /** An `AnimeResult` */
+    result: {
+      to: string;
+      title: string;
+      posterURL: string;
+      note: string;
+    } | null;
+  }
+>;
+
+/** Where the titles that AniList ranks are on a site, `null` if nowhere */
+export const ranked = createStore<Ranked>('ranked anime', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Ranked)
+    : {},
+);
+
 /** The same for anime, by MyAnimeList number or movie title */
 export const animeMatches = createStore<
   Record<string, { at: number; media: AniListAnime | null }>

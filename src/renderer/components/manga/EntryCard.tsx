@@ -39,7 +39,7 @@ function QuickLink({
  * A series by its cover, with its newest chapter under it. Pointing at the
  * cover brings up the chapters to go straight into.
  */
-function EntryCard({
+export function EntryCard({
   entry,
   source,
   fans,

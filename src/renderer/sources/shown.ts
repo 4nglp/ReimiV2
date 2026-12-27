@@ -44,6 +44,8 @@ export const sourceGroups: { kind: SourceKind; sources: SourceItem[] }[] = [
 export const sections = [
   { id: 'banner', name: 'Banner' },
   { id: 'continue', name: 'Continue' },
+  { id: 'trending', name: 'Trending now' },
+  { id: 'popular', name: 'Popular of all time' },
   { id: 'genres', name: 'Genres' },
   { id: 'latest', name: 'Latest' },
 ];

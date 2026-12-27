@@ -32,6 +32,9 @@ export type MangaSource = {
   novel?: boolean;
   pinned: () => Promise<MangaEntry[]>;
   latest: (page: number) => Promise<MangaEntry[]>;
+  /** Read the most now, and ever, where the site says it */
+  trending?: () => Promise<MangaEntry[]>;
+  popular?: () => Promise<MangaEntry[]>;
   /** By what the site calls it, see `genres.ts` */
   genre?: (names: string[], page: number) => Promise<MangaEntry[]>;
   details: (manga: string) => Promise<MangaDetails>;
@@ -68,6 +71,8 @@ const sites: Record<string, MangaSource> = {
     anilist: true,
     pinned: asq.getPinnedEntries,
     latest: asq.getEntries3asq,
+    trending: asq.getTrending,
+    popular: asq.getPopular,
     genre: ([name], page) => asq.getGenre(name, page),
     details: asq.getDetails3asq,
     chapter: asq.getChapter,
@@ -78,6 +83,7 @@ const sites: Record<string, MangaSource> = {
     anilist: true,
     pinned: despair.getPinnedEntries,
     latest: despair.getLatestUpdates,
+    popular: despair.getMostRead,
     genre: ([name], page) => despair.getGenre(name, page),
     details: despair.getDetailsDespair,
     chapter: despair.getChapter,
@@ -88,6 +94,8 @@ const sites: Record<string, MangaSource> = {
     anilist: true,
     pinned: atsumaru.getPopular,
     latest: atsumaru.getLatest,
+    trending: atsumaru.getTrending,
+    popular: atsumaru.getMostRead,
     genre: ([name], page) => atsumaru.getGenre(name, page),
     details: atsumaru.getDetails,
     chapter: atsumaru.getChapter,
@@ -98,6 +106,7 @@ const sites: Record<string, MangaSource> = {
     novel: true,
     pinned: despair.getPopularNovels,
     latest: despair.getLatestNovels,
+    popular: despair.getMostReadNovels,
     genre: ([name], page) => despair.getGenreOfNovels(name, page),
     details: despair.getNovel,
     chapter: despair.getNovelChapter,
@@ -108,6 +117,8 @@ const sites: Record<string, MangaSource> = {
     novel: true,
     pinned: kolnovel.getPopular,
     latest: kolnovel.getLatest,
+    trending: kolnovel.getTrending,
+    popular: kolnovel.getMostRead,
     genre: kolnovel.getGenre,
     details: kolnovel.getDetails,
     chapters: kolnovel.getChapters,
@@ -131,6 +142,10 @@ const inEnglish = (site: MangaSource): MangaSource => ({
   ...site,
   pinned: async () => (await site.pinned()).map(englishEntry),
   latest: async (page) => (await site.latest(page)).map(englishEntry),
+  trending:
+    site.trending && (async () => (await site.trending!()).map(englishEntry)),
+  popular:
+    site.popular && (async () => (await site.popular!()).map(englishEntry)),
   genre:
     site.genre &&
     (async (names, page) => (await site.genre!(names, page)).map(englishEntry)),
@@ -168,6 +183,14 @@ const withAniList = (site: MangaSource): MangaSource => ({
   },
   latest: async (page) =>
     (await site.latest(page)).map((entry) => withAniListEntry(entry, null)),
+  trending:
+    site.trending &&
+    (async () =>
+      (await site.trending!()).map((entry) => withAniListEntry(entry, null))),
+  popular:
+    site.popular &&
+    (async () =>
+      (await site.popular!()).map((entry) => withAniListEntry(entry, null))),
   genre:
     site.genre &&
     (async (names, page) =>

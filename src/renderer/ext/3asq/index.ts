@@ -7,6 +7,7 @@ import {
 } from '../../types';
 
 const baseURL = 'https://3asq.online/';
+const MAX_RANKED = 24;
 const parser = new DOMParser();
 const parseHTML = (html: string) => parser.parseFromString(html, 'text/html');
 
@@ -83,6 +84,14 @@ export async function getGenre(genre: string, page = 1): Promise<MangaEntry[]> {
   if (!res.ok) throw new Error(`${address} responded with ${res.status}`);
   return entriesIn(parseHTML(await res.text()));
 }
+
+const ranking = (order: string) => async () =>
+  entriesIn(await fetchPage(`${baseURL}manga/?m_orderby=${order}`)).slice(
+    0,
+    MAX_RANKED,
+  );
+export const getTrending = ranking('trending');
+export const getPopular = ranking('views');
 
 export async function getPinnedEntries(): Promise<MangaEntry[]> {
   const doc = await fetchPage(baseURL);

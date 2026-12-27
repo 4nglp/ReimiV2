@@ -202,6 +202,12 @@ async function popular(shelf: Shelf): Promise<MangaEntry[]> {
     }));
 }
 
+const mostRead = async (shelf: Shelf): Promise<MangaEntry[]> =>
+  [...(await getCatalogue())[shelf]]
+    .sort((a, b) => b.views_count - a.views_count)
+    .slice(0, PER_PAGE)
+    .map(toEntry);
+
 const latest = async (shelf: Shelf, page: number): Promise<MangaEntry[]> =>
   (await getCatalogue())[shelf]
     .slice((page - 1) * PER_PAGE, page * PER_PAGE)
@@ -332,6 +338,8 @@ async function search(shelf: Shelf, query: string): Promise<MangaEntry[]> {
 
 export const getPinnedEntries = () => popular('manga');
 export const getLatestUpdates = (page = 1) => latest('manga', page);
+export const getMostRead = () => mostRead('manga');
+export const getMostReadNovels = () => mostRead('novels');
 export const getGenre = (genre: string, page = 1) =>
   inGenre('manga', genre, page);
 export const getDetailsDespair = (path: string) => details('manga', path);

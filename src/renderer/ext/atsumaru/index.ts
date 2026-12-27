@@ -407,6 +407,27 @@ export async function search(query: string): Promise<MangaEntry[]> {
   return all.map(fromFound);
 }
 
+/** What is read the most today */
+export const getTrending = async (): Promise<MangaEntry[]> =>
+  (
+    await getList('popular', {
+      offset: 0,
+      limit: PER_PAGE,
+      timeframe: 'daily',
+    })
+  ).map(toEntry);
+
+export const getMostRead = async (): Promise<MangaEntry[]> =>
+  (
+    await find({
+      q: '*',
+      query_by: 'title',
+      per_page: PER_PAGE,
+      sort_by: 'views:desc',
+      ...listed(),
+    })
+  ).map(fromFound);
+
 /** `t94` is a tag, `39` a genre. Those that are read the most come first. */
 export async function getGenre(genre: string, page = 1): Promise<MangaEntry[]> {
   const isTag = genre.startsWith('t');

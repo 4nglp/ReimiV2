@@ -4,10 +4,33 @@ import EpisodeCardSkeleton from './EpisodeCardSkeleton';
 import Fans from '../profile/Fans';
 import DetailsButton from '../ui/DetailsButton';
 import useDetails from '../useDetails';
-import { useFans } from '../../lib/circle';
+import { Fan, useFans } from '../../lib/circle';
 import { AnimeResult } from '../../sources/anime';
 
 const grid = 'grid grid-cols-3 gap-x-6 gap-y-8 xl:grid-cols-6';
+
+export function AnimeCard({
+  anime,
+  fans,
+  onAsk,
+}: {
+  anime: AnimeResult;
+  fans: Fan[];
+  onAsk: (e: MouseEvent) => void;
+}) {
+  return (
+    <div className="group/entry relative" onContextMenu={onAsk}>
+      <EpisodeCard
+        to={anime.to}
+        title={anime.title}
+        posterURL={anime.posterURL}
+        episode={anime.note}
+      />
+      <Fans fans={fans} />
+      <DetailsButton title={anime.title} onAsk={onAsk} />
+    </div>
+  );
+}
 
 /** Anime by their covers */
 export default function AnimeGrid({ entries }: { entries: AnimeResult[] }) {
@@ -19,23 +42,12 @@ export default function AnimeGrid({ entries }: { entries: AnimeResult[] }) {
     <>
       <div className={grid}>
         {entries.map((anime) => (
-          <div
+          <AnimeCard
             key={anime.to}
-            className="group/entry relative"
-            onContextMenu={(e) => askAbout(e, anime)}
-          >
-            <EpisodeCard
-              to={anime.to}
-              title={anime.title}
-              posterURL={anime.posterURL}
-              episode={anime.note}
-            />
-            <Fans fans={fansOf(anime.to, anime.title)} />
-            <DetailsButton
-              title={anime.title}
-              onAsk={(e) => askAbout(e, anime)}
-            />
-          </div>
+            anime={anime}
+            fans={fansOf(anime.to, anime.title)}
+            onAsk={(e) => askAbout(e, anime)}
+          />
         ))}
       </div>
       {details}

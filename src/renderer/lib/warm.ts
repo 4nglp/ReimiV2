@@ -1,4 +1,5 @@
 import { load } from './load';
+import { prefs } from './store';
 import {
   getAniZoneFeatured,
   getFeatured,
@@ -32,21 +33,32 @@ const banners: [string, () => Promise<unknown>][] = [
   ['pinned:kolnovel', mangaSources.kolnovel.pinned],
 ];
 
+/** One request each. Those for anime search the site, so they wait. */
+const rankings = Object.entries(mangaSources).flatMap(([id, site]) =>
+  (['trending', 'popular'] as const).flatMap(
+    (ranking): [string, () => Promise<unknown>][] => {
+      const fetcher = site[ranking];
+      return fetcher ? [[`${ranking}:${id}`, fetcher]] : [];
+    },
+  ),
+);
+
 /**
- * Loads the page of every source that is on in the background, once the app is open. One that
- * fails says so on its own page, where it is tried again.
+ * Loads the page of every source that is on in the background, once the app is
+ * open. One that fails says so on its own page, where it is tried again.
  */
 export default async function warmSources() {
   const quietly = ([key, fetcher]: [string, () => Promise<unknown>]) =>
     load(key, fetcher).catch(() => undefined);
   // By "latest:<source>/1" or "pinned:<source>"
   const isWanted = ([key]: [string, unknown]) =>
-    isOn(key.replace(/^\w+:|\/1$/g, ''));
+    isOn(key.replace(/^\w+:|\/1$/g, '')) &&
+    !prefs.get().sectionsOff.includes(key.split(':')[0]);
   await Promise.all(lists.filter(isWanted).map(quietly));
   // One after another, to leave room for the page that is open.
-  await banners
-    .filter(isWanted)
-    .reduce<
-      Promise<unknown>
-    >((before, banner) => before.then(() => quietly(banner)), Promise.resolve());
+  const others = [...banners, ...rankings].filter(isWanted);
+  await others.reduce<Promise<unknown>>(
+    (before, list) => before.then(() => quietly(list)),
+    Promise.resolve(),
+  );
 }

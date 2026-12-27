@@ -2,6 +2,7 @@ import ContinueWatching from '../../components/anime/ContinueWatching';
 import LatestEpisodes from '../../components/anime/LatestEpisodes';
 import Genres from '../../components/Genres';
 import NothingShown from '../../components/NothingShown';
+import Rankings from '../../components/Rankings';
 import { useSections } from '../../sources/shown';
 import { BannerSkeleton } from '../../components/banner/Banner';
 import Featured, { Feature } from '../../components/banner/Featured';
@@ -77,6 +78,7 @@ export default function AnimeHome({ source }: { source: AnimeSource }) {
       {has('banner') && !data && !error && <BannerSkeleton />}
       {has('continue') && <ContinueWatching source={source} />}
       {none && <NothingShown />}
+      <Rankings source={source} />
       <Genres source={source}>
         <LatestEpisodes key={source} source={source} />
       </Genres>

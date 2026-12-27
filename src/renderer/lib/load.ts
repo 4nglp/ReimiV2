@@ -22,7 +22,7 @@ export function peek<T>(key: string): T | undefined {
 }
 
 /** The sources' own pages: their banner and the first page of their list */
-const IS_HOME = /^(pinned|featured):|^latest:[^/]+\/1$/;
+const IS_HOME = /^(pinned|featured|trending|popular):|^latest:[^/]+\/1$/;
 const kept = new Map(Object.entries(homes.get()));
 
 export function remember(key: string, value: unknown) {
@@ -46,6 +46,8 @@ export function forgetLists(source: string) {
   const isList = (key: string) =>
     [
       `pinned:${source}`,
+      `trending:${source}`,
+      `popular:${source}`,
       `latest:${source}/`,
       `genre:${source}/`,
       `search:${source}:`,

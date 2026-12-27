@@ -463,6 +463,45 @@ export async function findPopular<T extends Listed>(
   return found;
 }
 
+export type RankedMedia = Pick<
+  Media,
+  'id' | 'title' | 'synonyms' | 'episodes' | 'seasonYear' | 'startDate'
+>;
+
+const RANKED = 24;
+
+/** Those watched the most at the moment, and ever, in one request */
+export async function rankAnime() {
+  const listOf = (name: string, sort: string) =>
+    `${name}: Page(page: 1, perPage: ${RANKED}) { media(type: ANIME, sort: ${sort}, isAdult: false, format_not: MUSIC, status_not: NOT_YET_RELEASED) { id title { romaji english } synonyms episodes seasonYear startDate { year } } }`;
+  type List = { media: RankedMedia[] };
+  const { trending, popular } = await askAniList<{
+    trending: List;
+    popular: List;
+  }>(
+    `query { ${listOf('trending', 'TRENDING_DESC')} ${listOf('popular', 'POPULARITY_DESC')} }`,
+    {},
+  );
+  return { trending: trending.media, popular: popular.media };
+}
+
+/** Whether a site means it by that name, and the year where it says one */
+export const isSameAnime = (
+  title: string,
+  year: number | undefined,
+  media: Omit<RankedMedia, 'id'>,
+) => !!pickDated({ title, year, eps: [] }, [media]);
+
+/** "Jujutsu Kaisen 2nd Season" -> "Jujutsu Kaisen", for each of its names */
+export const withoutSeason = (media: RankedMedia) =>
+  [media.title.romaji, media.title.english].flatMap((name) => {
+    let rest = name ?? '';
+    while (LATER.test(rest)) rest = rest.replace(LATER, '');
+    return rest && rest !== name
+      ? { ...media, title: { romaji: rest }, synonyms: [] }
+      : [];
+  });
+
 /** "One Piece Movie 13 : Gold" -> "One Piece: Gold" */
 const withoutNumber = (name: string) =>
   name

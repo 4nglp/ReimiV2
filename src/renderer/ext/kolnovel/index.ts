@@ -322,9 +322,11 @@ export const getChapters = async (path: string): Promise<ChapterLink[]> =>
  * The most read ones, then those read most this week, both from the home page.
  * The site's own list of popular ones is another one every time it is asked.
  */
-async function mostRead(): Promise<MangaEntry[]> {
+async function mostRead(
+  rankings = ['novel-rankings', 'secondary-discovery'],
+): Promise<MangaEntry[]> {
   const home = await page('');
-  const cards = ['novel-rankings', 'secondary-discovery'].flatMap((name) =>
+  const cards = rankings.flatMap((name) =>
     [...home.querySelectorAll(`[data-home-section="${name}"] ${LINK}`)].flatMap(
       (link) => {
         let card = link.parentElement;
@@ -335,12 +337,18 @@ async function mostRead(): Promise<MangaEntry[]> {
   );
   const entries = cards.map(toEntry).filter(({ path }) => path);
   const once = new Map(entries.map((entry) => [entry.path, entry]));
-  return once.size ? [...once.values()] : list('series/?order=popular');
+  return [...once.values()];
 }
+
+export const getTrending = () => mostRead(['secondary-discovery']);
+export const getMostRead = () => mostRead(['novel-rankings']);
 
 /** Their English names are only on their own pages, so those are asked */
 export async function getPopular(): Promise<MangaEntry[]> {
-  const entries = (await mostRead()).slice(0, MAX_PINNED);
+  const ranked = await mostRead();
+  const entries = (
+    ranked.length ? ranked : await list('series/?order=popular')
+  ).slice(0, MAX_PINNED);
   const found = await Promise.allSettled(
     entries.map(({ path }) => getDetails(path)),
   );

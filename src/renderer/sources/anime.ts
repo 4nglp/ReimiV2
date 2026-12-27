@@ -15,6 +15,7 @@ import { normalize } from '../lib/anilist';
 import { Artwork, findArtwork, namesFrom } from '../lib/artwork';
 import { englishGenre, englishStatus, latin } from '../lib/english';
 import { load, markIncomplete } from '../lib/load';
+import { Ranking, getRanked } from '../lib/rankedAnime';
 import { englishSeason, episodeLabel, safeDecode } from '../lib/text';
 import {
   lulustreamVideo,
@@ -710,6 +711,9 @@ export const findAnime = (
     });
     return results.sort((a, b) => rank(a) - rank(b));
   });
+
+export const getRanking = (source: AnimeSource, ranking: Ranking) =>
+  getRanked(source, ranking, (query) => findAnime(source, query));
 
 /** A picture of an episode of Shahiid, which has none: ani.zip's, or a frame */
 export async function findStill(episode: string) {
