@@ -39,6 +39,11 @@ type Size = { w: number; h: number };
 const DECODE_AHEAD = 2;
 const MAX_ZOOM = 4;
 const COMFORT_WIDTH = 1100;
+/** Of the wheel: the least between two pages, and what a mouse sends at once */
+const TURN_PAUSE = 150;
+const NOTCH = 50;
+/** So long without moving is a new movement */
+const REST = 120;
 
 const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
   { pages, page, fit, forward, end, onTurn, onZoom },
@@ -50,6 +55,8 @@ const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
   const [zoom, setZoom] = useState(1);
   /** The point to hold still while zooming, as fractions of the content */
   const anchor = useRef<{ x: number; y: number; px: number; py: number }>();
+  /** When it last turned the page, and when it last moved at all */
+  const wheel = useRef({ turned: -Infinity, last: -Infinity });
   const drag = useRef<{ x: number; y: number; moved: boolean }>();
 
   useLayoutEffect(() => {
@@ -108,13 +115,33 @@ const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
     zoom: (direction) => (direction ? zoomBy(direction) : setZoom(1)),
   }));
 
+  /**
+   * The browser scrolls a page that is larger than the window. One that is in
+   * sight as a whole has nothing to scroll, so there it turns the page, but
+   * never leaves the chapter.
+   */
+  const wheelOn = ({ deltaY, timeStamp }: WheelEvent) => {
+    if (fit !== 'screen' || zoom > 1 || !deltaY) return;
+    const { turned, last } = wheel.current;
+    wheel.current.last = timeStamp;
+    if (timeStamp - turned < TURN_PAUSE) return;
+    // A touchpad goes on for a while after the fingers have left it.
+    if (Math.abs(deltaY) < NOTCH && timeStamp - last < REST) return;
+    const step = deltaY > 0 ? 1 : -1;
+    if (page + step < 1 || page + step > pages.length + 1) return;
+    wheel.current.turned = timeStamp;
+    onTurn(step);
+  };
+
   // React attaches wheel listeners as passive, so preventDefault needs this.
   const onWheel = useRef<(e: WheelEvent) => void>();
   onWheel.current = (e) => {
-    // A fitted page has nothing to scroll, so the wheel zooms it.
-    if (!e.ctrlKey && fit !== 'screen') return;
-    if (page > pages.length) return;
+    if (!e.ctrlKey) {
+      wheelOn(e);
+      return;
+    }
     e.preventDefault();
+    if (page > pages.length) return;
     zoomBy(e.deltaY < 0 ? 1 : -1, { x: e.clientX, y: e.clientY });
   };
   useEffect(() => {
