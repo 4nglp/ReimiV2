@@ -8,6 +8,7 @@ import {
   useRef,
 } from 'react';
 import { PAUSE, directionOf } from '../../lib/novelText';
+import useScrollSpeed, { scrollFactor } from '../../lib/scrollSpeed';
 import { prefs } from '../../lib/store';
 
 export type TextHandle = {
@@ -73,6 +74,7 @@ const TextView = forwardRef<TextHandle, TextViewProps>(function TextView(
   ref,
 ) {
   const scroller = useRef<HTMLDivElement>(null);
+  useScrollSpeed(scroller);
   const article = useRef<HTMLElement>(null);
   const closing = useRef<HTMLDivElement>(null);
   const paragraphs = useRef<HTMLElement[]>([]);
@@ -165,7 +167,7 @@ const TextView = forwardRef<TextHandle, TextViewProps>(function TextView(
   useImperativeHandle(ref, () => ({
     scroll: (direction) => {
       const el = scroller.current!;
-      el.scrollTop += direction * el.clientHeight * 0.2;
+      el.scrollTop += direction * el.clientHeight * 0.2 * scrollFactor();
     },
     turn: (direction) => {
       const el = scroller.current!;

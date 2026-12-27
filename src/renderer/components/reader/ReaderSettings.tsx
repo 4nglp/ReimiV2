@@ -1,4 +1,5 @@
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
+import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
 import { prefs } from '../../lib/store';
 
 /** The same in both readers */
@@ -43,7 +44,7 @@ export default function ReaderSettings({
   at: Corner;
   onClose: () => void;
 }) {
-  const { mode, fit, forward } = prefs.use();
+  const { mode, fit, forward, scrollSpeed } = prefs.use();
   return (
     <>
       {/* Or the click that closes the panel would turn the page too */}
@@ -81,6 +82,14 @@ export default function ReaderSettings({
             { value: 'left', label: 'Left' },
             { value: 'right', label: 'Right' },
           ]}
+        />
+        <Choice
+          label="Scroll speed"
+          value={scrollSpeed}
+          onChange={(value) =>
+            prefs.update((all) => ({ ...all, scrollSpeed: value }))
+          }
+          options={SCROLL_SPEEDS}
         />
       </Panel>
     </>

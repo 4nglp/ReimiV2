@@ -280,6 +280,8 @@ export type Prefs = {
   textZoom: number;
   textSpacing: number;
   textWidth: number;
+  /** Of the wheel and the keys, in both readers */
+  scrollSpeed: 'slow' | 'medium' | 'fast';
   fullscreen: boolean;
   /** Whether a downloaded chapter goes once it was read to its end */
   deleteRead: boolean;
@@ -320,6 +322,7 @@ export const defaultPrefs: Prefs = {
   textZoom: 1,
   textSpacing: 2.1,
   textWidth: 760,
+  scrollSpeed: 'medium',
   fullscreen: true,
   deleteRead: false,
   chapterOrder: 'newest',

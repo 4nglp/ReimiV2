@@ -1,5 +1,6 @@
 import { chapterKeys } from './ReaderSettings';
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
+import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
 import { prefs } from '../../lib/store';
 
 const shortcuts: Shortcut[][] = [
@@ -29,7 +30,7 @@ export default function TextSettings({
   at: Corner;
   onClose: () => void;
 }) {
-  const { textSpacing, textWidth } = prefs.use();
+  const { textSpacing, textWidth, scrollSpeed } = prefs.use();
   return (
     <Panel
       at={at}
@@ -60,6 +61,14 @@ export default function TextSettings({
           { value: 760, label: 'Normal' },
           { value: 1000, label: 'Wide' },
         ]}
+      />
+      <Choice
+        label="Scroll speed"
+        value={scrollSpeed}
+        onChange={(value) =>
+          prefs.update((all) => ({ ...all, scrollSpeed: value }))
+        }
+        options={SCROLL_SPEEDS}
       />
     </Panel>
   );

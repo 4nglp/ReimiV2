@@ -10,6 +10,7 @@ import {
 import PageImage from './PageImage';
 import useDragScroll from './useDragScroll';
 import { LoadedPage } from '../../lib/chapterImages';
+import useScrollSpeed, { scrollFactor } from '../../lib/scrollSpeed';
 import { prefs } from '../../lib/store';
 import { ViewHandle, Zoom } from './PagedView';
 
@@ -32,6 +33,7 @@ const StripView = forwardRef<ViewHandle, StripViewProps>(function StripView(
 ) {
   const scroller = useRef<HTMLDivElement>(null);
   useDragScroll(scroller);
+  useScrollSpeed(scroller);
   /** The page last seen by scrolling, to tell jumps apart from scrolling */
   const visible = useRef(0);
   const { stripZoom } = prefs.use();
@@ -102,7 +104,7 @@ const StripView = forwardRef<ViewHandle, StripViewProps>(function StripView(
   useImperativeHandle(ref, () => ({
     scroll: (direction) => {
       const el = scroller.current!;
-      el.scrollTop += direction * el.clientHeight * 0.2;
+      el.scrollTop += direction * el.clientHeight * 0.2 * scrollFactor();
       return true;
     },
     zoom: (direction) =>

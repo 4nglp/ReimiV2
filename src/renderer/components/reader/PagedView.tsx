@@ -10,6 +10,7 @@ import {
 } from 'react';
 import PageImage from './PageImage';
 import { LoadedPage } from '../../lib/chapterImages';
+import useScrollSpeed, { scrollFactor } from '../../lib/scrollSpeed';
 import { Prefs } from '../../lib/store';
 
 export type ViewHandle = {
@@ -50,6 +51,7 @@ const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
   ref,
 ) {
   const stage = useRef<HTMLDivElement>(null);
+  useScrollSpeed(stage);
   const [view, setView] = useState<Size>({ w: 0, h: 0 });
   const [recovered, setRecovered] = useState<Record<number, Size>>({});
   const [zoom, setZoom] = useState(1);
@@ -109,7 +111,7 @@ const PagedView = forwardRef<ViewHandle, PagedViewProps>(function PagedView(
     scroll: (direction) => {
       const el = stage.current!;
       const before = el.scrollTop;
-      el.scrollTop += direction * el.clientHeight * 0.15;
+      el.scrollTop += direction * el.clientHeight * 0.15 * scrollFactor();
       return el.scrollTop !== before;
     },
     zoom: (direction) => (direction ? zoomBy(direction) : setZoom(1)),

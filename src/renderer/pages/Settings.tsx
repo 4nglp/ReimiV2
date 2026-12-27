@@ -8,6 +8,7 @@ import Dialog from '../components/ui/Dialog';
 import Segmented from '../components/ui/Segmented';
 import Switch from '../components/ui/Switch';
 import { DiscordLogo } from '../components/ui/icons';
+import { SCROLL_SPEEDS } from '../lib/scrollSpeed';
 import { prefs, progress } from '../lib/store';
 
 export default function Settings() {
@@ -50,6 +51,17 @@ export default function Settings() {
               { value: 'left', label: 'Left' },
               { value: 'right', label: 'Right' },
             ]}
+          />
+        </Setting>
+        <Setting
+          title="Scroll speed"
+          hint="How far the wheel and the keys move a page, manga and novels alike."
+        >
+          <Segmented
+            label="Scroll speed"
+            value={settings.scrollSpeed}
+            onChange={(scrollSpeed) => change({ scrollSpeed })}
+            options={SCROLL_SPEEDS}
           />
         </Setting>
         <Setting
