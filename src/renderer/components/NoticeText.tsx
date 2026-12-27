@@ -1,0 +1,41 @@
+import Avatar from './profile/Avatar';
+import Cover from './ui/Cover';
+import { circle, inCircle } from '../lib/circle';
+import { usePosters } from '../lib/posters';
+import { Notice } from '../lib/store';
+
+/** A picture and two lines, in an alert and in the bell's list */
+export default function NoticeText({ notice }: { notice: Notice }) {
+  const { title, text, path, coverURL = '', username } = notice;
+  const posterOf = usePosters();
+  // Their own pictures are long, so they aren't kept with it.
+  const person = username
+    ? inCircle(circle.use()?.people, username)
+    : undefined;
+  return (
+    <>
+      {username ? (
+        <Avatar
+          src={person?.picture}
+          name={title}
+          className="h-12 w-12 shrink-0 !rounded-lg !bg-line [&_bdi]:text-lg"
+        />
+      ) : (
+        <Cover
+          src={posterOf(coverURL, path)}
+          title={title}
+          eager
+          className="h-[60px] w-10 shrink-0 !rounded"
+        />
+      )}
+      <span className="min-w-0 flex-1">
+        <bdi className="block truncate text-[15px] font-semibold leading-5">
+          {title}
+        </bdi>
+        <bdi className="mt-0.5 line-clamp-2 text-sm leading-5 text-ink/75">
+          {text}
+        </bdi>
+      </span>
+    </>
+  );
+}

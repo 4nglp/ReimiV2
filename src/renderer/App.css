@@ -292,6 +292,49 @@
     animation: line-in 5s linear both;
   }
 
+  /* Slides in from the side it is at, and leaves the same way. */
+  .alerts {
+    bottom: 16px;
+  }
+
+  /* Both don't fit beside each other in a narrow window. */
+  @media (max-width: 1240px) {
+    :root:has([data-toast]) .alerts {
+      bottom: 88px;
+    }
+  }
+
+  .alert {
+    transition:
+      opacity 260ms theme('transitionTimingFunction.out'),
+      transform 320ms theme('transitionTimingFunction.out');
+  }
+
+  @starting-style {
+    .alert {
+      opacity: 0;
+      transform: translateX(calc(-100% - 16px));
+    }
+  }
+
+  .alert[data-closing] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(calc(-100% - 16px));
+    transition-duration: 200ms;
+  }
+
+  /* How long it still stays */
+  .drain {
+    transform-origin: left;
+    animation: drain 6s linear forwards;
+  }
+
+  .alert:hover .drain,
+  .alert:focus-within .drain {
+    animation-play-state: paused;
+  }
+
   .rise-in {
     animation: rise-in 420ms theme('transitionTimingFunction.out') backwards;
   }
@@ -379,6 +422,12 @@
 
 @keyframes line-in {
   from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes drain {
+  to {
     transform: scaleX(0);
   }
 }
@@ -471,6 +520,8 @@
 
   .btn:active:not(:disabled),
   .pop,
+  .alert,
+  .alert[data-closing],
   dialog.sheet {
     transform: none;
   }

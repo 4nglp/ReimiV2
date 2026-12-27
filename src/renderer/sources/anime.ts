@@ -339,6 +339,44 @@ export async function getSeasonOf(series: string, episode: string) {
   return at === -1 ? null : getSeason(paths[at + 1]);
 }
 
+/**
+ * The episodes of a page and whether more are coming, without asking AniList.
+ * A series' are those of its newest season.
+ */
+export async function getEpisodesAt(
+  source: AnimeSource,
+  kind: string,
+  path: string,
+) {
+  let of: string | undefined;
+  let title: { eps: Ep[]; status?: string };
+  if (source === 'anizone') {
+    title = await anizone.getNewestOf(path);
+  } else if (source === 'shahiid') {
+    title = await scrapeShahiid(path, 'seasons');
+  } else {
+    of = path;
+    if (kind === 'animes') {
+      const { seasons } = await load(`scraped:animerco/animes/${path}`, () =>
+        animerco.getAnimes(path),
+      );
+      const numberIn = (season: string) =>
+        Number(season.match(/-season-(\d+)/)?.[1] ?? 1);
+      of = seasons
+        .map((season) => safeDecode(season.path))
+        .sort((a, b) => numberIn(a) - numberIn(b))
+        .at(-1);
+      if (!of) return null;
+    }
+    title = await scrapeSeason(of);
+  }
+  return {
+    parts: title.eps,
+    of,
+    done: englishStatus(title.status ?? '') === 'Completed',
+  };
+}
+
 /** The seasons the site pins, then the newest ones it added */
 export async function getFeatured(): Promise<AnimeSeason[]> {
   const paths = (await animerco.getFeaturedSeasons()).slice(0, MAX_FEATURED);

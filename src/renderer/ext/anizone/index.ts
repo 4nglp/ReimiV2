@@ -407,6 +407,22 @@ export async function getAnime(
   };
 }
 
+/** The last episodes alone, two requests at most however many there are */
+export async function getNewestOf(path: string) {
+  const html = await titlePage(path);
+  const { count, status } = readTitle(html);
+  const [first = []] = dataIn<RawEpisode[]>(html, 'items:');
+  const last = nextIn(html)
+    ? (
+        await partsFrom<RawEpisode>(listIn(html), [
+          cursorAt(Math.max(0, count - STEP)),
+        ])
+      ).parts.flatMap(({ items }) => items)
+    : [];
+  const eps = inOrder([...first, ...last]).map((ep) => toEp(ep, path));
+  return { eps, status };
+}
+
 /** The page an episode is on. A film is one episode, too. */
 export async function homeOf(episode: string) {
   const { anime } = partsOf(episode);

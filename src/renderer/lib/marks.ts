@@ -86,9 +86,9 @@ function follow(
 }
 
 /** The number of the newest, for "12 / 40" */
-const chapterNumber = (item?: Item) =>
+export const chapterNumber = (item?: Pick<Item, 'title'>) =>
   splitChapterTitle(item?.title ?? '').number.match(/^\d[\d.]*/)?.[0];
-const numberOf = (item?: Item) =>
+export const numberOf = (item?: Pick<Item, 'title'>) =>
   episodeNumber(episodeLabel(item?.title ?? '')) || undefined;
 
 const last = <T>(items: T[]): T | undefined => items[items.length - 1];

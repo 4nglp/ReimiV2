@@ -64,6 +64,7 @@ export function ProgressCard({
   toLabel,
   about,
   going,
+  fresh = 0,
   children = null,
   menuOpen = false,
   asks = false,
@@ -77,6 +78,8 @@ export function ProgressCard({
   toLabel: string;
   about: string;
   going?: Going;
+  /** How many came out since it was opened */
+  fresh?: number;
   /** Over the bottom of the cover while the pointer is on it */
   children?: ReactNode;
   menuOpen?: boolean;
@@ -102,6 +105,11 @@ export function ProgressCard({
             aria-hidden
             className="absolute inset-0 bg-black/30 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"
           />
+          {fresh > 0 && (
+            <span className="absolute start-2 top-2 rounded-md bg-ink px-2 py-1 text-[13px] font-semibold leading-5 text-paper">
+              {fresh > 1 ? `${fresh} new` : 'New'}
+            </span>
+          )}
           {going && (
             <span
               className={`absolute bottom-2 end-2 transition-opacity duration-150 ${children ? 'group-focus-within:opacity-0 group-hover:opacity-0' : ''}`}

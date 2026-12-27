@@ -24,6 +24,9 @@ export const around = createSignal<Map<string, Doing | null>>(new Map());
 /** Another one when someone followed, or recommended something */
 export const news = createSignal('');
 
+/** Those who just came online; not who already was when the app opened */
+export const arrivals = createSignal<string[]>([]);
+
 /** Undefined for those who aren't, or don't want it to be seen */
 export function useStatus(username: string) {
   return around.use().get(username);
@@ -101,6 +104,7 @@ export function usePresence() {
     let active = true;
     let answered = Date.now();
     let turn = 0;
+    let before: Set<string> | undefined;
     const look = async () => {
       turn += 1;
       const mine = turn;
@@ -112,8 +116,14 @@ export function usePresence() {
         const rows = await askCloud<unknown>('/rest/v1/rpc/here', { doing });
         if (mine !== turn || !active) return;
         answered = Date.now();
-        around.set(readAround(rows));
+        const here = readAround(rows);
+        const came = before
+          ? [...here.keys()].filter((name) => !before!.has(name))
+          : [];
+        before = new Set(here.keys());
+        around.set(here);
         news.set(newsIn(rows));
+        if (came.length) arrivals.set(came);
       } catch (error) {
         // The database may not know of it yet.
         if (problemOf(error) !== 'missing') console.error(error);

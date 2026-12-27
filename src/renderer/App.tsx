@@ -24,6 +24,7 @@ import {
   stopAtOffline,
   useConnection,
 } from './components/Offline';
+import Alerts from './components/Alerts';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
@@ -32,6 +33,7 @@ import { useEntryLinks } from './lib/entryLink';
 import { useCircle } from './lib/circle';
 import { usePublicPage } from './lib/people';
 import { useNews } from './lib/news';
+import { useReleases } from './lib/releases';
 import { usePresence } from './lib/presence';
 import { useSync } from './lib/sync';
 import { useTracking } from './lib/tracking';
@@ -95,6 +97,7 @@ function AppRoutes() {
   useCircle();
   usePresence();
   useNews();
+  useReleases();
   useEntryLinks();
 
   useEffect(() => {
@@ -212,6 +215,7 @@ function AppRoutes() {
       <CategoryDialogs />
       <PosterDialog />
       <Toast />
+      <Alerts />
     </div>
   );
 }

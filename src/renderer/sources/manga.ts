@@ -284,5 +284,11 @@ export const mangaSources: Record<string, MangaSource> = Object.fromEntries(
 );
 
 /** Of a source, or of a key or a route that begins with one */
+/** Its chapters and status alone, without asking AniList */
+export async function getChaptersOf(id: string, manga: string) {
+  const { chapters, status } = englishDetails(await sites[id].details(manga));
+  return { parts: chapters, done: status === 'Completed' };
+}
+
 export const isNovel = (path: string) =>
   !!mangaSources[path.replace(/^\//, '').split('/')[0]]?.novel;

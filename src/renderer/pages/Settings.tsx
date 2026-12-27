@@ -100,6 +100,29 @@ export default function Settings() {
         </Setting>
       </Section>
 
+      <Section title="Notifications">
+        <Setting
+          title="New chapters and episodes"
+          hint="Looks for new ones of every title in your library while Reimi is open."
+        >
+          <Switch
+            label="New chapters and episodes"
+            on={settings.notifyReleases}
+            onChange={(notifyReleases) => change({ notifyReleases })}
+          />
+        </Setting>
+        <Setting
+          title="Friends come online"
+          hint="Those you follow who follow you back."
+        >
+          <Switch
+            label="Friends come online"
+            on={settings.notifyOnline}
+            onChange={(notifyOnline) => change({ notifyOnline })}
+          />
+        </Setting>
+      </Section>
+
       <AniList />
 
       <Section title="Discord" logo={DiscordLogo}>

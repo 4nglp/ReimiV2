@@ -5,6 +5,7 @@ import Showcase from '../components/categories/Showcase';
 import { pickCategories } from '../components/categories/dialogs';
 import { dragProps } from '../components/categories/useDrop';
 import { changePoster } from '../components/PosterDialog';
+import NewInLibrary from '../components/NewInLibrary';
 import OnlineNow from '../components/profile/OnlineNow';
 import Tips from '../components/profile/Tips';
 import Continue from '../components/continue/Continue';
@@ -29,6 +30,7 @@ import {
 import { isFavorite, setFavorite } from '../lib/favorites';
 import { kindOfTitle, useGiven } from '../lib/given';
 import { online, opensOffline } from '../lib/online';
+import { useFresh } from '../lib/releases';
 import useRefreshed from '../lib/refresh';
 import { SeriesItem, account, favorites, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
@@ -74,6 +76,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   const { libraryOrder } = prefs.use();
   const placeOf = usePlaces();
   const coverOf = useCovers();
+  const freshOf = useFresh();
 
   // Last opened first, for the covers that stand for a category
   const isOnline = online.use();
@@ -199,6 +202,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
         toLabel={item.title}
         about={item.path}
         going={place}
+        fresh={freshOf(item.path)}
         menuOpen={menu?.item.path === item.path}
         onMenu={(e) => openMenu(e, item)}
       >
@@ -218,6 +222,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   return (
     <div className="px-8 pb-16 pt-6">
       {whole && !query && <Continue />}
+      {whole && !query && <NewInLibrary />}
       {whole && !query && isOnline && (
         <>
           <OnlineNow />

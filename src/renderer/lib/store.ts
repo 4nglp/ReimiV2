@@ -304,6 +304,10 @@ export type Prefs = {
   track: boolean;
   /** Whether what is finished there is marked here */
   catchUp: boolean;
+  /** Whether it is said when friends come online */
+  notifyOnline: boolean;
+  /** Whether the library is checked for new chapters and episodes */
+  notifyReleases: boolean;
 };
 
 export const defaultPrefs: Prefs = {
@@ -329,12 +333,62 @@ export const defaultPrefs: Prefs = {
   discord: true,
   track: true,
   catchUp: true,
+  notifyOnline: true,
+  notifyReleases: true,
 };
 
 export const prefs = createStore<Prefs>('reader settings', (value) => ({
   ...defaultPrefs,
   ...(value as Partial<Prefs> | null),
 }));
+
+/** What the bell lists */
+export type Notice = {
+  id: string;
+  kind: 'online' | 'follow' | 'tip' | 'release';
+  at: number;
+  seen: boolean;
+  title: string;
+  text: string;
+  /** Where it leads */
+  path: string;
+  coverURL?: string;
+  /** Whose picture it shows */
+  username?: string;
+  /** The account that it was for */
+  user?: string;
+};
+
+/** The newest first */
+export const notices = createStore<Notice[]>('notifications', (value) =>
+  Array.isArray(value) ? value : [],
+);
+
+/** The newest chapter or episode of a title in the library */
+export type Release = {
+  /** When it was looked for */
+  at: number;
+  newest?: number;
+  /** "Chapter 41" */
+  label?: string;
+  /** The season it is in, where a page has several */
+  of?: string;
+  /** How many came out since the title was opened */
+  fresh: number;
+  /** No more are coming */
+  done?: boolean;
+  /** When it was opened since, so what the next look finds was seen */
+  opened?: number;
+};
+
+/** By path */
+export const releases = createStore<Record<string, Release>>(
+  'releases',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, Release>)
+      : {},
+);
 
 /** What the Continue lists show, most recent first */
 export const inProgress = <T extends { hidden?: boolean; updatedAt: number }>(

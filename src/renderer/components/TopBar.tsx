@@ -1,5 +1,6 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import Bell from './Bell';
 import LibrarySearch from './LibrarySearch';
 import PeopleSearch from './profile/PeopleSearch';
 import Cover from './ui/Cover';
@@ -210,11 +211,14 @@ export default function TopBar({
       </div>
       {/* A site's pages search that site, everything else the library, which is
           also all there is without a connection */}
-      {canSearch(current) && isOnline && <SearchBox source={current} />}
-      {current === 'people' && isOnline && <PeopleSearch />}
-      {!((canSearch(current) || current === 'people') && isOnline) && (
-        <LibrarySearch />
-      )}
+      <div className="flex items-center gap-2">
+        <Bell />
+        {canSearch(current) && isOnline && <SearchBox source={current} />}
+        {current === 'people' && isOnline && <PeopleSearch />}
+        {!((canSearch(current) || current === 'people') && isOnline) && (
+          <LibrarySearch />
+        )}
+      </div>
     </header>
   );
 }

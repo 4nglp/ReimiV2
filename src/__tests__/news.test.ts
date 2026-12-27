@@ -1,5 +1,4 @@
 import { compared, inCommon } from '../renderer/lib/common';
-import { newsText } from '../renderer/lib/news';
 import { readTips } from '../renderer/lib/people';
 import { newsIn, readAround } from '../renderer/lib/presence';
 import { offersOf } from '../renderer/lib/tips';
@@ -42,18 +41,6 @@ test('what two have both is found by page and by name', () => {
     ['/anizone/seasons/f1', 'You are 2 ahead'],
     ['/atsumaru/manga/ab', '3 ahead of you'],
   ]);
-});
-
-test('what is new is said in one line', () => {
-  const [a, b] = [{ name: 'Odlan' }, { name: 'Mika' }];
-  const tip = { name: 'Mika', title: 'Frieren' };
-  expect(newsText([a], [])).toBe('Odlan followed you');
-  expect(newsText([a, b], [])).toBe('2 people followed you');
-  expect(newsText([a], [tip])).toBe(
-    'Odlan followed you, and Mika recommends Frieren',
-  );
-  expect(newsText([b], [tip])).toBe('Mika followed you and recommends Frieren');
-  expect(newsText([], [tip, tip])).toBe('Friends recommend 2 titles');
 });
 
 test('recommendations can have anything in them', () => {
