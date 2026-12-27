@@ -1,6 +1,7 @@
 import {
   RawEpisode,
   dataIn,
+  getLatestEpisodes,
   inOrder,
   joined,
   labelOf,
@@ -25,6 +26,49 @@ const episode = (
   videos_count: 1,
   snapshot: null,
   ...more,
+});
+
+describe('the latest episodes', () => {
+  const before = global.fetch;
+  afterEach(() => {
+    global.fetch = before;
+  });
+
+  const page = `<main><div wire:snapshot='{"name":"pages.x"}'></div></main><script data-csrf="t"></script>`;
+  const some = [
+    {
+      ...episode('12'),
+      anime: { slug: 'a', main_title: 'A', title_list: null },
+    },
+  ];
+  /** Answers with these lists, one after another */
+  const answers = (...lists: unknown[][]) => {
+    global.fetch = jest.fn(async (address: string) => ({
+      ok: true,
+      status: 200,
+      text: async () => page,
+      json: async () => {
+        const items = address.includes('livewire') ? lists.shift() : [];
+        return {
+          components: [
+            {
+              snapshot: '',
+              effects: { dispatches: [{ params: { items, hasMore: false } }] },
+            },
+          ],
+        };
+      },
+    })) as never;
+  };
+
+  test('an empty list is asked for again, and never kept', async () => {
+    answers([], []);
+    await expect(getLatestEpisodes(1)).rejects.toThrow('no episodes');
+    answers([], some);
+    expect(await getLatestEpisodes(1)).toMatchObject([
+      { title: 'A', path: 'anizone:12:a' },
+    ]);
+  });
 });
 
 describe('its pages', () => {

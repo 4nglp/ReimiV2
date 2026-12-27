@@ -473,7 +473,14 @@ const LATEST_PARTS = [1, 2, 3, 4];
  * lately, that which is watched most at the moment.
  */
 export async function getAniZoneFeatured(): Promise<AnimeSeason[]> {
-  const parts = await Promise.all(LATEST_PARTS.map(anizone.getLatestEpisodes));
+  const parts = await Promise.all(
+    LATEST_PARTS.map((page) =>
+      anizone.getLatestEpisodes(page).catch((error) => {
+        console.error(error);
+        return [];
+      }),
+    ),
+  );
   const newest = new Map<string, anizone.AniZoneEpisode>();
   parts.flat().forEach((episode) => {
     if (!newest.has(episode.anime)) newest.set(episode.anime, episode);

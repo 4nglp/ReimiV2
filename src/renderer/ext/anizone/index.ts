@@ -427,18 +427,24 @@ export type AniZoneEpisode = {
 
 type LatestPart = Part<RawEpisode> & { list: List };
 
+async function firstPart(again = true): Promise<LatestPart> {
+  const start = listIn(await pageAt('episode'));
+  // Its own order begins with the oldest.
+  const { parts, list } = await partsFrom<RawEpisode>(start, [], {
+    sort: 'release-desc',
+  });
+  // There are always some, so one without any isn't to be kept.
+  if (parts[0]?.items.some((ep) => ep.anime && ep.videos_count)) {
+    return { ...parts[0], list };
+  }
+  if (again) return firstPart(false);
+  throw new Error('AniZone sent no episodes');
+}
+
 /** Each page begins where the one before it ends. */
 const latestPart = (page: number): Promise<LatestPart> =>
   load(`scraped:anizone/latest/${page}`, async () => {
-    if (page === 1) {
-      const start = listIn(await pageAt('episode'));
-      // Its own order begins with the oldest.
-      const { parts, list } = await partsFrom<RawEpisode>(start, [], {
-        sort: 'release-desc',
-      });
-      if (!parts[0]) throw new Error('AniZone has no list there');
-      return { ...parts[0], list };
-    }
+    if (page === 1) return firstPart();
     const before = await latestPart(page - 1);
     if (!before.next) return { items: [], next: null, list: before.list };
     const { parts, list } = await partsFrom<RawEpisode>(before.list, [
