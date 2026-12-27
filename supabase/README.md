@@ -21,3 +21,22 @@ knows of one, there is no Account in Settings and nothing leaves the computer.
 
 A free project is paused after a week in which nobody uses it, and is started
 again from its dashboard. The app goes on without it meanwhile.
+
+## Public profiles
+
+`setup.sql` has them too; a project made before them needs all of it run once
+more, which changes nothing else. Until then the app says that they aren't
+available yet.
+
+Reports are in the table `reports`, in the **Table Editor**. This lists them in
+the **SQL Editor**, those reported by the most people first:
+
+```sql
+select p.username, p.name, p.bio, count(*), array_agg(distinct r.reason)
+from reports r join people p on p.user_id = r.person
+where not p.hidden
+group by p.user_id order by count(*) desc;
+```
+
+To hide a profile, set its `hidden` in the table `people` to true. Whoever it
+belongs to is told so in the app, and can't undo it.

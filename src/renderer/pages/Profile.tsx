@@ -1,15 +1,11 @@
 import { useState } from 'react';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useNavigationType,
-} from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Banner } from '../components/TitlePage';
 import ContinueRow from '../components/continue/ContinueRow';
 import AniListPart from '../components/profile/AniListPart';
-import Avatar from '../components/profile/Avatar';
 import EditProfile from '../components/profile/EditProfile';
+import ProfileHeader, { factsOf } from '../components/profile/ProfileHeader';
+import PublicProfile from '../components/profile/PublicProfile';
 import Totals from '../components/profile/Totals';
 import useLogIn from '../components/settings/useLogIn';
 import Cover from '../components/ui/Cover';
@@ -26,8 +22,8 @@ import {
 import useDiscord from '../lib/discord';
 import { profilePresence, useMe, useOwnBanner, useSince } from '../lib/me';
 import { online } from '../lib/online';
-import { Stats, statsOf, timeText } from '../lib/stats';
-import { account, favorites, me } from '../lib/store';
+import { Stats, statsOf } from '../lib/stats';
+import { account, favorites, me, publicPage } from '../lib/store';
 
 const MAX_FAVORITES = 12;
 
@@ -35,16 +31,8 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
   const { name = 'Your profile', bio, picture, since, user } = useMe();
   const { waiting, start } = useLogIn();
   const isOnline = online.use();
-  const { anime, manga, novels, minutes } = stats;
-  const facts = [
-    { label: 'Episodes', value: anime.parts },
-    { label: 'Watched for', value: minutes && timeText(minutes) },
-    { label: 'Chapters', value: manga.parts + novels.parts },
-    {
-      label: 'Completed',
-      value: anime.completed + manga.completed + novels.completed,
-    },
-  ].filter(({ value }) => value);
+  const mine = publicPage.use();
+  const [sharing, setSharing] = useState(false);
   const loggedOut = hasCloud && (!user || user.expired);
   let under = since && `Member since ${since}`;
   if (loggedOut) {
@@ -53,29 +41,19 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
       : 'Only on this computer. Log in to have it on every one.';
   }
   if (waiting) under = 'Go on in your browser.';
-  // Going back should feel like the page never left.
-  const enter = useNavigationType() === 'POP' ? '' : 'rise-in';
+  if (mine?.listed && !loggedOut && !waiting) {
+    under = `@${mine.username}${since && `, member since ${since}`}`;
+  }
   return (
-    <header className="flex gap-8">
-      <div className={`relative -mt-16 shrink-0 xl:-mt-20 ${enter}`}>
-        <Avatar
-          src={picture}
-          name={name}
-          className="h-40 w-40 !rounded-lg !bg-surface ring-4 ring-paper xl:h-48 xl:w-48 [&_bdi]:text-6xl"
-        />
-      </div>
-      <div
-        className={`min-w-0 flex-1 pt-6 ${enter}`}
-        style={{ animationDelay: '60ms' }}
-      >
-        <div className="flex items-start justify-between gap-8">
-          <div className="min-w-0">
-            <h1 className="truncate pb-1.5 text-4xl font-bold leading-[1.1] tracking-[-0.02em] xl:text-5xl">
-              <bdi>{name}</bdi>
-            </h1>
-            {under && <p className="mt-0.5 text-lg text-muted">{under}</p>}
-          </div>
-          <div className="flex shrink-0 gap-3">
+    <>
+      <ProfileHeader
+        name={name}
+        picture={picture}
+        under={under}
+        bio={bio}
+        facts={factsOf(stats)}
+        actions={
+          <>
             {loggedOut && (
               <button
                 type="button"
@@ -86,33 +64,24 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
                 {waiting ? 'Cancel' : 'Log in with Google'}
               </button>
             )}
+            {hasCloud && !loggedOut && (
+              <button
+                type="button"
+                className="btn btn-quiet"
+                disabled={!isOnline}
+                onClick={() => setSharing(true)}
+              >
+                {mine?.listed ? 'Public profile' : 'Make public'}
+              </button>
+            )}
             <button type="button" className="btn btn-quiet" onClick={onEdit}>
               Edit profile
             </button>
-          </div>
-        </div>
-        {bio && (
-          <p
-            dir="auto"
-            className="mt-4 max-w-[72ch] whitespace-pre-line break-words text-[15px] leading-7 text-ink/85"
-          >
-            {bio}
-          </p>
-        )}
-        {facts.length > 0 && (
-          <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
-            {facts.map(({ label, value }) => (
-              <div key={label}>
-                <dt className="text-sm text-muted">{label}</dt>
-                <dd className="font-semibold tabular-nums">
-                  {value.toLocaleString('en')}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-    </header>
+          </>
+        }
+      />
+      <PublicProfile open={sharing} onClose={() => setSharing(false)} />
+    </>
   );
 }
 

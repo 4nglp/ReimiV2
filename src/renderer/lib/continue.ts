@@ -199,6 +199,21 @@ export function useGoing() {
   return [...reading, ...seen].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** The same without the posters chosen here, for others to see */
+export function goingNow() {
+  const own = (url?: string) => url ?? '';
+  const read = progress.get();
+  const seen = watching.get();
+  return {
+    reading: inProgress(read).map((item) => readingOn(item, own)),
+    seen: inProgress(seen).map((item) => watchingOn(item, own)),
+    history: [
+      ...Object.entries(read).map((item) => readingOn(item, own)),
+      ...Object.entries(seen).map((item) => watchingOn(item, own)),
+    ],
+  };
+}
+
 /** Everything ever opened, also what was taken off the lists */
 export function useHistory() {
   const posterOf = usePosters();

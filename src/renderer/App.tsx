@@ -13,6 +13,8 @@ import Library from './pages/Library';
 import Watch from './pages/animerco/Watch';
 import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
+import People from './pages/People';
+import Person from './pages/Person';
 import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
@@ -27,6 +29,7 @@ import Toast from './components/ui/Toast';
 import { useDiscordStatus } from './lib/discord';
 import { resumeDownloads } from './lib/downloads';
 import { useEntryLinks } from './lib/entryLink';
+import { usePublicPage } from './lib/people';
 import { useSync } from './lib/sync';
 import { useTracking } from './lib/tracking';
 import { useTrail } from './lib/history';
@@ -85,6 +88,7 @@ function AppRoutes() {
   useDiscordStatus();
   useTracking();
   useSync();
+  usePublicPage();
   useEntryLinks();
 
   useEffect(() => {
@@ -126,6 +130,8 @@ function AppRoutes() {
               <Route path="/downloads" element={<Downloads />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/people" element={<People />} />
+              <Route path="/people/:username" element={<Person />} />
               <Route path="/testing" element={<Testing />} />
               {/* Animerco */}
               <Route

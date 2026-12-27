@@ -388,6 +388,30 @@ export const me = createStore<Me>('profile', (value) =>
     : {},
 );
 
+/** What a public profile may show besides name, words and pictures */
+export type Part = 'favorites' | 'stats' | 'last';
+
+/** The public profile of this account, as the database last said it is */
+export type PublicPage = {
+  user: string;
+  username: string;
+  /** Others can find it */
+  listed: boolean;
+  /** Taken out of sight by whoever runs Reimi */
+  hidden: boolean;
+  shows: Part[];
+  /** What others see, as it was last sent */
+  sent?: string;
+};
+
+export const publicPage = createStore<PublicPage | null>(
+  'public profile',
+  (value) =>
+    value && typeof value === 'object' && 'username' in value
+      ? (value as PublicPage)
+      : null,
+);
+
 /** Who is logged in to Reimi's own account. Never show the tokens. */
 export const cloudUser = createStore<{
   token: string;

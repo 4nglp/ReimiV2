@@ -8,6 +8,7 @@ import useSort, { useCategoryNames, useSlide } from './categories/useSort';
 import { OfflineNote } from './Offline';
 import ProfileLink from './profile/ProfileLink';
 import { AddIcon } from './ui/icons';
+import { hasCloud } from '../lib/cloud';
 import { useGiven } from '../lib/given';
 import { downloadQueue, downloads, favorites, library } from '../lib/store';
 import { isIn } from '../lib/categories';
@@ -174,6 +175,7 @@ export default function SideBar() {
           <Item to="/favorites" note={loved || undefined}>
             Favorites
           </Item>
+          {hasCloud && isOnline && <Item to="/people">People</Item>}
           {!isOnline && toDownloads}
 
           {isOnline ? (

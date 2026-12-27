@@ -282,6 +282,20 @@ async function getList(
   return items.filter(({ id }) => ids.has(id));
 }
 
+/** Those of them that are for everyone, whatever the settings say */
+export async function suitable(ids: string[]) {
+  const known = ids.filter((id) => /^\w+$/.test(id));
+  if (!known.length) return new Set<string>();
+  const shown = await find({
+    q: '*',
+    query_by: 'title',
+    per_page: known.length,
+    include_fields: 'id',
+    filter_by: `id:=[${known}] && ${allowedOf(true)}`,
+  });
+  return new Set(shown.map(({ id }) => id));
+}
+
 /** What is read the most this week */
 export async function getPopular(): Promise<MangaEntry[]> {
   const popular = await getList('popular', {
