@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import { byDay, changes, version } from '../../lib/changes';
 import Section from './Section';
+import Updates from './Updates';
 
 const FIRST = 8;
 
-/** The version, and the last commits by day */
+/** The version with its updates, and the last commits by day */
 export default function Changelog() {
   const [all, setAll] = useState(false);
   const shown = all ? changes : changes.slice(0, FIRST);
 
   if (!version) return null;
   return (
-    <Section title="Changelog">
+    <Section title="About">
+      <Updates />
       <div className="flex min-h-20 items-center gap-4 px-5 py-4">
-        <h3 className="flex-1 font-medium">Version {version}</h3>
+        <h3 className="flex-1 font-medium">What&apos;s new</h3>
         {changes.length > FIRST && (
           <button
             type="button"

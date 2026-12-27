@@ -39,6 +39,7 @@ import { useReleases } from './lib/releases';
 import { usePresence } from './lib/presence';
 import { useSync } from './lib/sync';
 import { useTracking } from './lib/tracking';
+import { useUpdates } from './lib/updates';
 import { useTrail } from './lib/history';
 import leaveSplash from './lib/splash';
 import { whenOnline } from './lib/online';
@@ -103,6 +104,7 @@ function AppRoutes() {
   useChats();
   useReleases();
   useEntryLinks();
+  useUpdates();
 
   useEffect(() => {
     // They decide for themselves what Escape does.

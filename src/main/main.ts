@@ -19,8 +19,6 @@ import {
   protocol,
   session,
 } from 'electron';
-import { autoUpdater } from 'electron-updater';
-import log from 'electron-log';
 import connectDiscord from './discord';
 import startFastDNS from './dns';
 import keepDownloads, { DOWNLOAD_SCHEME } from './downloads';
@@ -28,6 +26,7 @@ import takeLinks from './links';
 import MenuBuilder from './menu';
 import keepPosters, { POSTER_SCHEME } from './posters';
 import letSignIn from './signIn';
+import keepUpdated from './updates';
 import { resolveHtmlPath } from './util';
 import videoFile from './videoFile';
 
@@ -50,18 +49,11 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-class AppUpdater {
-  constructor() {
-    log.transports.file.level = 'info';
-    autoUpdater.logger = log;
-    autoUpdater.checkForUpdatesAndNotify();
-  }
-}
-
 let mainWindow: BrowserWindow | null = null;
 
 const isFirst = takeLinks(() => mainWindow);
 if (!isFirst) app.quit();
+else keepUpdated(() => mainWindow);
 
 /** The app's "Application ID" on discord.com/developers. It isn't a secret. */
 const DISCORD_ID = '1361093911057273052';
@@ -158,10 +150,6 @@ const createWindow = async () => {
     shell.openExternal(edata.url);
     return { action: 'deny' };
   });
-
-  // Remove this if your app does not use auto updates
-  // eslint-disable-next-line
-  new AppUpdater();
 };
 
 /**

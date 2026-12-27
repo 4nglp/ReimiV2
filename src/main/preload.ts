@@ -12,7 +12,11 @@ export type Channels =
   | 'read-download'
   | 'drop-download'
   | 'take-link'
-  | 'link';
+  | 'link'
+  | 'update'
+  | 'update-state'
+  | 'look-for-update'
+  | 'install-update';
 
 const electronHandler = {
   ipcRenderer: {

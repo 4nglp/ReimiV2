@@ -364,7 +364,14 @@ export const prefs = createStore<Prefs>('reader settings', (value) => ({
 /** What the bell lists */
 export type Notice = {
   id: string;
-  kind: 'online' | 'follow' | 'tip' | 'release' | 'message' | 'report';
+  kind:
+    | 'online'
+    | 'follow'
+    | 'tip'
+    | 'release'
+    | 'message'
+    | 'report'
+    | 'update';
   at: number;
   seen: boolean;
   title: string;

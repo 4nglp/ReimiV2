@@ -14,7 +14,7 @@ export default function NoticeText({ notice }: { notice: Notice }) {
     : undefined;
   return (
     <>
-      {username || kind === 'report' ? (
+      {username || kind === 'report' || kind === 'update' ? (
         <Avatar
           src={person?.picture}
           name={title}
