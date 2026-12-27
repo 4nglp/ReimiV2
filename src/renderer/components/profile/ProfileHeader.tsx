@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import Avatar from './Avatar';
+import Titles from './Titles';
 import { Stats, timeText } from '../../lib/stats';
 
 type Numbers = { completed: number; parts: number };
@@ -29,6 +30,7 @@ export default function ProfileHeader({
   picture,
   under,
   people = null,
+  titles = [],
   bio,
   facts,
   actions,
@@ -38,6 +40,7 @@ export default function ProfileHeader({
   under: ReactNode;
   /** How many follow them */
   people?: ReactNode;
+  titles?: string[];
   bio: string;
   facts: ReturnType<typeof factsOf>;
   actions: ReactNode;
@@ -64,6 +67,7 @@ export default function ProfileHeader({
             </h1>
             {under && <p className="mt-0.5 text-lg text-muted">{under}</p>}
             {people}
+            <Titles titles={titles} />
           </div>
           <div className="flex shrink-0 gap-3">{actions}</div>
         </div>

@@ -13,6 +13,7 @@ import {
   Profile as Data,
   Title,
   useProfile,
+  useProfileOf,
 } from '../../lib/profile';
 import { timeText } from '../../lib/stats';
 import { ago } from '../../lib/text';
@@ -188,6 +189,26 @@ function Everything({ data }: { data: Data }) {
       <RecentActivity list={data.activity} onOpen={openMenu} />
       {menu}
     </>
+  );
+}
+
+/** The same of someone else, who chose to show it */
+export function AniListOf({ id }: { id: number }) {
+  const { data, error, retry } = useProfileOf(id);
+  if (data) return <Everything data={data} />;
+  return error ? (
+    <Message
+      title="Their AniList couldn't be loaded"
+      action={
+        <button type="button" className="btn btn-primary" onClick={retry}>
+          Try again
+        </button>
+      }
+    >
+      It may be private there, or AniList is busy. Try again in a minute.
+    </Message>
+  ) : (
+    <Skeleton />
   );
 }
 

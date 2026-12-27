@@ -333,3 +333,38 @@ test('how many follow someone is left out where it is not known', () => {
     following: 0,
   });
 });
+
+test('all of AniList is only a number, and only when both are on', async () => {
+  mockNumbers.mockReset().mockResolvedValue(undefined);
+  account.set({ id: 42, name: 'a', token: 'secret' } as never);
+  expect(await pageOf('someone', ['anilist'])).not.toHaveProperty(
+    'anilist_lists',
+  );
+  expect(await pageOf('someone', ['anilist_lists'])).not.toHaveProperty(
+    'anilist_lists',
+  );
+  const page = await pageOf('someone', ['anilist', 'anilist_lists']);
+  expect(page).toMatchObject({ anilist_lists: { id: 42 } });
+  expect(JSON.stringify(page)).not.toContain('secret');
+  expect(readPerson({ username: 'someone', ...page })?.anilistId).toBe(42);
+  ['42', -1, 1.5, null].forEach((id) =>
+    expect(
+      readPerson({ username: 'someone', anilist_lists: { id } })?.anilistId,
+    ).toBeUndefined(),
+  );
+  // Another computer isn't logged in there; the database keeps the number.
+  account.set(null);
+  expect(
+    await pageOf('someone', ['anilist', 'anilist_lists']),
+  ).not.toHaveProperty('anilist_lists');
+});
+
+test('titles are read as if anything could be in them', () => {
+  expect(readPerson({ username: 'someone' })?.titles).toEqual([]);
+  expect(
+    readPerson({
+      username: 'someone',
+      titles: ['Tester', 'Tester', 5, '', 'x'.repeat(40)],
+    })?.titles,
+  ).toEqual(['Tester', 'x'.repeat(24)]);
+});

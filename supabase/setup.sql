@@ -112,7 +112,8 @@ create table if not exists public.people (
   -- Which of `parts` others may see: favorites, stats, last, anilist. With
   -- pictures, also a picture and banner of one's own; with online, when they
   -- are and what they watch or read, for those who follow them; with
-  -- online_friends too, only for friends.
+  -- online_friends too, only for friends. With anilist_lists, everything that
+  -- their AniList shows, of which only its number is kept.
   shows text[] not null default '{}',
   name text,
   bio text,
@@ -124,6 +125,9 @@ create table if not exists public.people (
 -- What came after is new: who follows, and what friends recommend
 alter table public.people
   add column if not exists news_seen_at timestamptz not null default now();
+-- Only given by hand, with `give_titles`
+alter table public.people
+  add column if not exists titles text[] not null default '{}';
 alter table public.people enable row level security;
 revoke all on public.people from public, anon, authenticated;
 
@@ -213,7 +217,8 @@ as $$
     'username', p.username,
     'listed', p.listed,
     'hidden', p.hidden,
-    'shows', p.shows
+    'shows', p.shows,
+    'titles', p.titles
   )
   from public.people p
   where p.user_id = (select auth.uid());
@@ -274,14 +279,14 @@ begin
         where part.key = any (p.shows)
       ),
       '{}'
-    ) || (
-      -- Not every computer is logged in to AniList, so it stays without it.
-      case
-        when 'anilist' = any (p.shows) and not page ? 'anilist'
-          and p.parts ? 'anilist'
-        then jsonb_build_object('anilist', p.parts -> 'anilist')
-        else '{}'
-      end
+    ) || coalesce(
+      -- Not every computer is logged in to AniList, so they stay without it.
+      (
+        select jsonb_object_agg(kept, p.parts -> kept)
+        from unnest(array['anilist', 'anilist_lists']) kept
+        where kept = any (p.shows) and not page ? kept and p.parts ? kept
+      ),
+      '{}'
     ),
     changed_at = now()
   where p.user_id = owner;
@@ -300,8 +305,8 @@ declare
   new_username text := lower(btrim(coalesce(wanted, '')));
   allowed text[] := array(
     select distinct s from unnest(shown) s
-    where s in ('pictures', 'favorites', 'stats', 'last', 'anilist', 'online',
-      'online_friends')
+    where s in ('pictures', 'favorites', 'stats', 'last', 'anilist',
+      'anilist_lists', 'online', 'online_friends')
   );
 begin
   if me is null then
@@ -368,6 +373,31 @@ begin
     changed_at = now()
   where p.user_id = auth.uid();
   return public.my_page();
+end;
+$$;
+
+-- Gives someone titles, shown on their profile, instead of those they had:
+--   select public.give_titles('someone', array['Day One', 'Tester']);
+-- Only from the SQL Editor; the app can't. They stay when the username changes.
+create or replace function public.give_titles(wanted text, given text[])
+returns text[]
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if cardinality(given) > 6 or exists (
+    select 1 from unnest(given) t
+    where t is null or length(btrim(t)) not between 1 and 24
+  ) then
+    raise exception 'At most 6 titles of 24 letters' using errcode = '22023';
+  end if;
+  update public.people p
+  set titles = coalesce(given, '{}'), changed_at = now()
+  where p.username = lower(wanted);
+  if not found then
+    raise exception 'Nobody is called %', wanted using errcode = 'P0002';
+  end if;
+  return coalesce(given, '{}');
 end;
 $$;
 
@@ -454,6 +484,7 @@ as $$
     'picture', p.picture,
     'banner', p.banner,
     'mark', public.person_mark(p.username),
+    'titles', p.titles,
     -- The day is nobody's business.
     'since', to_char(u.created_at, 'YYYY-MM-"15"')
   )
@@ -884,6 +915,8 @@ end;
 $$;
 
 revoke all on function public.write_page(uuid, jsonb)
+  from public, anon, authenticated;
+revoke all on function public.give_titles(text, text[])
   from public, anon, authenticated;
 revoke all on function public.my_page() from public, anon;
 revoke all on function public.open_page(text, text[], jsonb) from public, anon;

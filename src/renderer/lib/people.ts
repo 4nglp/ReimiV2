@@ -65,6 +65,10 @@ export type Person = Found & {
   read: Entry[];
   stats?: PublicStats;
   anilist?: AniListStats;
+  /** Their number there, if they show everything from there */
+  anilistId?: number;
+  /** Given by whoever runs Reimi */
+  titles: string[];
 };
 
 /* Pictures. A link of someone's own would tell them the address of everyone
@@ -176,6 +180,13 @@ const foundOf = (value: unknown): Found => {
   };
 };
 
+/** They have the same rule in `give_titles`. */
+export const titlesOf = (value: unknown) =>
+  (Array.isArray(value) ? value : [])
+    .map((title) => textOf(title, 24).trim())
+    .filter((title, i, all) => title && all.indexOf(title) === i)
+    .slice(0, 6);
+
 export function readPerson(value: unknown): Person | null {
   const all = partsOf(value);
   const found = foundOf(all);
@@ -183,6 +194,7 @@ export function readPerson(value: unknown): Person | null {
   const last = partsOf(all.last);
   const stats = partsOf(all.stats);
   const anilist = partsOf(all.anilist);
+  const { id: anilistId } = partsOf(all.anilist_lists);
   return {
     ...found,
     mark: textOf(all.mark, 40),
@@ -212,6 +224,11 @@ export function readPerson(value: unknown): Person | null {
           manga: scoredOf(anilist.manga),
         }
       : undefined,
+    anilistId:
+      Number.isSafeInteger(anilistId) && numberOf(anilistId)
+        ? (anilistId as number)
+        : undefined,
+    titles: titlesOf(all.titles),
   };
 }
 
@@ -338,6 +355,7 @@ export const PARTS: Part[] = [
   'online',
   'online_friends',
   'anilist',
+  'anilist_lists',
 ];
 
 /** "4ngel ( Hamid Jr )." -> "4ngel_hamid_jr" */
@@ -483,6 +501,13 @@ export async function pageOf(username: string, shows: Part[]) {
       })
     : undefined;
 
+  const onAniList = account.get();
+  const lists =
+    shows.includes('anilist') &&
+    shows.includes('anilist_lists') &&
+    onAniList &&
+    !onAniList.expired;
+
   const stats = statsOf(history);
   const counts = ({ titles, completed, parts }: Counts) => ({
     titles,
@@ -503,6 +528,8 @@ export async function pageOf(username: string, shows: Part[]) {
       },
     }),
     ...(anilist && { anilist }),
+    // Whoever looks asks AniList itself, so it is what is public there.
+    ...(lists && { anilist_lists: { id: onAniList.id } }),
   };
 }
 

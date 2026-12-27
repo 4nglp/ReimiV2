@@ -61,6 +61,7 @@ type Media = {
   startDate: { year: number | null };
   episodes: number | null;
   chapters: number | null;
+  isAdult: boolean;
 };
 type Page<T> = { pageInfo: { hasNextPage: boolean }; nodes: T[] };
 type Human = {
@@ -112,7 +113,7 @@ type Activities = {
 };
 
 const MEDIA = `id type format title { romaji english } synonyms coverImage { large extraLarge }
-  startDate { year } episodes chapters`;
+  startDate { year } episodes chapters isAdult`;
 const HUMAN = 'id name { full } image { large } siteUrl';
 const MORE = 'pageInfo { hasNextPage }';
 /** AniList's most for one page */
@@ -190,10 +191,14 @@ const toNumbers = (stats: Statistics): Numbers => ({
 });
 
 /** A title that is also on a list of their own is there twice. */
-const toGoing = ({ lists }: Lists): Going[] =>
+const toGoing = (
+  { lists }: Lists,
+  isFine: (media: Media) => boolean,
+): Going[] =>
   lists
     .filter(({ isCustomList }) => !isCustomList)
     .flatMap(({ entries }) => entries)
+    .filter(({ media }) => isFine(media))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, MAX_GOING)
     .map(({ media, progress }) => ({ ...toTitle(media), progress }));
@@ -221,7 +226,12 @@ export function activityText(status: string, progress: string | null) {
   return to ? `${words}s ${from} to ${to}` : `${words} ${from}`;
 }
 
-async function getProfile(id: number, token: string): Promise<Profile> {
+/**
+ * Without a token it is what everyone may see there, and what is for adults is
+ * left out: whoever looks may be young.
+ */
+async function getProfile(id: number, token?: string): Promise<Profile> {
+  const isFine = (media: Media) => !!token || !media.isAdult;
   const [{ User: user }, now] = await Promise.all([
     askAniList<{ User: User }>(USER, { id, page: 1 }, token),
     askAniList<{ anime: Lists; manga: Lists; Page: Activities }>(
@@ -266,11 +276,15 @@ async function getProfile(id: number, token: string): Promise<Profile> {
     since: user.createdAt ? new Date(user.createdAt * 1000).getFullYear() : 0,
     anime: toNumbers(user.statistics.anime),
     manga: toNumbers(user.statistics.manga),
-    watching: toGoing(now.anime),
-    reading: toGoing(now.manga),
+    watching: toGoing(now.anime, isFine),
+    reading: toGoing(now.manga, isFine),
     favorites: {
-      anime: all(({ anime }) => anime).map(toTitle),
-      manga: all(({ manga }) => manga).map(toTitle),
+      anime: all(({ anime }) => anime)
+        .filter(isFine)
+        .map(toTitle),
+      manga: all(({ manga }) => manga)
+        .filter(isFine)
+        .map(toTitle),
       characters: all(({ characters }) => characters).map(toPerson),
       staff: all(({ staff }) => staff).map(toPerson),
       studios: all(({ studios }) => studios).map(
@@ -279,7 +293,7 @@ async function getProfile(id: number, token: string): Promise<Profile> {
     },
     activity: now.Page.activities.flatMap(
       ({ id: activity, status, progress, createdAt, media }) =>
-        activity && media
+        activity && media && isFine(media)
           ? {
               id: activity,
               text: activityText(status, progress),
@@ -398,6 +412,10 @@ export function useProfile() {
   }, [data]);
   return { ...result, user, active };
 }
+
+/** Someone else's, as everyone can see it there */
+export const useProfileOf = (id: number) =>
+  useLoad(`profile of:${id}`, () => getProfile(id));
 
 /** For those who logged in before it was kept */
 export function useAvatar() {

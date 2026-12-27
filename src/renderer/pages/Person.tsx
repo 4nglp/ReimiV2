@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { Banner } from '../components/TitlePage';
+import { AniListOf } from '../components/profile/AniListPart';
 import Followers from '../components/profile/Followers';
 import ProfileHeader, { factsOf } from '../components/profile/ProfileHeader';
 import FollowButton from '../components/profile/FollowButton';
@@ -11,6 +17,7 @@ import Status from '../components/profile/Status';
 import TitleItem from '../components/profile/TitleItem';
 import useLogIn from '../components/settings/useLogIn';
 import Row from '../components/ui/Row';
+import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
 import useDetails from '../components/useDetails';
 import { RECENT, circle, inCircle, lookAround, useFans } from '../lib/circle';
@@ -110,6 +117,8 @@ export default function Person() {
   const user = cloudUser.use();
   const mine = publicPage.use();
   const { start } = useLogIn();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [reporting, setReporting] = useState(false);
   const active = !!user && !user.expired;
   const { data, error, retry, look } = usePerson(username, active);
@@ -160,7 +169,9 @@ export default function Person() {
   if (!data?.person) return <Loading />;
 
   const { person } = data;
-  const { name, picture, banner, favorites, watched, read, stats } = person;
+  const { name, picture, banner, favorites, watched, read, stats, anilistId } =
+    person;
+  const onAniList = !!anilistId && params.get('tab') === 'anilist';
   const since = sinceText(person.since);
   const isMe = mine?.username === person.username;
   const known = isMe ? undefined : inCircle(people, person.username);
@@ -180,6 +191,7 @@ export default function Person() {
           name={name}
           picture={picture}
           bio={person.bio}
+          titles={person.titles}
           under={`@${person.username}${since && `, member since ${since}`}${followsMe ? ', follows you' : ''}`}
           people={
             <>
@@ -211,28 +223,52 @@ export default function Person() {
             )
           }
         />
-        <div className="mt-12">
-          {!isMe && <InCommon person={person} ask={ask} />}
-          {person.anilist && <OnAniList stats={person.anilist} />}
-          {[
-            { title: 'Last watched', items: watched },
-            { title: 'Last read', items: read },
-            { title: 'Favorites', items: favorites },
-          ].map(({ title, items }) => (
-            <Titles
-              key={title}
-              title={title}
-              items={items}
-              owner={person.username}
-              ask={ask}
+        {anilistId && (
+          <div className="mb-8 mt-10">
+            <Segmented<'reimi' | 'anilist'>
+              label="Part of the profile"
+              value={onAniList ? 'anilist' : 'reimi'}
+              options={[
+                { value: 'reimi', label: 'Overview' },
+                { value: 'anilist', label: 'AniList' },
+              ]}
+              onChange={(to) =>
+                navigate(to === 'anilist' ? '?tab=anilist' : '?', {
+                  replace: true,
+                  state: { keepScroll: true },
+                })
+              }
             />
-          ))}
-          {empty && (
-            <p className="text-muted">
-              <bdi>{name}</bdi> doesn&apos;t show any titles.
-            </p>
-          )}
-        </div>
+          </div>
+        )}
+        {onAniList ? (
+          <AniListOf key={anilistId} id={anilistId} />
+        ) : (
+          <div className={anilistId ? '' : 'mt-12'}>
+            {!isMe && <InCommon person={person} ask={ask} />}
+            {person.anilist && !anilistId && (
+              <OnAniList stats={person.anilist} />
+            )}
+            {[
+              { title: 'Last watched', items: watched },
+              { title: 'Last read', items: read },
+              { title: 'Favorites', items: favorites },
+            ].map(({ title, items }) => (
+              <Titles
+                key={title}
+                title={title}
+                items={items}
+                owner={person.username}
+                ask={ask}
+              />
+            ))}
+            {empty && (
+              <p className="text-muted">
+                <bdi>{name}</bdi> doesn&apos;t show any titles.
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {details}
       <ReportDialog

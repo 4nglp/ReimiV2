@@ -449,6 +449,8 @@ export type Part =
   | 'stats'
   | 'last'
   | 'anilist'
+  /** Everything there, not only numbers */
+  | 'anilist_lists'
   | 'online'
   /** Only friends see that */
   | 'online_friends';
@@ -462,6 +464,8 @@ export type PublicPage = {
   /** Taken out of sight by whoever runs Reimi */
   hidden: boolean;
   shows: Part[];
+  /** Given by whoever runs Reimi */
+  titles?: string[];
   /** What others see, as it was last sent; pictures only by their mark */
   sent?: string;
 };

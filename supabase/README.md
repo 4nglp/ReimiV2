@@ -40,3 +40,15 @@ group by p.user_id order by count(*) desc;
 
 To hide a profile, set its `hidden` in the table `people` to true. Whoever it
 belongs to is told so in the app, and can't undo it.
+
+## Titles
+
+Titles such as "Tester" are shown on someone's profile. Only you can give them,
+in the **SQL Editor**, to anyone who has a username:
+
+```sql
+select give_titles('someone', array['Day One', 'Tester']);
+```
+
+They take the place of those they had, so name all of them; `'{}'` takes them
+away. At most six, of up to 24 letters each. They stay when the username changes.

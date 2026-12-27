@@ -54,6 +54,16 @@ const PART_TEXT: Record<Part, { title: string; hint: string }> = {
     title: 'AniList statistics',
     hint: 'Only numbers, not your name or your lists there.',
   },
+  anilist_lists: {
+    title: 'All of your AniList',
+    hint: 'In a tab as on your own profile: your name, lists, favorites and activity there.',
+  },
+};
+
+/** These only go with another one. */
+const NEEDS: Partial<Record<Part, Part>> = {
+  online_friends: 'online',
+  anilist_lists: 'anilist',
 };
 
 const FAILED: Record<Problem, string> = {
@@ -91,7 +101,7 @@ function Form({
   const parts = PARTS.filter(
     (part) =>
       (part !== 'anilist' || onAniList) &&
-      (part !== 'online_friends' || shows.includes('online')),
+      (!NEEDS[part] || shows.includes(NEEDS[part]!)),
   );
   const wrong = usernameProblem(username);
   const shown = shownToOthers(profile, username || 'username');
@@ -125,7 +135,13 @@ function Form({
     if (wrong) setProblem(wrong);
     else {
       run(
-        () => openPage(username, shows),
+        () =>
+          openPage(
+            username,
+            shows.filter(
+              (part) => part !== 'anilist_lists' || shows.includes('anilist'),
+            ),
+          ),
         listed ? 'Public profile saved' : 'Your profile is public',
       );
     }
@@ -196,7 +212,7 @@ function Form({
           return (
             <li
               key={part}
-              className={`flex items-center gap-4 py-2.5 ${part === 'online_friends' ? 'ps-6' : ''}`}
+              className={`flex items-center gap-4 py-2.5 ${NEEDS[part] ? 'ps-6' : ''}`}
             >
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] leading-6">{title}</p>

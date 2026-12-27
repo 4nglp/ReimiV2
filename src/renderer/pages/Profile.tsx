@@ -25,6 +25,7 @@ import {
 import useDiscord from '../lib/discord';
 import { profilePresence, useMe, useOwnBanner, useSince } from '../lib/me';
 import { online } from '../lib/online';
+import { titlesOf } from '../lib/people';
 import { Stats, statsOf } from '../lib/stats';
 import { account, favorites, me, publicPage } from '../lib/store';
 
@@ -65,6 +66,7 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
             />
           )
         }
+        titles={loggedOut ? [] : titlesOf(mine?.titles)}
         bio={bio}
         facts={factsOf(stats)}
         actions={
