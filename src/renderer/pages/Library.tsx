@@ -9,6 +9,7 @@ import NewInLibrary from '../components/NewInLibrary';
 import OnlineNow from '../components/profile/OnlineNow';
 import Tips from '../components/profile/Tips';
 import Continue from '../components/continue/Continue';
+import YearBanner from '../components/year/YearBanner';
 import { ProgressCard } from '../components/continue/GoingCard';
 import { EntryGridSkeleton } from '../components/manga/EntryCard';
 import { TitleCard } from '../components/profile/Cards';
@@ -217,6 +218,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   return (
     <div className="px-8 pb-16 pt-6">
       {whole && !query && <Continue />}
+      {whole && !query && <YearBanner />}
       {whole && !query && <NewInLibrary />}
       {whole && !query && isOnline && <OnlineNow />}
       {whole && !query && all.length > 0 && <Showcase series={latest} />}

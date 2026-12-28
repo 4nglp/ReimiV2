@@ -3,6 +3,7 @@ import type { AniListMedia } from './anilist';
 import type { AniListAnime } from './anilistAnime';
 import type { WithRelated } from './related';
 import type { Wanted } from './subtitles';
+import type { Kept } from './year';
 import type { Title } from '../types';
 
 /** A localStorage key that components can subscribe to. */
@@ -378,7 +379,8 @@ export type Notice = {
     | 'release'
     | 'message'
     | 'report'
-    | 'update';
+    | 'update'
+    | 'year';
   at: number;
   seen: boolean;
   title: string;
@@ -633,6 +635,15 @@ export const anilistMatches = createStore<Record<string, Match>>(
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, Match>)
       : {},
+);
+
+/** How everything was when the year ended (`lib/year.ts`) */
+export const yearKept = createStore<{ year: number; items: Kept[] } | null>(
+  'year',
+  (value) =>
+    value && typeof value === 'object' && 'items' in value
+      ? (value as { year: number; items: Kept[] })
+      : null,
 );
 
 /** What each title belongs with, by its number on AniList */

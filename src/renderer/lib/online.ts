@@ -95,7 +95,7 @@ export const whenOnline = () =>
     });
   });
 
-const OWN = /^(?:favorites|category|downloads|settings|profile)?$/;
+const OWN = /^(?:favorites|category|downloads|settings|profile|year)?$/;
 
 /** Whether a page has something to show without a connection */
 export function opensOffline(path: string) {

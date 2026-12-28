@@ -16,6 +16,7 @@ import Settings from './pages/Settings';
 import Calendar from './pages/Calendar';
 import Chat from './pages/Chat';
 import People from './pages/People';
+import YearPage from './pages/Year';
 import Person from './pages/Person';
 import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
@@ -44,6 +45,7 @@ import { useSync } from './lib/sync';
 import { firstAddresses, useAddresses } from './lib/addresses';
 import { useTracking } from './lib/tracking';
 import { useUpdates } from './lib/updates';
+import { YEAR_PATH, useYear } from './lib/year';
 import { useTrail } from './lib/history';
 import leaveSplash from './lib/splash';
 import { welcome, whenWelcomed } from './lib/welcome';
@@ -96,7 +98,7 @@ function AppRoutes() {
   const { pathname } = useLocation();
   const [main, scrolled] = useScrollMemory();
   // The reader and the player take the whole window.
-  const reading = /^\/([^/]+\/read|es)\//.test(pathname);
+  const reading = /^\/([^/]+\/read|es)\/|^\/year$/.test(pathname);
   const trail = useTrail(reading);
   useConnection();
   useDiscordStatus();
@@ -110,6 +112,7 @@ function AppRoutes() {
   useReleases();
   useEntryLinks();
   useUpdates();
+  useYear();
   useAddresses();
   const isCovered = !!welcome.use();
 
@@ -153,6 +156,7 @@ function AppRoutes() {
                 />
                 <Route path="/category/:categoryName" element={<Library />} />
                 <Route path="/calendar" element={<Calendar />} />
+                <Route path={YEAR_PATH} element={<YearPage />} />
                 <Route path="/downloads" element={<Downloads />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/profile" element={<Profile />} />

@@ -121,6 +121,7 @@ export function screenAt(
       : browsing('In the global chat', 'Talking with everyone');
   }
   if (first === 'search') return browsing('Searching everywhere', wanted);
+  if (first === 'year') return browsing('Looking back at 2026');
   if (first === 'calendar') return browsing('In the calendar');
   if (first === 'settings') return browsing('In the settings');
   const anime = isAnimeSource(first);

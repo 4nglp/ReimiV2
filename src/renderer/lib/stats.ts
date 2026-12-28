@@ -2,7 +2,10 @@ import { normalize } from './anilist';
 import { Going, Kind } from './continue';
 import { isNovel } from '../sources/manga';
 
-export type KindStats = {
+/** What it needs to know of a title */
+type Counted = Omit<Going, 'hide' | 'to' | 'opening'>;
+
+export type KindStats<T = Going> = {
   /** How many were started */
   titles: number;
   /** All of it done, and no more coming */
@@ -10,26 +13,28 @@ export type KindStats = {
   /** Chapters or episodes */
   parts: number;
   /** Those with the most parts done, the most first */
-  most: Going[];
+  most: T[];
 };
-export type Stats = Record<Kind, KindStats> & { minutes: number };
+export type Stats<T = Going> = Record<Kind, KindStats<T>> & {
+  minutes: number;
+};
 
 const MOST = 5;
 
-const kindOf = ({ kind, key }: Going): Kind => {
+const kindOf = ({ kind, key }: Counted): Kind => {
   if (kind === 'anime') return 'anime';
   return isNovel(key) ? 'novels' : 'manga';
 };
 
-const isDone = ({ completed, label, caughtUp }: Going) =>
+const isDone = ({ completed, label, caughtUp }: Counted) =>
   completed || (label === 'Movie' && caughtUp);
 
 /**
  * What all of it adds up to. The same title from two sites counts once, by the
  * one that is further: what is done on one is marked on the other too.
  */
-export function statsOf(history: Going[]): Stats {
-  const titles = new Map<string, { item: Going; completed: boolean }>();
+export function statsOf<T extends Counted>(history: T[]): Stats<T> {
+  const titles = new Map<string, { item: T; completed: boolean }>();
   history.forEach((item) => {
     // Arabic titles may have nothing left of them.
     const name = normalize(item.title) || item.key;
@@ -41,7 +46,7 @@ export function statsOf(history: Going[]): Stats {
     });
   });
   const all = [...titles.values()];
-  const of = (kind: Kind): KindStats => {
+  const of = (kind: Kind): KindStats<T> => {
     const mine = all.filter(({ item }) => kindOf(item) === kind);
     return {
       titles: mine.length,

@@ -45,4 +45,6 @@ export function dropNotices(which: (notice: Notice) => boolean = () => true) {
 
 /** Nothing slides in over what is watched or read. */
 export const isBusy = (pathname: string) =>
-  pathname.startsWith('/es/') || pathname.split('/')[2] === 'read';
+  pathname.startsWith('/es/') ||
+  pathname === '/year' ||
+  pathname.split('/')[2] === 'read';
