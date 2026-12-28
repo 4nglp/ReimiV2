@@ -1,4 +1,10 @@
-import { InputHTMLAttributes, RefObject, forwardRef, useEffect } from 'react';
+import {
+  InputHTMLAttributes,
+  ReactNode,
+  RefObject,
+  forwardRef,
+  useEffect,
+} from 'react';
 import { CloseIcon } from './icons';
 
 /** `/` goes to the search field from anywhere on the page */
@@ -27,16 +33,19 @@ export const SearchField = forwardRef<
   InputHTMLAttributes<HTMLInputElement> & {
     /** Adds a button that empties it */
     onClear?: () => void;
+    /** Before it, as one piece with it */
+    start?: ReactNode;
   }
->(function SearchField({ onClear, ...props }, ref) {
+>(function SearchField({ onClear, start, ...props }, ref) {
   const filled = !!onClear && !!props.value;
   return (
-    <div className="relative">
+    <div className="relative flex">
+      {start}
       <input
         ref={ref}
         // eslint-disable-next-line react/jsx-props-no-spreading
         {...props}
-        className="field peer h-10 w-full bg-surface/90 pe-12 ps-4"
+        className={`field peer h-10 w-full min-w-0 bg-surface/90 pe-12 ps-4 ${start ? '!rounded-s-none' : ''}`}
       />
       {filled ? (
         <button

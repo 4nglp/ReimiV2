@@ -47,6 +47,7 @@ import keepPictures from './lib/savedPictures';
 import warmSources from './lib/warm';
 import { Message } from './components/ui/States';
 import TopBar from './components/TopBar';
+import Everywhere from './pages/Search';
 import SearchPage from './pages/animerco/AnimeRcoSearchResults';
 import Animes from './pages/animerco/Animes';
 import Movies from './pages/animerco/Movies';
@@ -150,6 +151,7 @@ function AppRoutes() {
               <Route path="/chat" element={<Chat />} />
               <Route path="/chat/-/reports" element={<Chat reports />} />
               <Route path="/chat/:username" element={<Chat />} />
+              <Route path="/search" element={<Everywhere />} />
               <Route path="/testing" element={<Testing />} />
               {/* Animerco */}
               <Route

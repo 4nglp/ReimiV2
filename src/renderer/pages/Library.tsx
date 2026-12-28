@@ -17,7 +17,6 @@ import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
 import { Message, Outdated } from '../components/ui/States';
 import { say, sayUndo } from '../components/ui/Toast';
-import { normalize } from '../lib/anilist';
 import { isIn, put } from '../lib/categories';
 import {
   Kind,
@@ -31,11 +30,10 @@ import { isFavorite, setFavorite } from '../lib/favorites';
 import { kindOfTitle, useGiven } from '../lib/given';
 import { online, opensOffline } from '../lib/online';
 import { useFresh } from '../lib/releases';
+import { matches } from '../lib/search';
 import useRefreshed from '../lib/refresh';
 import { SeriesItem, account, favorites, library, prefs } from '../lib/store';
 import { countSeries } from '../lib/text';
-import { animeSources, isAnimeSource } from '../sources/anime';
-import { mangaSources } from '../sources/manga';
 import { useFirstOf } from '../sources/shown';
 
 const kinds = [
@@ -46,12 +44,6 @@ const kinds = [
 ] as const;
 
 const MAX_REFRESHED = 12;
-
-/** Every word has to be in the title, in any order */
-function matches(title: string, query: string) {
-  const name = normalize(title);
-  return query.split(/\s+/).every((word) => name.includes(normalize(word)));
-}
 
 /** `hearts` shows the favorites instead, wherever they are kept */
 export default function Library({ hearts = false }: { hearts?: boolean }) {
@@ -322,31 +314,17 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
         <Message
           title={`Nothing here matches “${query}”`}
           action={
-            isOnline &&
-            [
-              'atsumaru',
-              'despair',
-              '3asq',
-              'despair-novels',
-              'kolnovel',
-              'anizone',
-              'animerco',
-              'shahiid',
-            ].map((source) => (
+            isOnline && (
               <Link
-                key={source}
-                to={`/${source}/search?q=${encodeURIComponent(query)}`}
-                className="btn btn-quiet"
+                to={`/search?q=${encodeURIComponent(query)}`}
+                className="btn btn-primary"
               >
-                Search{' '}
-                {isAnimeSource(source)
-                  ? animeSources[source]
-                  : mangaSources[source].name}
+                Search everywhere
               </Link>
-            ))
+            )
           }
         >
-          {isOnline && 'Look for it on one of the sites instead.'}
+          {isOnline && 'Every source can look for it at once.'}
         </Message>
       )}
 
