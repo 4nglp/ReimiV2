@@ -361,6 +361,12 @@ export const prefs = createStore<Prefs>('reader settings', (value) => ({
   ...(value as Partial<Prefs> | null),
 }));
 
+/** Whether the first launch was gone through (`lib/welcome.ts`) */
+export const greeted = createStore<'started' | 'done' | null>(
+  'welcome',
+  (value) => (value === 'started' || value === 'done' ? value : null),
+);
+
 /** What the bell lists */
 export type Notice = {
   id: string;

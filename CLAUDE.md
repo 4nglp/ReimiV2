@@ -46,6 +46,8 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 - `lib/warm.ts` waits for the animation to end, then loads every source's page in the background, under the same `load` keys as the pages use; change them together. `lib/load.ts` keeps those pages in `'homes'`, so after a restart they show what they had last while the new one loads (`recall`), and say so if it can't be (`outdated`, `Outdated`).
 - `main/dns.ts` finds sites through Cloudflare's or Google's encrypted DNS: providers' own took 5 to 25 seconds for the smaller sites. Electron's "automatic" mode doesn't help, only "secure", which has no fallback, so `check` turns it off where they are blocked.
 
+- **The welcome** (`components/welcome`, `lib/welcome.ts`) is over the app the first time it is opened: what one is here for and in which language (which turns the other sources off), the accounts, and the guide, which Settings opens again (`welcome.set('guide')`). `isNew` keeps it from those who update. The sources aren't loaded before it is over (`whenWelcomed`). A page of the guide is an entry in `steps.tsx` with a small picture from `demos.tsx`; change them when what they show changes. `src/__tests__/welcome.test.ts` covers the rules.
+
 ### Manga and anime
 
 - **Manga** (`pages/manga`, `components/manga`, `components/reader`) is generic over the `:s` route param. `sources/manga.ts` is the registry: each entry in `sites` adapts one `ext` module to the shared types in `types.ts` (`MangaEntry`, `MangaDetails`, `ChapterPages`). Adding a source means one entry there; the pages, search and sidebar read from it. The param for `ext/despair-manga` is `despair`. AniZone and Atsumaru come first in the sidebar, marked as the top picks (`recommended`), and are where an empty library leads.
@@ -134,6 +136,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'categories'` (`categories`): array of names.
 - `'category banners'` (`banners`): the artwork chosen per category; `lib/categories.ts` keeps it in step with renames and deletions.
 - `'notifications'` (`notices`) and `'releases'` (`releases`): what the bell lists, and the newest chapter or episode of each title in the library. Both stay on the computer.
+- `'welcome'` (`greeted`): whether the first launch was gone through.
 - `'source addresses'` (`addresses`): where the sites are now, as the website last said.
 - `'posters'` (`posters`): the posters chosen over the sources' own, by path.
 - `'art'` (`art`): the wide pictures of each title in the library, by path, for a week.

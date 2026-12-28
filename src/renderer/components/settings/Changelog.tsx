@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { byDay, changes, version } from '../../lib/changes';
+import { welcome } from '../../lib/welcome';
 import Section from './Section';
+import Setting from './Setting';
 import Updates from './Updates';
 
 const FIRST = 8;
@@ -14,6 +16,18 @@ export default function Changelog() {
   return (
     <Section id="about" title="About">
       <Updates />
+      <Setting
+        title="Guide"
+        hint="How to find, keep, watch and read things, in a few pages."
+      >
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={() => welcome.set('guide')}
+        >
+          Show guide
+        </button>
+      </Setting>
       <div className="flex min-h-20 items-center gap-4 px-5 py-4">
         <h3 className="flex-1 font-medium">What&apos;s new</h3>
         {changes.length > FIRST && (
