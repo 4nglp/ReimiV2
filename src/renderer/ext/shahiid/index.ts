@@ -2,8 +2,9 @@ import { Copy, Ep, EpisodeControls } from '../animerco/types';
 import { load } from '../../lib/load';
 import { longLists } from '../../lib/store';
 import { safeDecode } from '../../lib/text';
+import { originOf } from '../../lib/addresses';
 
-const baseURL = 'https://shahiid-anime.net/';
+const baseURL = () => `${originOf('shahiid')}/`;
 const parser = new DOMParser();
 const parseHTML = (html: string) => parser.parseFromString(html, 'text/html');
 
@@ -50,7 +51,7 @@ export type ShahiidAnime = {
 };
 
 async function page(address: string) {
-  const res = await fetch(`${baseURL}${address}`);
+  const res = await fetch(`${baseURL()}${address}`);
   if (!res.ok) throw new Error(`Shahiid answered ${res.status}`);
   return parseHTML(await res.text());
 }
@@ -180,7 +181,7 @@ const KINDS = 'post_type%5B%5D=series&post_type%5B%5D=anime';
 
 export async function getGenre(genre: string, number = 1) {
   const res = await fetch(
-    `${baseURL}series-cats/${encodeURIComponent(genre)}/page/${number}/?${KINDS}`,
+    `${baseURL()}series-cats/${encodeURIComponent(genre)}/page/${number}/?${KINDS}`,
   );
   // Past the last page
   if (res.status === 404 && number > 1) return [];
@@ -204,7 +205,7 @@ export const LATEST_ON_PAGE = 54;
 export async function getLatestEpisodes(
   number: number,
 ): Promise<(ShahiidEpisode | null)[]> {
-  const res = await fetch(`${baseURL}episodes/page/${number}/`);
+  const res = await fetch(`${baseURL()}episodes/page/${number}/`);
   // Past the last page
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`Shahiid answered ${res.status}`);
@@ -362,7 +363,7 @@ const addressOf = (episode: string) =>
   `${isFilm(episode) ? 'anime' : 'episodes'}/${encodeURIComponent(slugOf(episode))}/`;
 
 /** Where it can be watched on the site itself */
-export const pageURL = (episode: string) => `${baseURL}${addressOf(episode)}`;
+export const pageURL = (episode: string) => `${baseURL()}${addressOf(episode)}`;
 
 /** One page tells its season, its number on MyAnimeList and its servers */
 const episodePage = (episode: string) =>
@@ -423,7 +424,7 @@ async function embedOf(button: HTMLElement) {
     frameserver ??
     (await (
       await fetch(
-        `${baseURL}wp-admin/admin-ajax.php?${new URLSearchParams({
+        `${baseURL()}wp-admin/admin-ajax.php?${new URLSearchParams({
           action: 'codecanal_ajax_request',
           post: post ?? '',
           server_id: serverId ?? '',

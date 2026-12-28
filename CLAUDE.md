@@ -31,10 +31,11 @@ The checks do not pass on a clean tree, so compare against the baseline rather t
 
 `src/renderer/ext/<source>/index.ts` holds one module per site ("ext" = extension). Each exports async functions that `fetch` a page, parse it with `DOMParser`, and return plain objects. This only works because `main.ts` creates the window with `webSecurity: false`, which disables CORS; don't turn it back on.
 
-- When a source breaks, the usual causes are its `baseURL` (these domains move often) or its CSS selectors.
+- When a source breaks, the usual causes are its address (these domains move often) or its CSS selectors.
+- Addresses are in `lib/addresses.ts` (`HOMES`) and in `docs/sources.json`, which the app reads from the website at the start and every half hour. So when a site moves, change it in that file and push: everyone has it within minutes, without a release. Change `HOMES` too, for the next one. Always ask for `originOf`, never write an address into a source. `movedTo` finds pictures kept from before; others' covers on public profiles need the new host in `COVERS` and `setup.sql`. `src/__tests__/addresses.test.ts` covers it.
 - Renderer `fetch` cannot set headers such as `Referer`. If a host needs one, add it in `onBeforeSendHeaders` in `main.ts`, as is done for `mp4upload.com`.
 - `path` in returned objects is the last URL segment (slug), not a full URL. It is used as the route param and passed back to the scraper.
-- 3asq lives at `3asq.online`. Its chapter list is paginated and loaded by POST, and a redirect turns that POST into a GET, so `baseURL` must be the current domain. Some chapters are listed while their images are 404 on the site's own server; the reader reports those as missing.
+- 3asq lives at `3asq.online`. Its chapter list is paginated and loaded by POST, and a redirect turns that POST into a GET, so its address must be the current domain. Some chapters are listed while their images are 404 on the site's own server; the reader reports those as missing.
 
 - Atsumaru (`ext/atsumaru`, `atsu.moe`) is the English manga source, with about 32,000 titles, and gives JSON too. Several groups translate the same chapters: `oneOfEach` takes the group with the most and fills its gaps from the others. A chapter's path is its number, not its id, so what is read stays marked when another group takes over ("prologue-4" beside "4"). It knows AniList's numbers, so `findEach` in `sources/manga.ts` needn't search by name. Pages and covers are on `cdn.atsu.moe`, which refuses an `img` that has no `crossOrigin`: give every `img` that may show a cover `crossOriginOf` (`lib/pictures.ts`). Novels are left out, and so are adult titles: the site's `isAdult` covers only some, so `FOR_ALL` goes by genre and rating too, for search and for the lists. `prefs.hideAdult` (Settings) turns that part off; changing it drops the lists that are cached (`forgetLists`). What has `isAdult` never shows. Berserk and the like have the same ones; those in `KEPT` stay, by id. `src/__tests__/atsumaru.test.ts` covers the chapters.
 - Despair (`despair-world.com`) has no HTML to scrape: `ext/despair-manga` reads the site's own JSON. One request returns the whole catalogue (cached for 10 minutes and shared by every screen), a second one a chapter's pages. A few chapters are marked `is_free: false` there, but the site opens them for everyone, so ignore it.
@@ -131,6 +132,7 @@ There is no database. `lib/store.ts` wraps `localStorage` keys in stores that co
 - `'categories'` (`categories`): array of names.
 - `'category banners'` (`banners`): the artwork chosen per category; `lib/categories.ts` keeps it in step with renames and deletions.
 - `'notifications'` (`notices`) and `'releases'` (`releases`): what the bell lists, and the newest chapter or episode of each title in the library. Both stay on the computer.
+- `'source addresses'` (`addresses`): where the sites are now, as the website last said.
 - `'posters'` (`posters`): the posters chosen over the sources' own, by path.
 - `'art'` (`art`): the wide pictures of each title in the library, by path, for a week.
 - `'downloads'` (`downloads`), `'download queue'` (`downloadQueue`) and `'downloads discarded'` (`discarded`): what is saved for reading offline, keyed as in `progress`, what still has to be, and files to drop.

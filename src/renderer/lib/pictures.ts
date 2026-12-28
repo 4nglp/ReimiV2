@@ -1,3 +1,4 @@
+import { HOMES, originOf, movedTo } from './addresses';
 import { online } from './online';
 import { pictures } from './store';
 
@@ -27,15 +28,20 @@ export function sourcesOf(wanted = '') {
   const parts = wanted.split('#').filter(Boolean);
   const here = pictures.get();
   const kept = parts.flatMap((url) => here[url] ?? []);
-  return online.get() ? [...parts, ...kept] : [...kept, ...parts];
+  const all = parts.flatMap((url) => [movedTo(url) ?? [], url].flat());
+  return online.get() ? [...all, ...kept] : [...kept, ...all];
 }
 
-/** Atsumaru's host refuses pictures that aren't asked for the way `fetch` does */
-const ASKS_FOR_CORS = /^https:\/\/cdn\.atsu\.moe\//;
-
-/** For an `img`, given before its `src` so that it isn't asked for twice */
-export const crossOriginOf = (url?: string) =>
-  ASKS_FOR_CORS.test(url ?? '') ? 'anonymous' : undefined;
+/**
+ * For an `img`, given before its `src` so that it isn't asked for twice:
+ * Atsumaru's host refuses pictures that aren't asked for the way `fetch` does.
+ */
+export const crossOriginOf = (url = '') =>
+  [HOMES['atsumaru files'], originOf('atsumaru files')].some((host) =>
+    url.startsWith(`${host}/`),
+  )
+    ? 'anonymous'
+    : undefined;
 
 export function preload(url: string) {
   const image = new Image();

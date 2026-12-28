@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { originOf } from './addresses';
 import { stills } from './store';
 import { isShahiid } from '../ext/shahiid';
 import { findStill } from '../sources/anime';
@@ -67,7 +68,7 @@ function work() {
 const needsStill = (path: string, pictureURL: string) =>
   isShahiid(path) &&
   !path.startsWith('shahiid:movie:') &&
-  (!pictureURL || pictureURL.includes('shahiid-anime.net/'));
+  (!pictureURL || pictureURL.includes(`${originOf('shahiid')}/`));
 
 /**
  * The picture of an episode: the one given, unless that is only a cover. Then

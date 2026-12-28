@@ -5,8 +5,9 @@ import {
   MangaEntry,
   MangaInfo,
 } from '../../types';
+import { originOf } from '../../lib/addresses';
 
-const baseURL = 'https://3asq.online/';
+const baseURL = () => `${originOf('3asq')}/`;
 const MAX_RANKED = 24;
 const parser = new DOMParser();
 const parseHTML = (html: string) => parser.parseFromString(html, 'text/html');
@@ -73,11 +74,11 @@ const entriesIn = (doc: Document): MangaEntry[] =>
     .filter((entry) => entry.title && entry.path && entry.posterUrl);
 
 export const getEntries3asq = async (page = 1) =>
-  entriesIn(await fetchPage(`${baseURL}page/${page}`));
+  entriesIn(await fetchPage(`${baseURL()}page/${page}`));
 
 /** Those that are read the most come first. */
 export async function getGenre(genre: string, page = 1): Promise<MangaEntry[]> {
-  const address = `${baseURL}manga-genre/${encodeURIComponent(genre)}/`;
+  const address = `${baseURL()}manga-genre/${encodeURIComponent(genre)}/`;
   const res = await fetch(`${address}page/${page}/?m_orderby=views`);
   // Past the last page
   if (res.status === 404 && page > 1) return [];
@@ -86,7 +87,7 @@ export async function getGenre(genre: string, page = 1): Promise<MangaEntry[]> {
 }
 
 const ranking = (order: string) => async () =>
-  entriesIn(await fetchPage(`${baseURL}manga/?m_orderby=${order}`)).slice(
+  entriesIn(await fetchPage(`${baseURL()}manga/?m_orderby=${order}`)).slice(
     0,
     MAX_RANKED,
   );
@@ -94,7 +95,7 @@ export const getTrending = ranking('trending');
 export const getPopular = ranking('views');
 
 export async function getPinnedEntries(): Promise<MangaEntry[]> {
-  const doc = await fetchPage(baseURL);
+  const doc = await fetchPage(baseURL());
   return Array.from(doc.querySelectorAll('.slider__item .item__wrap'))
     .map((item) => {
       const link = item.querySelector('.post-title a');
@@ -111,10 +112,13 @@ export async function getPinnedEntries(): Promise<MangaEntry[]> {
 }
 
 async function fetchChaptersPage(manga: string, page: number) {
-  const res = await fetch(`${baseURL}manga/${manga}/ajax/chapters/?t=${page}`, {
-    method: 'POST',
-    headers: { 'X-Requested-With': 'XMLHttpRequest' },
-  });
+  const res = await fetch(
+    `${baseURL()}manga/${manga}/ajax/chapters/?t=${page}`,
+    {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    },
+  );
   if (!res.ok) {
     throw new Error(`Failed to fetch chapters page ${page}: ${res.status}`);
   }
@@ -152,7 +156,7 @@ async function getChapters(manga: string): Promise<ChapterLink[]> {
 }
 
 export async function getInfo3asq(manga: string): Promise<MangaInfo> {
-  const doc = await fetchPage(`${baseURL}manga/${manga}/`);
+  const doc = await fetchPage(`${baseURL()}manga/${manga}/`);
 
   // Rows without a class of their own are only told apart by their heading.
   const row = (heading: string) =>
@@ -195,7 +199,7 @@ export async function getChapter(
   manga: string,
   chapter: string,
 ): Promise<ChapterPages> {
-  const doc = await fetchPage(`${baseURL}manga/${manga}/${chapter}/`);
+  const doc = await fetchPage(`${baseURL()}manga/${manga}/${chapter}/`);
   return {
     title: text(doc.querySelector('li.active')),
     pages: Array.from(doc.querySelectorAll('.page-break img'))
@@ -206,7 +210,7 @@ export async function getChapter(
 
 export async function getResults(query: string): Promise<MangaEntry[]> {
   const doc = await fetchPage(
-    `${baseURL}?s=${encodeURIComponent(query)}&post_type=wp-manga`,
+    `${baseURL()}?s=${encodeURIComponent(query)}&post_type=wp-manga`,
   );
   return Array.from(doc.querySelectorAll('.c-tabs-item__content'))
     .map((item) => {

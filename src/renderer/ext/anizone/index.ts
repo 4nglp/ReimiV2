@@ -1,6 +1,7 @@
 import { Copy, Ep } from '../animerco/types';
 import { load } from '../../lib/load';
 import { Subtitle } from '../../types';
+import { originOf } from '../../lib/addresses';
 
 /**
  * AniZone, in English. Its pages carry what they show as JSON, inside their
@@ -8,7 +9,7 @@ import { Subtitle } from '../../types';
  * way the page itself does it, which takes its cookie (see `main.ts`).
  */
 
-const baseURL = 'https://anizone.to/';
+const baseURL = () => `${originOf('anizone')}/`;
 
 export type Kind = 'seasons' | 'movies';
 
@@ -111,7 +112,7 @@ let begun: Promise<unknown> | null = null;
 const EXPIRED = 419;
 
 async function ask(address: string, options: Parameters<typeof fetch>[1] = {}) {
-  const res = await fetch(baseURL + address, {
+  const res = await fetch(baseURL() + address, {
     credentials: 'include',
     ...options,
   });
@@ -555,7 +556,7 @@ const addressOf = (episode: string) => {
 };
 
 /** Where it can be watched on the site itself */
-export const pageURL = (episode: string) => `${baseURL}${addressOf(episode)}`;
+export const pageURL = (episode: string) => `${baseURL()}${addressOf(episode)}`;
 
 type RawVideo = {
   src: string;

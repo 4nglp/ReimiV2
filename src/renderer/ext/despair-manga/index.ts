@@ -9,8 +9,9 @@ import { englishGenre } from '../../lib/english';
 import { readable } from '../../lib/novelText';
 import { dateOf } from '../../lib/text';
 import { KnownNovel, knownNovel } from './novels';
+import { originOf } from '../../lib/addresses';
 
-const baseURL = 'https://despair-world.com';
+const baseURL = () => originOf('despair');
 /** Not a secret: the site gives it to every visitor who isn't logged in */
 const VISITOR_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkwMzczMDE4LCJleHAiOjE5NDgwNTMwMTh9.xYgAlC_9SuUCdzdff6wBYGWzYFmAI9apP_mk4DCPaVI';
@@ -102,7 +103,7 @@ function seriesOf(works: Table, all: Table): Series[] {
 }
 
 async function fetchCatalogue(): Promise<Record<Shelf, Series[]>> {
-  const res = await fetch(`${baseURL}/api/cache/media-tables?fmt=col`);
+  const res = await fetch(`${baseURL()}/api/cache/media-tables?fmt=col`);
   if (!res.ok) throw new Error(`Despair answered ${res.status}`);
   const tables: Record<
     'manga' | 'chapters' | 'novels' | 'novelChapters',
@@ -271,7 +272,7 @@ async function find(shelf: Shelf, work: string, path: string) {
 /** What the catalogue leaves out of a chapter: its pages or its text */
 async function ask<T>(table: string, column: string, { id }: Chapter) {
   const res = await fetch(
-    `${baseURL}/supabase-api/rest/v1/${table}?select=${column}&id=eq.${encodeURIComponent(id)}`,
+    `${baseURL()}/supabase-api/rest/v1/${table}?select=${column}&id=eq.${encodeURIComponent(id)}`,
     { headers: { apikey: VISITOR_KEY } },
   );
   if (!res.ok) throw new Error(`Despair answered ${res.status}`);

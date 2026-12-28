@@ -387,6 +387,15 @@ export type Notice = {
   user?: string;
 };
 
+/** Where the sites are now, as the website last said (`lib/addresses.ts`) */
+export const addresses = createStore<Record<string, string>>(
+  'source addresses',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, string>)
+      : {},
+);
+
 /** The newest first */
 export const notices = createStore<Notice[]>('notifications', (value) =>
   Array.isArray(value) ? value : [],

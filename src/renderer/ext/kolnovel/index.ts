@@ -10,8 +10,9 @@ import { readable } from '../../lib/novelText';
 import { ChapterRow, chapterLists } from '../../lib/store';
 import { dateOf, safeDecode } from '../../lib/text';
 import { novelCalled } from '../despair-manga/novels';
+import { originOf } from '../../lib/addresses';
 
-const baseURL = 'https://kolnovel.com/';
+const baseURL = () => `${originOf('kolnovel')}/`;
 const MAX_PINNED = 10;
 
 async function documentIn(res: Response) {
@@ -19,13 +20,13 @@ async function documentIn(res: Response) {
   const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
   // Links and pictures are read as if the page were open.
   doc.head.prepend(
-    Object.assign(doc.createElement('base'), { href: res.url || baseURL }),
+    Object.assign(doc.createElement('base'), { href: res.url || baseURL() }),
   );
   return doc;
 }
 
 const page = async (address: string) =>
-  documentIn(await fetch(baseURL + address));
+  documentIn(await fetch(baseURL() + address));
 
 const textIn = (el: Document | Element | null, selector: string) =>
   el?.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -81,7 +82,7 @@ export async function getGenre(genres: string[], n = 1) {
     ['paged', String(n)],
     ...genres.map((genre) => ['genre[]', genre]),
   ]);
-  const res = await fetch(`${baseURL}series/?${query}`);
+  const res = await fetch(`${baseURL()}series/?${query}`);
   // Past the last page
   if (res.status === 404 && n > 1) return [];
   return listIn(await documentIn(res));
@@ -232,7 +233,7 @@ async function part(
     translators: '0',
   });
   try {
-    const res = await fetch(`${baseURL}wp-admin/admin-ajax.php?${query}`);
+    const res = await fetch(`${baseURL()}wp-admin/admin-ajax.php?${query}`);
     if (!res.ok) throw new Error(`Kolnovel answered ${res.status}`);
     const { success, data } = await res.json();
     if (!success || data.page !== n) {
@@ -404,7 +405,7 @@ export async function getChapter(
   const pictures = [...content.querySelectorAll('img')]
     .map((img) => img.getAttribute('src') ?? '')
     .filter(Boolean)
-    .map((src) => new URL(src, baseURL).href);
+    .map((src) => new URL(src, baseURL()).href);
 
   const { name, text } = readable(linesOf(content));
   // Many begin with the title that is over them already.

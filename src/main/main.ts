@@ -164,6 +164,31 @@ app.on('window-all-closed', () => {
   }
 });
 
+/**
+ * AniZone only gives the next page of a list to the visitor who has the first
+ * one, which it knows by its cookie. Coming from our page, that would neither
+ * be kept nor sent.
+ */
+const keepAniZoneCookies = (address: string) =>
+  // There is only one such listener, so this replaces the one before.
+  session.defaultSession.webRequest.onHeadersReceived(
+    { urls: [`${address}/*`] },
+    ({ responseHeaders = {} }, callback) =>
+      callback({
+        responseHeaders: Object.fromEntries(
+          Object.entries(responseHeaders).map(([name, values]) => [
+            name,
+            name.toLowerCase() === 'set-cookie'
+              ? values.map(
+                  (cookie) =>
+                    `${cookie.replace(/;\s*(?:samesite=\w+|secure)/gi, '')}; SameSite=None; Secure`,
+                )
+              : values,
+          ]),
+        ),
+      }),
+  );
+
 app
   .whenReady()
   .then(() => {
@@ -188,26 +213,12 @@ app
       },
     );
 
-    // AniZone only gives the next page of a list to the visitor who has the
-    // first one, which it knows by its cookie. Coming from our page, that
-    // would neither be kept nor sent.
-    session.defaultSession.webRequest.onHeadersReceived(
-      { urls: ['https://anizone.to/*'] },
-      ({ responseHeaders = {} }, callback) =>
-        callback({
-          responseHeaders: Object.fromEntries(
-            Object.entries(responseHeaders).map(([name, values]) => [
-              name,
-              name.toLowerCase() === 'set-cookie'
-                ? values.map(
-                    (cookie) =>
-                      `${cookie.replace(/;\s*(?:samesite=\w+|secure)/gi, '')}; SameSite=None; Secure`,
-                  )
-                : values,
-            ]),
-          ),
-        }),
-    );
+    keepAniZoneCookies('https://anizone.to');
+    ipcMain.on('anizone-address', (_event, address) => {
+      if (/^https:\/\/[a-z\d.-]+$/.test(String(address))) {
+        keepAniZoneCookies(address);
+      }
+    });
 
     protocol.handle('reimi-video', async ({ url, headers }) => {
       const address = new URL(url).searchParams.get('of') ?? '';

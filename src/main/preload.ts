@@ -16,7 +16,8 @@ export type Channels =
   | 'update'
   | 'update-state'
   | 'look-for-update'
-  | 'install-update';
+  | 'install-update'
+  | 'anizone-address';
 
 const electronHandler = {
   ipcRenderer: {

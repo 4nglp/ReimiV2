@@ -38,6 +38,7 @@ import { useNews } from './lib/news';
 import { useReleases } from './lib/releases';
 import { usePresence } from './lib/presence';
 import { useSync } from './lib/sync';
+import { firstAddresses, useAddresses } from './lib/addresses';
 import { useTracking } from './lib/tracking';
 import { useUpdates } from './lib/updates';
 import { useTrail } from './lib/history';
@@ -106,6 +107,7 @@ function AppRoutes() {
   useReleases();
   useEntryLinks();
   useUpdates();
+  useAddresses();
 
   useEffect(() => {
     // They decide for themselves what Escape does.
@@ -237,6 +239,8 @@ export default function App() {
     // Afterwards, as reading all those pages would make it stutter.
     leaveSplash()
       .then(whenOnline)
+      // Those that moved are asked where they are now.
+      .then(firstAddresses)
       .then(warmSources)
       .catch(console.error)
       .then(resumeDownloads)

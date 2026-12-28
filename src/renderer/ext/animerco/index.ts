@@ -21,22 +21,23 @@ import {
   okVideo,
   vidmolyVideo,
 } from '../../lib/videoHosts';
+import { originOf } from '../../lib/addresses';
 
-const baseURL = 'https://jet.animerco.org/';
+const baseURL = () => `${originOf('animerco')}/`;
 const ext = 'animerco';
 const parser = new DOMParser();
 const parseHTML = (html: string) => parser.parseFromString(html, 'text/html');
 
 /** Where an episode or movie can be watched on the site itself */
 export const pageURL = (t: string, kind: 'episodes' | 'movies') =>
-  `${baseURL}${kind}/${t}/`;
+  `${baseURL()}${kind}/${t}/`;
 
 /** Each server's button carries the address of a page holding its embed */
 async function embedAt(page: string): Promise<string> {
   const doc = parseHTML(await (await fetch(page)).text());
   const src = doc.querySelector('iframe')?.getAttribute('src');
   if (!src) throw new Error('Server has no embed');
-  return new URL(src, baseURL).href;
+  return new URL(src, baseURL()).href;
 }
 
 const getEmbed = (server: Element | null) =>
@@ -47,7 +48,7 @@ const lastSegment = (url?: string | null) =>
 
 /** Paths of the seasons on the front page: the pinned ones, then the newest */
 export async function getFeaturedSeasons(): Promise<string[]> {
-  const doc = parseHTML(await (await fetch(baseURL)).text());
+  const doc = parseHTML(await (await fetch(baseURL())).text());
   const links = doc.querySelectorAll('.anime-card a.image[href*="/seasons/"]');
   return [
     ...new Set(
@@ -59,7 +60,7 @@ export async function getFeaturedSeasons(): Promise<string[]> {
 }
 
 export async function getLatestEpisodes(page = 1) {
-  const res = await fetch(`${baseURL}episodes/page/${page}`);
+  const res = await fetch(`${baseURL()}episodes/page/${page}`);
   const doc = parseHTML(await res.text());
   const episodes: Episode[] = [];
 
@@ -91,7 +92,7 @@ export async function getLatestEpisodes(page = 1) {
 }
 
 export async function getEpisode(t: string, nume: string) {
-  const res = await fetch(`${baseURL}episodes/${t}`);
+  const res = await fetch(`${baseURL()}episodes/${t}`);
   const doc = parseHTML(await res.text());
   const selectedServer = doc.querySelector(
     `ul.server-list li a[data-nume="${nume}"]`,
@@ -110,7 +111,7 @@ export async function getEpisode(t: string, nume: string) {
 }
 
 export async function getEpisodesList(t: string) {
-  const res = await fetch(`${baseURL}episodes/${t}`);
+  const res = await fetch(`${baseURL()}episodes/${t}`);
   const doc = parseHTML(await res.text());
 
   const episodesList: EpisodesList[] = Array.from(
@@ -131,7 +132,7 @@ export async function getEpisodesList(t: string) {
 }
 
 export async function getEpisodeControls(t: string): Promise<EpisodeControls> {
-  const res = await fetch(`${baseURL}episodes/${t}`);
+  const res = await fetch(`${baseURL()}episodes/${t}`);
   const html = await res.text();
   const doc = parseHTML(html);
   const controls = doc.querySelectorAll('.page-controls a');
@@ -177,7 +178,7 @@ export async function getEpisodeControls(t: string): Promise<EpisodeControls> {
 }
 
 export async function getServers(t: string) {
-  const res = await fetch(`${baseURL}episodes/${t}`);
+  const res = await fetch(`${baseURL()}episodes/${t}`);
   const doc = parseHTML(await res.text());
   const serverNume = Array.from(doc.querySelectorAll('ul.server-list li a'))
     .map((el) => el.getAttribute('data-nume') || '')
@@ -195,7 +196,7 @@ export async function getServers(t: string) {
 }
 
 export async function getResults(s: string) {
-  const res = await fetch(`${baseURL}?s=${s}`);
+  const res = await fetch(`${baseURL()}?s=${s}`);
   const doc = parseHTML(await res.text());
   const results: SearchResults[] = [];
   const elements = doc.querySelectorAll('.search-card');
@@ -232,7 +233,7 @@ export async function getResults(s: string) {
 
 /** Series and movies, the newest first */
 export async function getGenre(genre: string, page = 1) {
-  const res = await fetch(`${baseURL}genre/${genre}/page/${page}/`);
+  const res = await fetch(`${baseURL()}genre/${genre}/page/${page}/`);
   // Past the last page
   if (res.status === 404 && page > 1) return [];
   if (!res.ok) throw new Error(`Animerco answered ${res.status}`);
@@ -257,7 +258,7 @@ export async function getGenre(genre: string, page = 1) {
 }
 
 export async function getAnimes(a: string) {
-  const res = await fetch(`${baseURL}animes/${a}`);
+  const res = await fetch(`${baseURL()}animes/${a}`);
   const doc = parseHTML(await res.text());
 
   const p = doc.querySelector('.anime-card');
@@ -325,7 +326,7 @@ export async function getAnimes(a: string) {
   return animeDetails;
 }
 export async function getMovie(a: string) {
-  const res = await fetch(`${baseURL}movies/${a}`);
+  const res = await fetch(`${baseURL()}movies/${a}`);
   const doc = parseHTML(await res.text());
   const p = doc.querySelector('.anime-card');
   const title = p?.querySelector('.image')?.getAttribute('title') || '';
@@ -354,7 +355,7 @@ export async function getMovie(a: string) {
 }
 
 export async function getSeason(s: string) {
-  const res = await fetch(`${baseURL}seasons/${s}`);
+  const res = await fetch(`${baseURL()}seasons/${s}`);
   const doc = parseHTML(await res.text());
 
   const p = doc.querySelector('.head-box');
@@ -431,7 +432,7 @@ export async function getCopies(
   t: string,
   kind: 'episodes' | 'movies',
 ): Promise<Copy[]> {
-  const res = await fetch(`${baseURL}${kind}/${t}`);
+  const res = await fetch(`${baseURL()}${kind}/${t}`);
   const doc = parseHTML(await res.text());
   const found = [...doc.querySelectorAll('ul.server-list li a')].map((el) => {
     const [host, quality] = (
@@ -475,7 +476,7 @@ export async function getVideo({ host, page }: Copy) {
 }
 
 export async function getM(t: string, nume: string) {
-  const res = await fetch(`${baseURL}movies/${t}`);
+  const res = await fetch(`${baseURL()}movies/${t}`);
   const doc = parseHTML(await res.text());
   const selectedServer = doc.querySelector(
     `ul.server-list li a[data-nume="${nume}"]`,
@@ -494,7 +495,7 @@ export async function getM(t: string, nume: string) {
 }
 
 export async function getMovieServers(t: string) {
-  const res = await fetch(`${baseURL}movies/${t}`);
+  const res = await fetch(`${baseURL()}movies/${t}`);
   const doc = parseHTML(await res.text());
   const serverNume = Array.from(doc.querySelectorAll('ul.server-list li a'))
     .map((el) => el.getAttribute('data-nume') || '')

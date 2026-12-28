@@ -7,13 +7,14 @@ import {
 import { forgetLists, load } from '../../lib/load';
 import { prefs } from '../../lib/store';
 import { dateOf } from '../../lib/text';
+import { originOf } from '../../lib/addresses';
 
 /**
  * In English, and the largest source by far. The site gives its own pages plain
  * JSON; pictures are on another host, as this one answers "gone" for pages.
  */
-const baseURL = 'https://atsu.moe';
-const filesURL = 'https://cdn.atsu.moe/static/';
+const baseURL = () => originOf('atsumaru');
+const filesURL = () => `${originOf('atsumaru files')}/static/`;
 
 const PER_PAGE = 24;
 const MAX_PINNED = 10;
@@ -121,14 +122,14 @@ async function ask<T>(path: string, query: Record<string, string | number>) {
   const params = new URLSearchParams(
     Object.entries(query).map(([name, value]) => [name, String(value)]),
   );
-  const res = await fetch(`${baseURL}${path}?${params}`);
+  const res = await fetch(`${baseURL()}${path}?${params}`);
   if (!res.ok) throw new Error(`Atsumaru answered ${res.status}`);
   return (await res.json()) as T;
 }
 
 /** Some are given with their folder and some without */
 const fileAt = (path?: string | null) =>
-  path ? `${filesURL}${path.replace(/^\/?(?:static\/)?/, '')}` : '';
+  path ? `${filesURL()}${path.replace(/^\/?(?:static\/)?/, '')}` : '';
 
 const nameParts = (title: string) =>
   title.match(/^(?:chapter|episode|ch\.|ep\.)\s*[\d.]+\s*(?:[:–-]\s*(.+))?$/i);
