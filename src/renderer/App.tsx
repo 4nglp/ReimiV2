@@ -27,6 +27,7 @@ import {
   useConnection,
 } from './components/Offline';
 import Alerts from './components/Alerts';
+import PlayerHost from './components/player/PlayerHost';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
 import Welcome from './components/welcome/Welcome';
@@ -57,7 +58,6 @@ import Animes from './pages/animerco/Animes';
 import Movies from './pages/animerco/Movies';
 import Seasons, { TitleOf } from './pages/animerco/Season';
 import SeriesPage from './pages/animerco/Series';
-import Mp4 from './pages/animerco/Mp4';
 import Home from './pages/manga/Home';
 import Details from './pages/manga/Details';
 import Read from './pages/manga/Read';
@@ -176,8 +176,9 @@ function AppRoutes() {
                 <Route path="/animerco/movies/:a" element={<Movies />} />
                 <Route path="/animerco/animes/:a" element={<Animes />} />
                 <Route path="/animerco/seasons/:s" element={<Seasons />} />
-                <Route path="/es/:t" element={<Mp4 />} />
-                <Route path="/es/movies/:t" element={<Mp4 />} />
+                {/* Below, over all of this */}
+                <Route path="/es/:t" element={null} />
+                <Route path="/es/movies/:t" element={null} />
                 {/* AniZone */}
                 <Route
                   path="/anizone"
@@ -233,6 +234,7 @@ function AppRoutes() {
               </Routes>
             </NeedsConnection>
           </main>
+          <PlayerHost />
         </div>
       </div>
       <Welcome />

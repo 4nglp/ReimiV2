@@ -1,9 +1,6 @@
-import { useEffect, useState } from 'react';
+import useCountdown from './useCountdown';
 import Still from '../anime/Still';
 import { useKeyNames } from '../../lib/keys';
-
-/** Seconds between the end of an episode and the next one */
-const COUNTDOWN = 8;
 
 /** Offered over the credits; once the episode ends it starts by itself */
 export default function NextUp({
@@ -24,20 +21,7 @@ export default function NextUp({
   onDismiss: () => void;
 }) {
   const keyFor = useKeyNames('player');
-  const [left, setLeft] = useState(COUNTDOWN);
-
-  useEffect(() => {
-    if (!ended) {
-      setLeft(COUNTDOWN);
-      return undefined;
-    }
-    if (left === 0) {
-      onPlay();
-      return undefined;
-    }
-    const timer = setTimeout(() => setLeft(left - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [ended, left]);
+  const left = useCountdown(ended, onPlay);
 
   return (
     <section

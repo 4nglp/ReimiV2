@@ -5,16 +5,18 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getMovie } from '../../ext/animerco';
 import { Copy, EpisodeControls } from '../../ext/animerco/types';
 import ChapterCard from '../../components/reader/ChapterCard';
 import EpisodeDrawer from '../../components/player/EpisodeDrawer';
+import MiniControls from '../../components/player/MiniControls';
 import NextUp from '../../components/player/NextUp';
 import SettingsPanel from '../../components/player/SettingsPanel';
 import Subtitles from '../../components/player/Subtitles';
 import Timeline from '../../components/player/Timeline';
 import Video from '../../components/player/Video';
+import useCorner from '../../components/player/useCorner';
 import {
   BarButton,
   BarHeading,
@@ -41,6 +43,7 @@ import { ActionId, actionAt, useKeyNames } from '../../lib/keys';
 import useIdleCursor from '../../lib/idleCursor';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
+import { Playing, mini } from '../../lib/mini';
 import { seasonPage, usePosters } from '../../lib/posters';
 import { getSkips } from '../../lib/skipTimes';
 import { useStill } from '../../lib/stills';
@@ -96,11 +99,14 @@ type About = {
   next?: string;
 };
 
-export default function Mp4() {
-  const { t = '' } = useParams();
-  const { pathname, state } = useLocation();
-  const opening = state as Opening | null;
-  const movie = pathname.startsWith('/es/movies/');
+/** The player. `PlayerHost` keeps it mounted when it becomes `small`. */
+export default function Mp4({
+  t,
+  movie,
+  opening,
+  small,
+}: Playing & { small: boolean }) {
+  const { pathname } = useLocation();
   const kind = movie ? 'movies' : 'episodes';
   const navigate = useNavigate();
   const goToSeries = useGoToSeries();
@@ -141,6 +147,7 @@ export default function Mp4() {
   const [fullscreen, setFullscreen] = useState(false);
 
   const container = useRef<HTMLDivElement>(null);
+  const corner = useCorner(container, small);
   const vid = useRef<HTMLVideoElement>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout>>();
   const idleTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -251,16 +258,15 @@ export default function Mp4() {
     setListing(false);
     setSettings(null);
     const opened = season?.eps.find((entry) => safeDecode(entry.path) === path);
-    navigate(watchPath('', path), {
-      replace: true,
-      state: {
-        title: shownTitle ?? '',
-        coverURL: ownCover,
-        series: opening?.series,
-        pictureURL: opened?.coverURL,
-        name: season?.names?.[numberOf(opened?.title)],
-      } satisfies Opening,
-    });
+    const state: Opening = {
+      title: shownTitle ?? '',
+      coverURL: ownCover,
+      series: opening?.series,
+      pictureURL: opened?.coverURL,
+      name: season?.names?.[numberOf(opened?.title)],
+    };
+    if (small) mini.set({ t: path, movie: false, opening: state });
+    else navigate(watchPath('', path), { replace: true, state });
   };
 
   /* Fullscreen, the same way the reader does it */
@@ -274,6 +280,10 @@ export default function Mp4() {
   }, [navigate]);
 
   useEffect(() => {
+    if (small) return undefined;
+    // It may be back from the corner.
+    left.current = false;
+    staying.current = false;
     const onChange = () => {
       const active = !!document.fullscreenElement;
       setFullscreen(active);
@@ -285,8 +295,11 @@ export default function Mp4() {
       // Refused when it wasn't opened by a click; it works windowed.
       container.current?.requestFullscreen().catch(() => {});
     }
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, [leave]);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      setFullscreen(false);
+    };
+  }, [leave, small]);
 
   const toggleFullscreen = () => {
     const wanted = !document.fullscreenElement;
@@ -297,6 +310,32 @@ export default function Mp4() {
       document.exitFullscreen();
     }
   };
+
+  /* The corner. Where it was opened from is what one sees around it. */
+
+  const toCorner = (glides = true) => {
+    if (failed || left.current) return;
+    left.current = true;
+    staying.current = true;
+    if (!glides) corner.stayStill();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setSettings(null);
+    setListing(false);
+    setNote(null);
+    mini.set({
+      t,
+      movie,
+      opening: {
+        ...opening,
+        title: shownTitle ?? '',
+        coverURL: ownCover,
+        series: opening?.series ?? (about ? pageOf(about.key) : undefined),
+      },
+    });
+    navigate(-1);
+  };
+  const fromCorner = () =>
+    navigate(watchPath(movie ? 'movies/' : '', t), { state: opening });
 
   /* Finding a copy that plays */
 
@@ -579,7 +618,8 @@ export default function Mp4() {
 
   const pausedNow = ready && !playing && !ended && !embedded;
   useDiscord(
-    shownTitle && !failed
+    // Paused in the corner, it is the page that one is at.
+    shownTitle && !failed && !(small && pausedNow)
       ? {
           kind: 'watching',
           title: shownTitle,
@@ -590,6 +630,7 @@ export default function Mp4() {
             playing && duration > 0 ? { time, duration, speed } : undefined,
         }
       : null,
+    small,
   );
 
   // Its player doesn't say how far it is, only that it was opened.
@@ -607,6 +648,7 @@ export default function Mp4() {
       ep?.backToDetails && goToSeries(pageOf(keyOf(t, ep.backToDetails))),
     list: () => season && setListing(!listing),
     fullscreen: toggleFullscreen,
+    mini: () => !embedded && toCorner(false),
     skip: () => skipAhead(),
     ...(vid.current && {
       play: togglePlay,
@@ -625,6 +667,16 @@ export default function Mp4() {
   handlers.current = {
     key: (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (small) {
+        // The page has all the others.
+        const isTaken =
+          !!document.querySelector('dialog[open]') ||
+          !!(e.target as Element).closest?.(
+            'input, textarea, select, [contenteditable]',
+          );
+        if (!isTaken && actionAt('player', e) === 'mini') fromCorner();
+        return;
+      }
       if (e.key === 'Escape') {
         // Or the page it goes back to would take the same press and go back too.
         e.preventDefault();
@@ -643,7 +695,7 @@ export default function Mp4() {
       if (!e.repeat || HELD.includes(pressed)) action();
     },
     wheel: (e) => {
-      if (!vid.current) return;
+      if (!vid.current || small) return;
       e.preventDefault();
       changeVolume(volume - Math.sign(e.deltaY) * 0.05);
     },
@@ -706,6 +758,21 @@ export default function Mp4() {
   );
 
   const renderPlayer = () => {
+    if (small && (failed || (embedded && url))) {
+      return failed ? (
+        <p className="flex h-full items-center px-6 text-sm leading-6 text-muted">
+          This {film ? 'movie' : 'episode'} can&apos;t be played here.
+        </p>
+      ) : (
+        <iframe
+          key={url}
+          src={url}
+          title="Mega player"
+          allow="autoplay"
+          className="h-full w-full"
+        />
+      );
+    }
     if (failed) {
       return (
         <div className="mx-auto flex h-full max-w-3xl flex-col justify-center px-8">
@@ -852,7 +919,7 @@ export default function Mp4() {
             key={subtitle.url}
             video={vid}
             url={subtitle.url}
-            raised={showBottom}
+            raised={showBottom && !small}
             onFail={() => flash('Subtitles', "couldn't be loaded", 2500)}
           />
         )}
@@ -870,7 +937,16 @@ export default function Mp4() {
             />
           )}
         </div>
-        {!ready && (
+        {!ready && small && (
+          <span
+            role="status"
+            aria-label="Loading"
+            className="absolute inset-x-1/4 top-1/2 h-1 overflow-hidden rounded-full bg-ink/20"
+          >
+            <span className="sweep block h-full w-1/3 rounded-full bg-ink" />
+          </span>
+        )}
+        {!ready && !small && (
           <div
             role="status"
             className="absolute inset-0 flex flex-col justify-center"
@@ -950,120 +1026,134 @@ export default function Mp4() {
           </span>
         )}
 
-        <div
-          data-bar
-          className={`absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-black/85 to-transparent px-5 pb-14 pt-5 transition-opacity duration-200 ${showTop || !ready ? '' : hidden}`}
-        >
-          {heading}
-        </div>
+        {!small && (
+          <div
+            data-bar
+            className={`absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-black/85 to-transparent px-5 pb-14 pt-5 transition-opacity duration-200 ${showTop || !ready ? '' : hidden}`}
+          >
+            {heading}
+          </div>
+        )}
 
         {/* Out of the way of the controls while they show */}
-        <div
-          className={`motion-move absolute bottom-10 right-7 z-30 transition-transform duration-200 ease-out ${showBottom ? '-translate-y-24' : ''} ${settings ? 'invisible' : ''}`}
-        >
-          {offerNext && (
-            <NextUp
-              path={next}
-              label={nextEp ? episodeLabel(nextEp.title) : episodeOf(next)}
-              name={season?.names?.[numberOf(nextEp?.title)]}
-              posterURL={nextEp?.coverURL ?? about?.posterURL ?? ''}
-              ended={ended && !listing}
-              onPlay={() => open(next)}
-              onDismiss={() => setDismissed(true)}
-            />
-          )}
-          {ready && skip && !offerNext && !ended && (
-            <button
-              type="button"
-              title={`Skip (${keyFor('skip')})`}
-              onClick={() => seek(skip.end)}
-              className="btn btn-primary rise-in h-12 px-6"
-            >
-              Skip {skip.kind}
-            </button>
-          )}
-        </div>
-
-        <div
-          data-bar
-          className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-7 pb-4 pt-20 transition-opacity duration-200 ${showBottom && duration ? '' : hidden}`}
-        >
-          <Timeline
-            src={url}
-            time={time}
-            duration={duration || 1}
-            buffered={buffered}
-            skips={skips}
-            onSeek={seek}
-          />
-          <div className="-mx-2.5 mt-1.5 flex items-center gap-1">
-            <BarButton
-              icon={playing ? PauseIcon : PlayIcon}
-              label={playing ? 'Pause' : 'Play'}
-              keys={keyFor('play')}
-              onClick={togglePlay}
-            />
-            <BarButton
-              icon={Back5Icon}
-              label="5 seconds back"
-              keys={keyFor('back')}
-              onClick={() => jump(-5)}
-            />
-            <BarButton
-              icon={Forward5Icon}
-              label="5 seconds forward"
-              keys={keyFor('forward')}
-              onClick={() => jump(5)}
-            />
-            <BarButton
-              icon={muted || volume === 0 ? MutedIcon : VolumeIcon}
-              label={muted ? 'Unmute' : 'Mute'}
-              keys={keyFor('mute')}
-              onClick={toggleMute}
-            />
-            <input
-              type="range"
-              aria-label="Volume"
-              min={0}
-              max={1}
-              step={0.01}
-              value={muted ? 0 : volume}
-              onChange={(e) => changeVolume(Number(e.target.value), true)}
-              className="h-1 w-24 cursor-pointer accent-ink"
-            />
-            <span className="ms-4 text-[15px] tabular-nums">
-              {playTime(time)}
-              <span className="text-ink/75"> / {playTime(duration)}</span>
-            </span>
-            <span className="flex-1" />
-            {previous && (
-              <BarButton
-                label="Previous episode"
-                keys={keyFor('previousEpisode')}
-                onClick={() => open(previous)}
-              >
-                Previous
-              </BarButton>
+        {!small && (
+          <div
+            className={`motion-move absolute bottom-10 right-7 z-30 transition-transform duration-200 ease-out ${showBottom ? '-translate-y-24' : ''} ${settings ? 'invisible' : ''}`}
+          >
+            {offerNext && (
+              <NextUp
+                path={next}
+                label={nextEp ? episodeLabel(nextEp.title) : episodeOf(next)}
+                name={season?.names?.[numberOf(nextEp?.title)]}
+                posterURL={nextEp?.coverURL ?? about?.posterURL ?? ''}
+                ended={ended && !listing}
+                onPlay={() => open(next)}
+                onDismiss={() => setDismissed(true)}
+              />
             )}
-            {next && (
-              <BarButton
-                label="Next episode"
-                keys={keyFor('nextEpisode')}
-                onClick={() => open(next)}
+            {ready && skip && !offerNext && !ended && (
+              <button
+                type="button"
+                title={`Skip (${keyFor('skip')})`}
+                onClick={() => seek(skip.end)}
+                className="btn btn-primary rise-in h-12 px-6"
               >
-                Next
-              </BarButton>
+                Skip {skip.kind}
+              </button>
             )}
-            {listButton}
-            {settingsButton}
-            <BarButton
-              icon={fullscreen ? ExitFullscreenIcon : FullscreenIcon}
-              label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              keys={keyFor('fullscreen')}
-              onClick={toggleFullscreen}
-            />
           </div>
-        </div>
+        )}
+
+        {!small && (
+          <div
+            data-bar
+            className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-7 pb-4 pt-20 transition-opacity duration-200 ${showBottom && duration ? '' : hidden}`}
+          >
+            <Timeline
+              src={url}
+              time={time}
+              duration={duration || 1}
+              buffered={buffered}
+              skips={skips}
+              onSeek={seek}
+            />
+            <div className="-mx-2.5 mt-1.5 flex items-center gap-1">
+              <BarButton
+                icon={playing ? PauseIcon : PlayIcon}
+                label={playing ? 'Pause' : 'Play'}
+                keys={keyFor('play')}
+                onClick={togglePlay}
+              />
+              <BarButton
+                icon={Back5Icon}
+                label="5 seconds back"
+                keys={keyFor('back')}
+                onClick={() => jump(-5)}
+              />
+              <BarButton
+                icon={Forward5Icon}
+                label="5 seconds forward"
+                keys={keyFor('forward')}
+                onClick={() => jump(5)}
+              />
+              <BarButton
+                icon={muted || volume === 0 ? MutedIcon : VolumeIcon}
+                label={muted ? 'Unmute' : 'Mute'}
+                keys={keyFor('mute')}
+                onClick={toggleMute}
+              />
+              <input
+                type="range"
+                aria-label="Volume"
+                min={0}
+                max={1}
+                step={0.01}
+                value={muted ? 0 : volume}
+                onChange={(e) => changeVolume(Number(e.target.value), true)}
+                className="h-1 w-24 cursor-pointer accent-ink"
+              />
+              <span className="ms-4 text-[15px] tabular-nums">
+                {playTime(time)}
+                <span className="text-ink/75"> / {playTime(duration)}</span>
+              </span>
+              <span className="flex-1" />
+              {previous && (
+                <BarButton
+                  label="Previous episode"
+                  keys={keyFor('previousEpisode')}
+                  onClick={() => open(previous)}
+                >
+                  Previous
+                </BarButton>
+              )}
+              {next && (
+                <BarButton
+                  label="Next episode"
+                  keys={keyFor('nextEpisode')}
+                  onClick={() => open(next)}
+                >
+                  Next
+                </BarButton>
+              )}
+              {listButton}
+              <BarButton
+                label="Mini player"
+                hint="Goes on in the corner"
+                keys={keyFor('mini')}
+                onClick={() => toCorner()}
+              >
+                Mini
+              </BarButton>
+              {settingsButton}
+              <BarButton
+                icon={fullscreen ? ExitFullscreenIcon : FullscreenIcon}
+                label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                keys={keyFor('fullscreen')}
+                onClick={toggleFullscreen}
+              />
+            </div>
+          </div>
+        )}
       </>
     );
   };
@@ -1071,18 +1161,43 @@ export default function Mp4() {
   return (
     <div
       ref={container}
-      className={`relative h-screen w-full select-none overflow-hidden bg-black ${cursor}`}
+      role={small ? 'region' : undefined}
+      aria-label={small ? 'Mini player' : undefined}
+      data-mini={small ? corner.at : undefined}
+      data-high={(small && pathname.startsWith('/chat')) || undefined}
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...corner.handlers}
+      className={`select-none overflow-hidden bg-black ${small ? 'mini group' : `fixed inset-0 z-30 ${cursor}`}`}
       onMouseMove={onMouseMove}
       onMouseLeave={() => setEdge(null)}
       onContextMenu={(e) => {
         e.preventDefault();
-        if (!failed && url) setSettings({ x: e.clientX, y: e.clientY });
+        if (!failed && url && !small)
+          setSettings({ x: e.clientX, y: e.clientY });
       }}
       onClick={releaseFocus}
     >
       {renderPlayer()}
+      {small && (
+        <MiniControls
+          title={shownTitle ?? ''}
+          label={label}
+          share={duration ? time / duration : 0}
+          playing={playing}
+          ended={ended}
+          skip={
+            ready && skip && !ended
+              ? { kind: skip.kind, onSkip: () => seek(skip.end) }
+              : undefined
+          }
+          onToggle={failed || embedded ? undefined : togglePlay}
+          onNext={offerNext ? () => open(next) : undefined}
+          onOpen={fromCorner}
+          onClose={() => mini.set(null)}
+        />
+      )}
       {note && <Note text={note.text} detail={note.detail} />}
-      {season && (
+      {season && !small && (
         <EpisodeDrawer
           open={listing}
           title={season.title}
@@ -1095,7 +1210,7 @@ export default function Mp4() {
           onClose={() => setListing(false)}
         />
       )}
-      {settings && (
+      {settings && !small && (
         <SettingsPanel
           at={settings}
           servers={copies}

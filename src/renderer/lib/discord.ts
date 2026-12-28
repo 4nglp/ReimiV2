@@ -42,8 +42,22 @@ const fit = (text: string) =>
 /** From the screen that is open, where the address alone doesn't say enough */
 export const reported = createSignal<Presence | null>(null);
 
+/** The small player's comes before that of the page around it. */
+const said: Record<'corner' | 'screen', Presence | null> = {
+  corner: null,
+  screen: null,
+};
+const report = (who: keyof typeof said, presence: Presence | null) => {
+  said[who] = presence;
+  reported.set(said.corner ?? said.screen);
+};
+
 /** Shows this for as long as the screen is open */
-export default function useDiscord(presence: Presence | null) {
+export default function useDiscord(
+  presence: Presence | null,
+  inCorner = false,
+) {
+  const who = inCorner ? 'corner' : 'screen';
   const { clock, ...rest } = presence ?? {};
   // The clock runs on by itself; `useDiscordStatus` is told when it jumps.
   const started = useRef(0);
@@ -58,11 +72,11 @@ export default function useDiscord(presence: Presence | null) {
     clock && [started.current, clock.duration, clock.speed],
   ]);
   useEffect(() => {
-    reported.set(presence);
+    report(who, presence);
     // The key says when it is something else.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  useEffect(() => () => reported.set(null), []);
+  }, [key, who]);
+  useEffect(() => () => report(who, null), [who]);
 }
 
 const browsing = (title: string, label?: string): Presence => ({

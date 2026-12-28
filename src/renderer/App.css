@@ -313,6 +313,51 @@
     }
   }
 
+  /* The player while one looks around, beside the sidebar */
+  :root {
+    --mini: clamp(300px, 27vw, 400px);
+  }
+
+  .mini {
+    @apply absolute z-30 aspect-video cursor-grab rounded-xl border border-ink/15;
+    width: var(--mini);
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.6);
+    touch-action: none;
+  }
+
+  .mini:active {
+    @apply cursor-grabbing;
+  }
+
+  .mini[data-mini^='top'] {
+    top: 80px;
+  }
+
+  .mini[data-mini^='bottom'] {
+    bottom: 16px;
+  }
+
+  /* Over the field that one writes in */
+  .mini[data-mini^='bottom'][data-high] {
+    bottom: 104px;
+  }
+
+  .mini[data-mini$='left'] {
+    left: 24px;
+  }
+
+  .mini[data-mini$='right'] {
+    right: 24px;
+  }
+
+  :root:has([data-mini='bottom-right']) .alerts {
+    bottom: calc(var(--mini) * 9 / 16 + 32px);
+  }
+
+  :root:has([data-mini='bottom-right']) .alerts[data-high] {
+    bottom: calc(var(--mini) * 9 / 16 + 120px);
+  }
+
   .alert {
     transition:
       opacity 260ms theme('transitionTimingFunction.out'),

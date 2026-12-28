@@ -209,6 +209,7 @@ export const guide: GuidePage[] = [
     text: [
       'Move the pointer to the top or the bottom edge for the controls, and right click for the settings.',
       'You need neither with these keys. All of them can be changed in Settings.',
+      'Mini keeps an episode playing in a corner while you look around. Drag it to another one, or click it to go back.',
     ],
     demo: <KeysDemo />,
   },

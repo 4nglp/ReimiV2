@@ -66,6 +66,8 @@ export const keySets = {
     { id: 'nextEpisode', what: 'Next episode', key: 'KeyN' },
     { id: 'list', what: 'Episode list', key: 'KeyE' },
     { id: 'series', what: 'Back to the anime', key: 'KeyB' },
+    // Last, so that whoever gave this key to something else keeps it.
+    { id: 'mini', what: 'Mini player and back', key: 'KeyI' },
   ] as const),
 };
 
