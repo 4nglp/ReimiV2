@@ -51,6 +51,7 @@ function LibraryButtons({
     return (
       <button
         type="button"
+        data-tour="library-buttons"
         onClick={add}
         className={`btn ${primary ? 'btn-primary' : 'btn-quiet'} min-w-44`}
       >
@@ -63,6 +64,7 @@ function LibraryButtons({
     <>
       <button
         type="button"
+        data-tour="library-buttons"
         onClick={() => remove(kept)}
         className="group btn btn-quiet min-w-44"
       >
@@ -194,6 +196,7 @@ export default function TitlePage({
       <div className="mx-auto max-w-[1240px] px-8">
         <header className="flex gap-8">
           <div
+            data-tour="poster"
             className={`group relative -mt-24 shrink-0 self-start xl:-mt-32 ${enter}`}
           >
             <Cover
@@ -205,6 +208,7 @@ export default function TitlePage({
             <div className="motion-move pointer-events-none absolute inset-x-0 bottom-0 translate-y-3 rounded-b-lg bg-gradient-to-t from-black/90 to-transparent p-2 pt-14 opacity-0 transition-[transform,opacity] duration-200 ease-out group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
               <button
                 type="button"
+                data-tour="change-poster"
                 onClick={() =>
                   changePoster({
                     title: item.title,

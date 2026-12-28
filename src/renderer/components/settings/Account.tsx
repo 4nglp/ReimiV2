@@ -65,6 +65,7 @@ export default function Account() {
             />
           )
         }
+        tour="account"
         title={user ? <bdi>{user.name}</bdi> : 'Reimi account'}
         hint={hint}
       >

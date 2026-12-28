@@ -21,7 +21,7 @@ export default function FoundPerson({
   const { username, name, bio, picture } = person;
   const isOnline = useStatus(username) !== undefined;
   return (
-    <li className="min-w-0">
+    <li data-tour="person" className="min-w-0">
       <Link
         to={`/people/${username}`}
         onClick={onOpen}

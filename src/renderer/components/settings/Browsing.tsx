@@ -14,6 +14,7 @@ export default function Browsing() {
       {sourceGroups.map(({ kind, sources }) => (
         <Setting
           key={kind}
+          tour="sources-shown"
           title={`${kind.replace('Novels', 'Novel')} sources`}
           hint={
             kind === 'Anime'
@@ -30,6 +31,7 @@ export default function Browsing() {
         </Setting>
       ))}
       <Setting
+        tour="sections-shown"
         title="On the sources' pages"
         hint="The sections every source's page is made of."
       >

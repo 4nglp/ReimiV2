@@ -86,6 +86,7 @@ export default function DownloadMenu({
       <button
         type="button"
         data-menu
+        data-tour="download"
         aria-haspopup="menu"
         aria-expanded={!!at}
         onClick={(e) => {

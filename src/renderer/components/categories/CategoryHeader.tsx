@@ -84,6 +84,7 @@ export default function CategoryHeader({
         <div className="mt-5 flex items-center gap-3">
           <button
             type="button"
+            data-tour="category-edit"
             onClick={() => editCategory(name)}
             className="btn btn-primary min-w-40"
           >

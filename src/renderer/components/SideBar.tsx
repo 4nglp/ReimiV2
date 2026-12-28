@@ -185,27 +185,29 @@ export default function SideBar() {
           {!isOnline && toDownloads}
 
           {isOnline ? (
-            groups.map(({ kind, sources }) => (
-              <Section key={kind} title={kind}>
-                {sources.map(({ id, name, language, recommended }) => (
-                  <Item
-                    key={id}
-                    to={`/${id}`}
-                    recommended={recommended}
-                    note={
-                      <abbr
-                        title={LANGUAGES[language]}
-                        className="no-underline"
-                      >
-                        {language}
-                      </abbr>
-                    }
-                  >
-                    {name}
-                  </Item>
-                ))}
-              </Section>
-            ))
+            <div data-tour="sources">
+              {groups.map(({ kind, sources }) => (
+                <Section key={kind} title={kind}>
+                  {sources.map(({ id, name, language, recommended }) => (
+                    <Item
+                      key={id}
+                      to={`/${id}`}
+                      recommended={recommended}
+                      note={
+                        <abbr
+                          title={LANGUAGES[language]}
+                          className="no-underline"
+                        >
+                          {language}
+                        </abbr>
+                      }
+                    >
+                      {name}
+                    </Item>
+                  ))}
+                </Section>
+              ))}
+            </div>
           ) : (
             <OfflineNote />
           )}
@@ -215,6 +217,7 @@ export default function SideBar() {
             action={
               <button
                 type="button"
+                data-tour="new-category"
                 aria-label="New category"
                 title="New category"
                 onClick={() => newCategory()}

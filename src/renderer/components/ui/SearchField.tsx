@@ -14,6 +14,8 @@ export function useSlash(input: RefObject<HTMLInputElement>) {
       const target = e.target as HTMLElement;
       if (
         e.code === 'Slash' &&
+        // That one is `?`, which opens the help.
+        !e.shiftKey &&
         !e.ctrlKey &&
         !e.altKey &&
         !target.closest('input, textarea, dialog')

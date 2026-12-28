@@ -169,6 +169,7 @@ function Series({ id, series }: { id: string; series: SavedSeries }) {
 
   return (
     <li
+      data-tour="downloaded"
       className="flex items-center gap-5 border-b border-line py-4"
       onContextMenu={(e) => {
         e.preventDefault();
@@ -246,7 +247,10 @@ export default function Downloads() {
 
   return (
     <div className="px-8 pb-16 pt-6">
-      <h1 className="font-heading text-3xl font-semibold">
+      <h1
+        data-tour="downloads"
+        className="w-fit font-heading text-3xl font-semibold"
+      >
         Downloads
         {count > 0 && (
           <span className="ms-3 font-sans text-base font-normal tabular-nums text-muted">

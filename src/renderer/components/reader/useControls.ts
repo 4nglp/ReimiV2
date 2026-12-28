@@ -1,4 +1,5 @@
 import { FocusEvent, MouseEvent, useState } from 'react';
+import { touring } from '../../lib/guide';
 import useIdleCursor from '../../lib/idleCursor';
 import { safeDecode } from '../../lib/text';
 import { ChapterLink, MangaDetails } from '../../types';
@@ -48,7 +49,9 @@ export default function useControls(held: boolean, listing: boolean) {
     onBlur: () => setFocused(null),
   });
   const top = pointed === 'top' || focused === 'top';
-  const bottom = pointed === 'bottom' || focused === 'bottom' || held;
+  // The guide points at them.
+  const shown = !!touring.use();
+  const bottom = pointed === 'bottom' || focused === 'bottom' || held || shown;
   return {
     top,
     bottom,

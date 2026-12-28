@@ -41,6 +41,7 @@ import {
 import useDiscord from '../../lib/discord';
 import { useGoToSeries } from '../../lib/history';
 import { ActionId, actionAt, useKeyNames } from '../../lib/keys';
+import { touring } from '../../lib/guide';
 import useIdleCursor from '../../lib/idleCursor';
 import { useLoad } from '../../lib/load';
 import { watchedIn } from '../../lib/marks';
@@ -513,6 +514,17 @@ export default function Mp4({
     else el.pause();
   };
 
+  // Nobody misses anything while the guide is over it.
+  const isShown = !!touring.use();
+  useEffect(() => {
+    const el = vid.current;
+    if (!isShown || !el || el.paused) return undefined;
+    el.pause();
+    return () => {
+      el.play().catch(() => {});
+    };
+  }, [isShown]);
+
   const seek = (to: number) => {
     if (!vid.current) return;
     // Whoever goes into an intro wants to see it.
@@ -742,8 +754,10 @@ export default function Mp4({
   const paused = ready && !playing;
   const busy = !!settings || listing;
   const cursor = useIdleCursor(busy || failed);
-  const showTop = paused || busy || (edge === 'top' && !idle);
-  const showBottom = paused || busy || (edge === 'bottom' && !idle);
+  // The guide points at them.
+  const held = paused || busy || isShown;
+  const showTop = held || (edge === 'top' && !idle);
+  const showBottom = held || (edge === 'bottom' && !idle);
   const hidden = 'pointer-events-none opacity-0 focus-within:opacity-100';
   // The loading screen has the title in the middle already.
   const named = ready || embedded;
@@ -759,6 +773,7 @@ export default function Mp4({
   );
   const listButton = season && season.eps.length > 1 && (
     <BarButton
+      tour="bar-episodes"
       label="Episodes"
       keys={keyFor('list')}
       onClick={() => setListing(true)}
@@ -1155,6 +1170,7 @@ export default function Mp4({
               )}
               {listButton}
               <BarButton
+                tour="bar-mini"
                 label="Mini player"
                 hint="Goes on in the corner"
                 keys={keyFor('mini')}

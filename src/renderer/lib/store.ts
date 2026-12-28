@@ -369,6 +369,12 @@ export const greeted = createStore<'started' | 'done' | null>(
   (value) => (value === 'started' || value === 'done' ? value : null),
 );
 
+/** Whether the card that offers the guide is there (`components/guide`) */
+export const invited = createStore<boolean>(
+  'guide offered',
+  (value) => value === true,
+);
+
 /** What the bell lists */
 export type Notice = {
   id: string;

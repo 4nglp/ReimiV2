@@ -94,6 +94,7 @@ export default function ChatList() {
   );
   return (
     <nav
+      data-tour="chats"
       aria-label="Chats"
       className="flex w-72 shrink-0 flex-col overflow-y-auto overscroll-contain border-e border-line/70 px-3 pb-6 [scrollbar-width:none]"
     >

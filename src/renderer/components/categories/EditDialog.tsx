@@ -137,6 +137,7 @@ function Form({
         // The only thing it can't do without
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
+        data-tour="category-name"
         aria-label="Name"
         aria-invalid={!!problem}
         placeholder="Name"
@@ -265,6 +266,7 @@ function Form({
         </button>
         <button
           type="submit"
+          data-tour="save-category"
           disabled={!clean || !!problem}
           className="btn btn-primary min-w-40"
         >

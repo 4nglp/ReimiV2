@@ -4,6 +4,7 @@ import {
   defaultPrefs,
   favorites,
   greeted,
+  invited,
   library,
   prefs,
   progress,
@@ -60,26 +61,27 @@ export const isNew = () =>
 /** Closed halfway through, it is there again the next time. */
 function begin() {
   if (!greeted.get()) greeted.set(isNew() ? 'started' : 'done');
-  return greeted.get() === 'started' ? 'welcome' : null;
+  return greeted.get() === 'started';
 }
 
-/** The whole of it, or only the guide, from Settings */
-export const welcome = createSignal<'welcome' | 'guide' | null>(begin());
+/** Whether it is over the app; the guide comes after it (`lib/guide.ts`) */
+export const welcome = createSignal<boolean>(begin());
 
 export function endWelcome() {
   greeted.set('done');
-  welcome.set(null);
+  invited.set(true);
+  welcome.set(false);
 }
 
 /** The sources aren't loaded before it is known which ones are wanted. */
 export const whenWelcomed = () =>
   new Promise<void>((resolve) => {
-    if (welcome.get() !== 'welcome') {
+    if (!welcome.get()) {
       resolve();
       return;
     }
     const stop = welcome.subscribe(() => {
-      if (welcome.get() === 'welcome') return;
+      if (welcome.get()) return;
       stop();
       resolve();
     });

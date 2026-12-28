@@ -29,6 +29,9 @@ import {
 } from './components/Offline';
 import Alerts from './components/Alerts';
 import PlayerHost from './components/player/PlayerHost';
+import { useHelpKey } from './components/guide/Help';
+import Invite from './components/guide/Invite';
+import Tour from './components/guide/Tour';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
 import Welcome from './components/welcome/Welcome';
@@ -114,6 +117,7 @@ function AppRoutes() {
   useUpdates();
   useYear();
   useAddresses();
+  useHelpKey();
   const isCovered = !!welcome.use();
 
   useEffect(() => {
@@ -246,6 +250,8 @@ function AppRoutes() {
       <PosterDialog />
       <Toast />
       <Alerts />
+      <Invite />
+      <Tour />
     </div>
   );
 }

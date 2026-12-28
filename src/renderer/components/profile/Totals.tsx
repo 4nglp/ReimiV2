@@ -74,7 +74,12 @@ export default function Totals({ stats }: { stats: Stats }) {
   const columns = ['', 'xl:grid-cols-2', 'xl:grid-cols-3'][sides.length - 1];
   return (
     <section aria-label="Statistics" className="mb-14">
-      <h2 className="mb-5 font-heading text-2xl font-semibold">Statistics</h2>
+      <h2
+        data-tour="totals"
+        className="mb-5 font-heading text-2xl font-semibold"
+      >
+        Statistics
+      </h2>
       <div className={`grid gap-x-12 gap-y-10 ${columns}`}>
         {sides.map(({ title, most, stats: numbers }) => (
           <Side key={title} title={title} most={most} stats={numbers} />

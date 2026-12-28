@@ -307,7 +307,12 @@ export default function TextReader({
             Next
           </BarButton>
           <span className="!pointer-events-none flex-1" />
-          <div role="group" aria-label="Size of the text" className="flex">
+          <div
+            role="group"
+            data-tour="bar-zoom"
+            aria-label="Size of the text"
+            className="flex"
+          >
             <BarButton
               icon={ZoomOutIcon}
               label="Smaller text"
@@ -332,6 +337,7 @@ export default function TextReader({
             />
           </div>
           <BarButton
+            tour="bar-chapters"
             label="Chapters"
             keys={keyFor('list')}
             disabled={!details}
@@ -353,7 +359,10 @@ export default function TextReader({
           />
         </div>
         <div className={STRIP}>
-          <div className="relative flex h-full min-w-0 flex-1 items-center rounded focus-within:outline focus-within:outline-2 focus-within:outline-ink">
+          <div
+            data-tour="bar-place"
+            className="relative flex h-full min-w-0 flex-1 items-center rounded focus-within:outline focus-within:outline-2 focus-within:outline-ink"
+          >
             <div
               aria-hidden
               dir="rtl"

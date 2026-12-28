@@ -80,6 +80,7 @@ export default function Timeline({
 
   return (
     <div
+      data-tour="bar-time"
       className="group/line relative flex h-6 cursor-pointer touch-none items-center rounded focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink [&:not(:has(:focus-visible))]:outline-none"
       onPointerDown={(e) => {
         if (e.button !== 0) return;

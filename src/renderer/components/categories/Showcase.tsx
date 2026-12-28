@@ -255,7 +255,7 @@ export default function Showcase({ series }: { series: SeriesItem[] }) {
   const shelf = fitShelf(width, HEIGHT, names.length);
 
   return (
-    <section aria-label="Categories" className="mb-12">
+    <section data-tour="categories" aria-label="Categories" className="mb-12">
       <div className="mb-4 flex h-11 items-center justify-between">
         <h2 className="font-heading text-2xl font-semibold">Categories</h2>
         {!empty && (

@@ -69,6 +69,7 @@ export default function RecommendButton({ item }: { item: SeriesItem }) {
           setProblem('');
           setOpen(true);
         }}
+        data-tour="recommend"
         className="btn btn-quiet"
       >
         Recommend

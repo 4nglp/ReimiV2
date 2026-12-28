@@ -72,7 +72,7 @@ export default function Composer({
   };
 
   return (
-    <form onSubmit={send}>
+    <form data-tour="composer" onSubmit={send}>
       <div className="flex items-end gap-2 rounded-xl border border-control/70 bg-paper p-1.5 transition-colors duration-150 focus-within:border-spot hover:border-control focus-within:hover:border-spot">
         <textarea
           ref={field}

@@ -80,7 +80,7 @@ function Chips({
   }, []);
 
   return (
-    <div className="mb-8 flex items-start gap-2">
+    <div data-tour="genres" className="mb-8 flex items-start gap-2">
       <div
         ref={line}
         role="group"

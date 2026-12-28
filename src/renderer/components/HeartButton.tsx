@@ -20,6 +20,7 @@ export default function HeartButton({
   return (
     <button
       type="button"
+      data-tour="heart"
       aria-label="Favorite"
       aria-pressed={on}
       title={label}

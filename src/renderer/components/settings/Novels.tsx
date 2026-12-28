@@ -23,6 +23,7 @@ export default function Novels() {
   return (
     <Section id="novels" title="Novels">
       <Setting
+        tour="novel-size"
         title="Text size"
         hint="Also with Ctrl and the wheel, or + and −."
       >
@@ -62,7 +63,11 @@ export default function Novels() {
           options={SPACINGS}
         />
       </Setting>
-      <Setting title="Width" hint="How long a line can get in a large window.">
+      <Setting
+        tour="novel-width"
+        title="Width"
+        hint="How long a line can get in a large window."
+      >
         <Segmented
           label="Width"
           value={textWidth}

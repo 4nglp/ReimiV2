@@ -59,6 +59,7 @@ export default function Movies() {
               pictureURL: data.bannerURL,
             } satisfies Opening
           }
+          data-tour="start"
           className="btn btn-primary"
         >
           {time ? `Continue from ${playTime(time)}` : 'Watch movie'}

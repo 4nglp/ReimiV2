@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import Bell from './Bell';
+import Help from './guide/Help';
 import SearchBox from './SearchBox';
 import { BarButton } from './ui/Bar';
 import { BackIcon, ForwardIcon } from './ui/icons';
@@ -36,6 +37,7 @@ export default function TopBar({
         />
       </div>
       <div className="flex items-center gap-2">
+        <Help />
         <Bell />
         <SearchBox />
       </div>

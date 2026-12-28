@@ -114,6 +114,7 @@ export default function People() {
         action={
           <button
             type="button"
+            data-tour="people-login"
             className="btn btn-primary"
             onClick={waiting ? stopSignIn : start}
           >

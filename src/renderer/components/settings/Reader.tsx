@@ -22,6 +22,7 @@ export default function Reader() {
     <>
       <Section id="reader" title="Reader">
         <Setting
+          tour="reader-view"
           title="View"
           hint="The whole page, a page as wide as the window, or one long strip you scroll."
         >
@@ -33,6 +34,7 @@ export default function Reader() {
           />
         </Setting>
         <Setting
+          tour="reader-next"
           title="Next page"
           hint="The arrow key and side of the screen that move you forward."
         >
@@ -44,6 +46,7 @@ export default function Reader() {
           />
         </Setting>
         <Setting
+          tour="reader-speed"
           title="Scroll speed"
           hint="How far the wheel and the keys move a page, manga and novels alike."
         >
@@ -81,6 +84,7 @@ export default function Reader() {
           <button
             type="button"
             className="btn btn-quiet"
+            data-tour="reader-keys"
             onClick={() => setKeys(true)}
           >
             Change keys

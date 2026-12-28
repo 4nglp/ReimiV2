@@ -319,7 +319,12 @@ function Reader({
             Next
           </BarButton>
           <span className="!pointer-events-none flex-1" />
-          <div role="group" aria-label="Zoom" className="flex">
+          <div
+            role="group"
+            data-tour="bar-zoom"
+            aria-label="Zoom"
+            className="flex"
+          >
             <BarButton
               icon={ZoomOutIcon}
               label="Zoom out"
@@ -344,6 +349,7 @@ function Reader({
             />
           </div>
           <BarButton
+            tour="bar-chapters"
             label="Chapters"
             keys={keyFor('list')}
             disabled={!details}

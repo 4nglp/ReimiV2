@@ -10,6 +10,7 @@ export default function Notifications() {
   return (
     <Section id="notifications" title="Notifications">
       <Setting
+        tour="notify-new"
         title="New chapters and episodes"
         hint="Looks for new ones of every title in your library while Reimi is open."
       >

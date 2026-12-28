@@ -63,6 +63,7 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
               {shown.entries.map((entry) => (
                 <div
                   key={entry.path}
+                  data-tour="card"
                   className="group/entry relative"
                   onContextMenu={(e) => ask(e, { source, episode: entry })}
                 >

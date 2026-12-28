@@ -3,6 +3,7 @@ import AniList from '../components/settings/AniList';
 import Browsing from '../components/settings/Browsing';
 import Changelog from '../components/settings/Changelog';
 import Discord from '../components/settings/Discord';
+import Guide from '../components/settings/Guide';
 import Notifications from '../components/settings/Notifications';
 import Novels from '../components/settings/Novels';
 import Player from '../components/settings/Player';
@@ -23,6 +24,7 @@ export default function Settings() {
     { id: 'notifications', name: 'Notifications' },
     { id: 'anilist', name: 'AniList' },
     { id: 'discord', name: 'Discord' },
+    { id: 'guide', name: 'Guide' },
     { id: 'about', name: 'About', note: isReady ? 'Update' : undefined },
   ];
 
@@ -40,6 +42,7 @@ export default function Settings() {
           <Notifications />
           <AniList />
           <Discord />
+          <Guide />
           <Changelog />
         </div>
       </div>

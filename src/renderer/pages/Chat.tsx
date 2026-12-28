@@ -22,6 +22,7 @@ export default function Chat({ reports = false }: { reports?: boolean }) {
           action={
             <button
               type="button"
+              data-tour="chat-login"
               className="btn btn-primary"
               onClick={waiting ? stopSignIn : start}
             >

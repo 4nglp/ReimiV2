@@ -1,11 +1,4 @@
-import { ReactNode, useState } from 'react';
-import {
-  FriendsDemo,
-  KeysDemo,
-  LibraryDemo,
-  MenuDemo,
-  SearchDemo,
-} from './demos';
+import { useState } from 'react';
 import { LoginForm } from '../settings/AniList';
 import Setting from '../settings/Setting';
 import change from '../settings/change';
@@ -167,63 +160,3 @@ export function Connect() {
     </div>
   );
 }
-
-export type GuidePage = {
-  id: string;
-  title: string;
-  text: ReactNode[];
-  demo: ReactNode;
-};
-
-export const guide: GuidePage[] = [
-  {
-    id: 'search',
-    title: 'Find anything',
-    text: [
-      'Press / on any page to search. It looks where you are: in your library, or on the source that is open.',
-      'Type / once more to look somewhere else. Choose a source, one of your categories, or everywhere at once.',
-    ],
-    demo: <SearchDemo />,
-  },
-  {
-    id: 'library',
-    title: 'Keep what you like',
-    text: [
-      'Add to library, on the page of a title, keeps it here with your place in it. Drag its cover onto a category in the sidebar to sort it.',
-      'The bell tells you when something in your library gets a new chapter or episode. The calendar says when the next ones air.',
-    ],
-    demo: <LibraryDemo />,
-  },
-  {
-    id: 'menu',
-    title: 'Right click for more',
-    text: [
-      'On a cover it shows what the title is about and where to go on, and in your library what you can do with it.',
-      'On a chapter or an episode it marks what you have finished already. Chapters can be downloaded there too, and then open without a connection.',
-    ],
-    demo: <MenuDemo />,
-  },
-  {
-    id: 'keys',
-    title: 'Watch and read',
-    text: [
-      'Move the pointer to the top or the bottom edge for the controls, and right click for the settings.',
-      'You need neither with these keys. All of them can be changed in Settings.',
-      'Mini keeps an episode playing in a corner while you look around. Drag it to another one, or click it to go back.',
-    ],
-    demo: <KeysDemo />,
-  },
-  ...(hasCloud
-    ? [
-        {
-          id: 'friends',
-          title: 'Bring your friends',
-          text: [
-            'Log in and make your profile public, and friends can find you under People. Two who follow each other are friends.',
-            'You then see what they are watching, can recommend titles to each other, and chat. Your profile stays private until you turn it on.',
-          ],
-          demo: <FriendsDemo />,
-        },
-      ]
-    : []),
-];

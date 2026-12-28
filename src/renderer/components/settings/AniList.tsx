@@ -150,6 +150,7 @@ export default function AniList() {
             />
           )
         }
+        tour="anilist"
         title={user ? <bdi>{user.name}</bdi> : 'Account'}
         hint={
           (active && 'Your list on AniList follows what you finish here.') ||

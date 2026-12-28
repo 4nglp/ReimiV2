@@ -187,6 +187,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   const card = ({ item, place }: (typeof shown)[number]) => (
     <li
       key={item.path}
+      data-tour="title"
       // Categories only take what is in the library.
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...(kept.some(({ path }) => path === item.path) && dragProps(item))}
@@ -251,18 +252,20 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
             />
           )}
           {total > 1 && (
-            <Segmented
-              label="Order"
-              value={libraryOrder}
-              onChange={(order) =>
-                prefs.update((prev) => ({ ...prev, libraryOrder: order }))
-              }
-              options={[
-                { value: 'opened', label: 'Last opened' },
-                { value: 'added', label: 'Last added' },
-                { value: 'title', label: 'A to Z' },
-              ]}
-            />
+            <div data-tour="order">
+              <Segmented
+                label="Order"
+                value={libraryOrder}
+                onChange={(order) =>
+                  prefs.update((prev) => ({ ...prev, libraryOrder: order }))
+                }
+                options={[
+                  { value: 'opened', label: 'Last opened' },
+                  { value: 'added', label: 'Last added' },
+                  { value: 'title', label: 'A to Z' },
+                ]}
+              />
+            </div>
           )}
         </div>
       )}

@@ -52,6 +52,7 @@ export default function Player() {
           />
         </Setting>
         <Setting
+          tour="skip-intros"
           title="Skip intros"
           hint="Goes past the opening by itself, where viewers have marked it. New episodes often have no marks yet."
         >
@@ -62,6 +63,7 @@ export default function Player() {
           />
         </Setting>
         <Setting
+          tour="skip-credits"
           title="Skip credits"
           hint="Goes past the ending to what comes after it, or to the next episode."
         >
@@ -72,6 +74,7 @@ export default function Player() {
           />
         </Setting>
         <Setting
+          tour="audio"
           title="Audio"
           hint="Where an episode has several, as on AniZone. Japanese is taken where yours is missing."
         >
@@ -83,6 +86,7 @@ export default function Player() {
           />
         </Setting>
         <Setting
+          tour="subtitles"
           title="Subtitles"
           hint="On AniZone. The Arabic sources have theirs in the picture. English is taken where yours are missing."
         >
@@ -117,6 +121,7 @@ export default function Player() {
           <button
             type="button"
             className="btn btn-quiet"
+            data-tour="player-keys"
             onClick={() => setKeys(true)}
           >
             Change keys

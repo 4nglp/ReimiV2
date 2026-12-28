@@ -204,6 +204,7 @@ export default function Banner({
               </button>
               <ul
                 ref={covers}
+                data-tour="featured"
                 className="relative -me-1 ms-2 flex min-w-0 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]"
               >
                 {slides.map((other, i) => (

@@ -11,6 +11,7 @@ export default function Discord() {
   return (
     <Section id="discord" title="Discord" logo={DiscordLogo}>
       <Setting
+        tour="discord"
         title="Show on your profile"
         hint="Friends see what you watch, read and browse, and who you chat with. A button opens titles in their Reimi."
       >

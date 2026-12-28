@@ -153,6 +153,7 @@ export default function Episodes({
           <button
             type="button"
             data-menu
+            data-tour="mark"
             aria-label="Mark episodes"
             title="Mark episodes"
             aria-haspopup="menu"
@@ -203,6 +204,7 @@ export default function Episodes({
             return (
               <li
                 key={ep.key}
+                data-tour="episode"
                 className={`rounded-md transition-shadow duration-150 ${isPicked(ep.key) ? 'shadow-[0_0_0_6px_rgb(var(--line)),0_0_0_8px_rgb(var(--ink))]' : ''}`}
                 // eslint-disable-next-line react/jsx-props-no-spreading
                 {...rowProps(ep.key)}

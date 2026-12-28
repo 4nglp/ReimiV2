@@ -65,6 +65,7 @@ export default function Sections({ links }: { links: SectionLink[] }) {
   return (
     <nav
       ref={nav}
+      data-tour="settings-sections"
       aria-label="Sections"
       className="mb-8 lg:sticky lg:top-4 lg:mb-0 lg:self-start"
     >

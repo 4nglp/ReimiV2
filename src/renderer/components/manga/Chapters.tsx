@@ -116,6 +116,7 @@ function ChapterRow({
   return (
     <li
       data-key={row.key}
+      data-tour="chapter"
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...handlers}
       className="border-b border-line [contain-intrinsic-size:auto_57px] [content-visibility:auto]"
@@ -358,6 +359,7 @@ export default function Chapters({
             <button
               type="button"
               data-menu
+              data-tour="mark"
               aria-label="Mark chapters"
               title="Mark chapters"
               aria-haspopup="menu"

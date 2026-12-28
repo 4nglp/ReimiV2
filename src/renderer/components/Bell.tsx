@@ -56,6 +56,7 @@ export default function Bell() {
       <button
         type="button"
         data-menu
+        data-tour="bell"
         aria-label={
           fresh.length ? `Notifications, ${fresh.length} new` : 'Notifications'
         }

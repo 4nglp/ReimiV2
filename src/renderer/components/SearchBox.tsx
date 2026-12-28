@@ -279,6 +279,7 @@ export default function SearchBox() {
   return (
     <form
       role="search"
+      data-tour="search"
       onSubmit={submit}
       className="relative w-80 transition-[width] duration-200 ease-out focus-within:w-[440px]"
       onBlur={(e) => {
@@ -312,6 +313,7 @@ export default function SearchBox() {
           <button
             type="button"
             data-menu
+            data-tour="scope"
             aria-label={`Searches ${scope.name}. Search elsewhere`}
             title="Search elsewhere (/)"
             aria-expanded={isChoosing}

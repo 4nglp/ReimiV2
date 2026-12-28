@@ -99,12 +99,18 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
                 type="button"
                 className="btn btn-quiet"
                 disabled={!isOnline}
+                data-tour="make-public"
                 onClick={() => setSharing(true)}
               >
                 {mine?.listed ? 'Public profile' : 'Make public'}
               </button>
             )}
-            <button type="button" className="btn btn-quiet" onClick={onEdit}>
+            <button
+              type="button"
+              data-tour="edit-profile"
+              className="btn btn-quiet"
+              onClick={onEdit}
+            >
               Edit profile
             </button>
           </>

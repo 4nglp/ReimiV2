@@ -82,7 +82,11 @@ export function EntryCard({
     'mt-3 flex min-h-5 justify-between gap-3 text-sm leading-5 text-muted';
 
   return (
-    <article className="group group/entry" onContextMenu={onAsk}>
+    <article
+      data-tour="card"
+      className="group group/entry"
+      onContextMenu={onAsk}
+    >
       <div className="relative overflow-hidden rounded-lg">
         <Link to={about} tabIndex={-1} aria-hidden className="block">
           <Cover

@@ -131,7 +131,7 @@ export default function Calendar() {
   return (
     <div className="px-8 pb-16 pt-6">
       <div className="mb-8 flex items-center gap-2">
-        <div className="me-auto">
+        <div className="me-auto" data-tour="calendar">
           <h1 className="font-heading text-3xl font-semibold">Calendar</h1>
           <p className="mt-1 text-muted">
             When the anime in your library air in Japan, in your time. Subtitles
@@ -160,6 +160,7 @@ export default function Calendar() {
             </button>
             <button
               type="button"
+              data-tour="week"
               aria-label="The week after"
               disabled={week >= LAST_WEEK}
               onClick={() => turn(1)}

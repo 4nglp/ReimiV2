@@ -89,6 +89,7 @@ export default function Scrubber({
 
   return (
     <div
+      data-tour="bar-place"
       className="relative flex h-full min-w-0 flex-1 cursor-pointer touch-none items-center rounded focus-within:outline focus-within:outline-2 focus-within:outline-ink"
       onPointerDown={(e) => {
         if (e.button !== 0) return;

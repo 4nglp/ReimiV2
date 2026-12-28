@@ -10,6 +10,7 @@ import { Ep } from '../../ext/animerco/types';
 import { anilistPage } from '../../lib/anilist';
 import { nextEpisode } from '../../lib/anilistAnime';
 import { catchUpAnime } from '../../lib/catchUp';
+import { touring } from '../../lib/guide';
 import { usePartFans } from '../../lib/circle';
 import { useLoad } from '../../lib/load';
 import { markEpisodes, syncEpisodes } from '../../lib/marks';
@@ -102,6 +103,7 @@ export function WatchButton({
           series,
         } satisfies Opening
       }
+      data-tour="start"
       className={`btn ${quiet ? 'btn-quiet' : 'btn-primary'}`}
     >
       {movie && time > 0 && `Continue from ${playTime(time)}`}
@@ -162,7 +164,7 @@ export function SeasonPage({
   useEffect(() => {
     if (!data) return;
     syncEpisodes(key, data);
-    catchUpAnime(key, data);
+    if (!touring.get()) catchUpAnime(key, data);
   }, [key, data]);
 
   if (error) {

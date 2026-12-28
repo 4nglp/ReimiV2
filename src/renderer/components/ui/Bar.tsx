@@ -11,6 +11,7 @@ export function BarButton({
   label,
   hint = label,
   keys = '',
+  tour = undefined,
   disabled = false,
   children = null,
   onClick,
@@ -21,6 +22,8 @@ export function BarButton({
   /** The tooltip, where it can say more than the label */
   hint?: string;
   keys?: string;
+  /** What the guide calls it, if it points at it */
+  tour?: string;
   disabled?: boolean;
   /** The word on it */
   children?: ReactNode;
@@ -29,6 +32,7 @@ export function BarButton({
   return (
     <button
       type="button"
+      data-tour={tour}
       aria-label={label}
       title={keys ? `${hint} (${keys})` : hint}
       disabled={disabled}

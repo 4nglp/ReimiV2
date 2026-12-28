@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Choice, Choose, Connect, guide } from './steps';
+import { Choice, Choose, Connect } from './steps';
 import useLogIn from '../settings/useLogIn';
 import { hasCloud, stopSignIn } from '../../lib/cloud';
 import { online } from '../../lib/online';
@@ -13,18 +13,10 @@ type Step = {
   title: string;
   text: ReactNode[];
   body: ReactNode;
-  /** With its picture beside the text */
-  beside?: boolean;
 };
 
-const pages: Step[] = guide.map(({ demo, ...page }) => ({
-  ...page,
-  body: demo,
-  beside: true,
-}));
-
 /** Over the whole app, which waits behind it (`inert` in `App`) */
-function Pages({ isFirst }: { isFirst: boolean }) {
+function Pages() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [at, setAt] = useState(0);
@@ -38,25 +30,22 @@ function Pages({ isFirst }: { isFirst: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useSourceGroups()[0]?.sources[0];
 
-  const steps: Step[] = isFirst
-    ? [
-        {
-          id: 'choose',
-          title: 'Welcome to Reimi',
-          text: [
-            'Two questions, and you can start. Settings has all of this for later.',
-          ],
-          body: <Choose choice={choice} onChange={setChoice} />,
-        },
-        {
-          id: 'connect',
-          title: 'Bring your accounts',
-          text: ['All of them can wait. They are in Settings too.'],
-          body: <Connect />,
-        },
-        ...pages,
-      ]
-    : pages;
+  const steps: Step[] = [
+    {
+      id: 'choose',
+      title: 'Welcome to Reimi',
+      text: [
+        'Two questions, and you can start. Settings has all of this for later.',
+      ],
+      body: <Choose choice={choice} onChange={setChoice} />,
+    },
+    {
+      id: 'connect',
+      title: 'Bring your accounts',
+      text: ['All of them can wait. They are in Settings too.'],
+      body: <Connect />,
+    },
+  ];
   const step = steps[at];
   const isLast = at === steps.length - 1;
   const isChoosing = step.id === 'choose';
@@ -73,7 +62,7 @@ function Pages({ isFirst }: { isFirst: boolean }) {
       choose(choice.kinds, choice.language);
     }
     // A link may have opened a title behind it, which is where they go then.
-    if (isFirst && pathname === '/') {
+    if (pathname === '/') {
       const [kind] = sourceGroups.filter((group) =>
         choice.kinds.includes(group.kind),
       );
@@ -100,19 +89,14 @@ function Pages({ isFirst }: { isFirst: boolean }) {
       if (e.key === 'Escape') {
         // Otherwise the page behind it would go back.
         e.preventDefault();
-        if (!isFirst) endWelcome();
       }
-      if (!step.beside) return;
-      if (e.key === 'ArrowRight' && !isLast) setAt(at + 1);
-      if (e.key === 'ArrowLeft' && at > 0) setAt(at - 1);
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [at, isFirst, isLast, step.beside]);
+  }, []);
 
   let next = 'Next';
-  if (isLast)
-    next = isFirst && first && !user ? `Start with ${first.name}` : 'Done';
+  if (isLast) next = first && !user ? `Start with ${first.name}` : 'Done';
 
   return (
     <div
@@ -129,7 +113,7 @@ function Pages({ isFirst }: { isFirst: boolean }) {
             className="rounded px-2 py-2 text-[15px] text-muted transition-colors duration-150 hover:text-ink"
             onClick={leave}
           >
-            {isFirst ? 'Skip' : 'Close'}
+            Skip
           </button>
         )}
       </div>
@@ -137,7 +121,7 @@ function Pages({ isFirst }: { isFirst: boolean }) {
       <div className="flex min-h-0 flex-1 overflow-y-auto px-8 py-6">
         <div
           key={step.id}
-          className={`turn m-auto grid w-full gap-x-16 gap-y-8 ${step.beside ? 'max-w-5xl items-center md:grid-cols-2' : 'max-w-3xl'}`}
+          className="turn m-auto grid w-full max-w-3xl gap-y-8"
         >
           <div>
             <h2
@@ -207,8 +191,8 @@ function Pages({ isFirst }: { isFirst: boolean }) {
   );
 }
 
-/** Mounted once: the first launch, and the guide whenever it is asked for */
+/** Mounted once, for the first launch */
 export default function Welcome() {
   const shown = welcome.use();
-  return shown && <Pages key={shown} isFirst={shown === 'welcome'} />;
+  return shown ? <Pages /> : null;
 }

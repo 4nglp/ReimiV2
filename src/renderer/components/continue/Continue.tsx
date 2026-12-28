@@ -74,6 +74,7 @@ export default function Continue() {
           <Link
             to={item.to}
             state={item.opening}
+            data-tour="continue"
             className="btn btn-primary min-w-52"
           >
             {actionOf(item)}

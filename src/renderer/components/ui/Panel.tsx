@@ -6,6 +6,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useLocation } from 'react-router-dom';
+import showPage from '../guide/showPage';
 
 /* The settings panel, in the player and the reader */
 
@@ -155,6 +157,7 @@ export default function Panel({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
   const [helping, setHelping] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0, origin: '' });
 
@@ -217,6 +220,16 @@ export default function Panel({
                 className={ROW}
               >
                 Shortcuts
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  showPage(pathname);
+                }}
+                className={ROW}
+              >
+                Show me around
               </button>
             </div>
           )}

@@ -4,6 +4,7 @@ import Chapters from '../../components/manga/Chapters';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError, Message } from '../../components/ui/States';
 import { catchUpManga } from '../../lib/catchUp';
+import { touring } from '../../lib/guide';
 import { usePartFans } from '../../lib/circle';
 import { readNext } from '../../lib/continue';
 import { inOrder, upNextIn } from '../../lib/downloads';
@@ -66,7 +67,7 @@ function Loaded({
   useEffect(() => {
     if (loading) return;
     syncChapters(key, details);
-    catchUpManga(key, details);
+    if (!touring.get()) catchUpManga(key, details);
   }, [key, details, loading]);
 
   const first = loading
@@ -99,6 +100,7 @@ function Loaded({
         (here || saved || first) && (
           <Link
             to={`${base}/${here || going ? encodeURIComponent(here ? here.path : going!.chapterPath) : first!.path}`}
+            data-tour="start"
             className="btn btn-primary"
           >
             {here || going ? (

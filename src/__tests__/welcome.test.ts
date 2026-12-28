@@ -1,4 +1,10 @@
-import { defaultPrefs, greeted, library, prefs } from '../renderer/lib/store';
+import {
+  defaultPrefs,
+  greeted,
+  invited,
+  library,
+  prefs,
+} from '../renderer/lib/store';
 import {
   choose,
   endWelcome,
@@ -41,7 +47,7 @@ test('what was not asked for is off, and can be chosen again', () => {
   expect(prefs.get().subtitles.language).toBe('ar');
 });
 
-test('sources wait until it is over, but not for the guide', async () => {
+test('sources wait until it is over, and the guide is offered then', async () => {
   let isOver = false;
   const over = whenWelcomed().then(() => {
     isOver = true;
@@ -52,7 +58,7 @@ test('sources wait until it is over, but not for the guide', async () => {
   endWelcome();
   await over;
   expect(greeted.get()).toBe('done');
-  welcome.set('guide');
+  expect(welcome.get()).toBe(false);
+  expect(invited.get()).toBe(true);
   await whenWelcomed();
-  welcome.set(null);
 });

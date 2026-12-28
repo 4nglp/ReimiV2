@@ -19,7 +19,11 @@ export function AnimeCard({
   onAsk: (e: MouseEvent) => void;
 }) {
   return (
-    <div className="group/entry relative" onContextMenu={onAsk}>
+    <div
+      data-tour="card"
+      className="group/entry relative"
+      onContextMenu={onAsk}
+    >
       <EpisodeCard
         to={anime.to}
         title={anime.title}
