@@ -29,6 +29,8 @@ export type Found = {
   of?: string;
   /** No more are coming */
   done: boolean;
+  /** Said of anime, for the calendar */
+  about?: Release['about'];
 };
 
 const HOUR = 60 * 60_000;
@@ -50,7 +52,7 @@ const isAnimePath = (path: string) => isAnimeSource(path.split('/')[1]);
 /** What is new since `before`; nothing the first time */
 export function compare(
   before: Release | undefined,
-  { parts, of, done }: Found,
+  { parts, of, done, about }: Found,
   anime: boolean,
   finished: string[],
   now: number,
@@ -65,13 +67,26 @@ export function compare(
     .sort((a, b) => a.number - b.number);
   const top = numbered.at(-1);
   if (!top) {
-    return { ...before, fresh: before?.fresh ?? 0, at: now, done };
+    return {
+      ...before,
+      fresh: before?.fresh ?? 0,
+      at: now,
+      done,
+      ...(about && { about }),
+    };
   }
 
   const label = (anime ? episodeLabel : chapterLabel)(top.title);
   // Only for a while: what came days later wasn't there yet.
   const seen = now - (before?.opened ?? -Infinity) < HOUR;
-  const next = { at: now, newest: top.number, label, of, done };
+  const next = {
+    at: now,
+    newest: top.number,
+    label,
+    of,
+    done,
+    ...(about && { about }),
+  };
   if (!before || before.newest === undefined || seen) {
     return { ...next, fresh: 0 };
   }
@@ -129,6 +144,10 @@ const canCheck = ({ path }: SeriesItem) => {
 export const isDue = (release: Release | undefined, now: number) =>
   !release || now - release.at > (release.done ? EVERY_DONE : EVERY);
 
+/** One from before the calendar, whose page has to be looked at once more */
+const needsAbout = (path: string, release: Release | undefined) =>
+  isAnimePath(path) && !release?.done && release?.about === undefined;
+
 const idOf = (path: string) => `release:${safeDecode(path)}`;
 
 function noticeOf({ title, path, posterURL }: SeriesItem, release: Release) {
@@ -172,8 +191,17 @@ async function check(item: SeriesItem) {
   const known = () => releases.get()[safeDecode(path)];
   try {
     const parts = await ask(path);
-    if (!parts) return;
     const before = known();
+    if (!parts) {
+      // Nothing to look at, so the others get their turn.
+      keep(path, {
+        ...before,
+        fresh: before?.fresh ?? 0,
+        about: before?.about ?? null,
+        at: Date.now(),
+      });
+      return;
+    }
     const release = compare(
       before,
       parts,
@@ -183,6 +211,11 @@ async function check(item: SeriesItem) {
     );
     // Taken out of the library meanwhile
     if (!library.get().some((one) => one.path === path)) return;
+    if (!prefs.get().notifyReleases) {
+      // Only for the calendar
+      keep(path, { ...release, fresh: before?.fresh ?? 0 });
+      return;
+    }
     keep(path, release);
     if (release.fresh <= (before?.fresh ?? 0)) return;
     notify(noticeOf(item, release), false);
@@ -199,6 +232,7 @@ async function check(item: SeriesItem) {
       ...before,
       fresh: before?.fresh ?? 0,
       at: Date.now() - wait + AGAIN,
+      about: before?.about ?? null,
     });
   }
 }
@@ -237,7 +271,10 @@ export function useReleases() {
   const isOnline = online.use();
   const { notifyReleases } = prefs.use();
   // The connection is for what is watched or read.
-  const active = isOnline && notifyReleases && !isBusy(pathname);
+  const active =
+    isOnline &&
+    (notifyReleases || pathname === '/calendar') &&
+    !isBusy(pathname);
 
   useEffect(() => {
     if (page) visit(page);
@@ -254,7 +291,10 @@ export function useReleases() {
       const [next] = library
         .get()
         .filter(canCheck)
-        .filter(({ path }) => isDue(all[safeDecode(path)], now))
+        .filter(({ path }) => {
+          const release = all[safeDecode(path)];
+          return isDue(release, now) || needsAbout(path, release);
+        })
         .sort((a, b) => at(a) - at(b));
       if (next) await check(next);
       if (!stopped) timer = setTimeout(run, PAUSE);

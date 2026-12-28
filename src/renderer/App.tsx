@@ -13,6 +13,7 @@ import Library from './pages/Library';
 import Watch from './pages/animerco/Watch';
 import Downloads from './pages/Downloads';
 import Settings from './pages/Settings';
+import Calendar from './pages/Calendar';
 import Chat from './pages/Chat';
 import People from './pages/People';
 import Person from './pages/Person';
@@ -145,6 +146,7 @@ function AppRoutes() {
                 element={<Library key="favorites" hearts />}
               />
               <Route path="/category/:categoryName" element={<Library />} />
+              <Route path="/calendar" element={<Calendar />} />
               <Route path="/downloads" element={<Downloads />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/profile" element={<Profile />} />

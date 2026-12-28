@@ -21,6 +21,8 @@ module.exports = {
   future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
+      // Room for the seven days of the calendar
+      screens: { wide: '1100px' },
       colors: {
         paper: token('paper'),
         surface: token('surface'),

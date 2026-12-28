@@ -107,6 +107,7 @@ export function screenAt(
       : browsing('In the global chat', 'Talking with everyone');
   }
   if (first === 'search') return browsing('Searching everywhere', wanted);
+  if (first === 'calendar') return browsing('In the calendar');
   if (first === 'settings') return browsing('In the settings');
   const anime = isAnimeSource(first);
   const source = anime ? animeSources[first] : mangaSources[first]?.name;

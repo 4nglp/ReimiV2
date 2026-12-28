@@ -416,6 +416,15 @@ export type Release = {
   done?: boolean;
   /** When it was opened since, so what the next look finds was seen */
   opened?: number;
+  /** What an anime is looked up by on AniList; `null` if its page didn't say */
+  about?: {
+    title: string;
+    also?: string[];
+    year?: number;
+    malId: number | null;
+    /** Of its episodes */
+    count: number;
+  } | null;
 };
 
 /** By path */

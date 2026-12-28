@@ -352,10 +352,18 @@ export async function getEpisodesAt(
 ) {
   let of: string | undefined;
   let title: { eps: Ep[]; status?: string };
+  /** What it is looked up by on AniList, for the calendar */
+  let listed: Listed;
+  let count: number | undefined;
   if (source === 'anizone') {
-    title = await anizone.getNewestOf(path);
+    const newest = await anizone.getNewestOf(path);
+    title = newest;
+    listed = listedFrom(newest);
+    count = newest.count;
   } else if (source === 'shahiid') {
-    title = await scrapeShahiid(path, 'seasons');
+    const season = await scrapeShahiid(path, 'seasons');
+    title = season;
+    listed = season;
   } else {
     of = path;
     if (kind === 'animes') {
@@ -370,9 +378,18 @@ export async function getEpisodesAt(
         .at(-1);
       if (!of) return null;
     }
-    title = await scrapeSeason(of);
+    const season = await scrapeSeason(of);
+    title = season;
+    listed = season;
   }
   return {
+    about: {
+      title: listed.title,
+      also: listed.also,
+      year: listed.year,
+      malId: listed.malId,
+      count: count ?? title.eps.length,
+    },
     parts: title.eps,
     of,
     done: englishStatus(title.status ?? '') === 'Completed',

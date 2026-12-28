@@ -171,6 +171,7 @@ export default function SideBar() {
           <Item to="/favorites" note={loved || undefined}>
             Favorites
           </Item>
+          {isOnline && <Item to="/calendar">Calendar</Item>}
           {hasCloud && isOnline && (
             <Item to="/people" note={peopleNote}>
               People
