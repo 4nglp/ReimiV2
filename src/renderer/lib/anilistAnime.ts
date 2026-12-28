@@ -465,7 +465,13 @@ export async function findPopular<T extends Listed>(
 
 export type RankedMedia = Pick<
   Media,
-  'id' | 'title' | 'synonyms' | 'episodes' | 'seasonYear' | 'startDate'
+  | 'id'
+  | 'title'
+  | 'synonyms'
+  | 'episodes'
+  | 'seasonYear'
+  | 'startDate'
+  | 'format'
 >;
 
 const RANKED = 24;
@@ -473,7 +479,7 @@ const RANKED = 24;
 /** Those watched the most at the moment, and ever, in one request */
 export async function rankAnime() {
   const listOf = (name: string, sort: string) =>
-    `${name}: Page(page: 1, perPage: ${RANKED}) { media(type: ANIME, sort: ${sort}, isAdult: false, format_not: MUSIC, status_not: NOT_YET_RELEASED) { id title { romaji english } synonyms episodes seasonYear startDate { year } } }`;
+    `${name}: Page(page: 1, perPage: ${RANKED}) { media(type: ANIME, sort: ${sort}, isAdult: false, format_not: MUSIC, status_not: NOT_YET_RELEASED) { id format title { romaji english } synonyms episodes seasonYear startDate { year } } }`;
   type List = { media: RankedMedia[] };
   const { trending, popular } = await askAniList<{
     trending: List;
@@ -489,7 +495,7 @@ export async function rankAnime() {
 export const isSameAnime = (
   title: string,
   year: number | undefined,
-  media: Omit<RankedMedia, 'id'>,
+  media: Omit<RankedMedia, 'id' | 'format'>,
 ) => !!pickDated({ title, year, eps: [] }, [media]);
 
 /** "Jujutsu Kaisen 2nd Season" -> "Jujutsu Kaisen", for each of its names */

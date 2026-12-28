@@ -12,6 +12,7 @@ import ChapterCard from '../../components/reader/ChapterCard';
 import EpisodeDrawer from '../../components/player/EpisodeDrawer';
 import MiniControls from '../../components/player/MiniControls';
 import NextUp from '../../components/player/NextUp';
+import WhatNext from '../../components/player/WhatNext';
 import SettingsPanel from '../../components/player/SettingsPanel';
 import Subtitles from '../../components/player/Subtitles';
 import Timeline from '../../components/player/Timeline';
@@ -227,6 +228,15 @@ export default function Mp4({
   const credits = skip?.kind === 'credits';
   const offerNext =
     !!next &&
+    !dismissed &&
+    duration > 0 &&
+    (ended || credits || duration - time <= NEARLY_OVER);
+  // Nothing follows here, so there may be another season, or the manga.
+  const offerMore =
+    !!season?.id &&
+    !!ep &&
+    !next &&
+    index === season.eps.length - 1 &&
     !dismissed &&
     duration > 0 &&
     (ended || credits || duration - time <= NEARLY_OVER);
@@ -1048,6 +1058,14 @@ export default function Mp4({
                 posterURL={nextEp?.coverURL ?? about?.posterURL ?? ''}
                 ended={ended && !listing}
                 onPlay={() => open(next)}
+                onDismiss={() => setDismissed(true)}
+              />
+            )}
+            {offerMore && (
+              <WhatNext
+                id={season.id!}
+                count={season.eps.length}
+                source={sourceOf(t)}
                 onDismiss={() => setDismissed(true)}
               />
             )}

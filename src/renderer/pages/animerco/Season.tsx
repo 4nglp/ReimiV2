@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import EpisodeCardSkeleton from '../../components/anime/EpisodeCardSkeleton';
 import Episodes from '../../components/anime/Episodes';
+import ReadOn from '../../components/ReadOn';
+import useReadOn from '../../components/useReadOn';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
 import { Ep } from '../../ext/animerco/types';
@@ -70,6 +72,7 @@ export function WatchButton({
   going,
   season = '',
   movie = false,
+  quiet = false,
   title,
   coverURL,
   series,
@@ -79,6 +82,8 @@ export function WatchButton({
   /** Said too where there are several */
   season?: string;
   movie?: boolean;
+  /** Beside something that matters more */
+  quiet?: boolean;
   title: string;
   coverURL: string;
   /** The page this is on */
@@ -97,7 +102,7 @@ export function WatchButton({
           series,
         } satisfies Opening
       }
-      className="btn btn-primary"
+      className={`btn ${quiet ? 'btn-quiet' : 'btn-primary'}`}
     >
       {movie && time > 0 && `Continue from ${playTime(time)}`}
       {going && !movie ? (
@@ -151,6 +156,7 @@ export function SeasonPage({
   );
 
   const key = data?.key ?? '';
+  const readOn = useReadOn(data?.id, data?.eps.length ?? 0);
   const fansAt = usePartFans(safeDecode(pathname), data?.title, data?.altTitle);
   // Episodes that came out since, and gaps from before
   useEffect(() => {
@@ -175,6 +181,10 @@ export function SeasonPage({
 
   const saved = all[key];
   const { episode, going } = toWatch(shown.eps, saved);
+  const watched = new Set(saved?.watched);
+  const allSeen =
+    shown.eps.length > 0 &&
+    shown.eps.every(({ path: ep }) => watched.has(safeDecode(ep)));
 
   return (
     <TitlePage
@@ -192,17 +202,22 @@ export function SeasonPage({
       description={shown.description}
       anilistURL={anilistPage('anime', shown.id)}
       action={
-        episode && (
-          <WatchButton
-            episode={episode}
-            going={going}
-            movie={kind === 'movies'}
-            title={shown.title}
-            coverURL={shown.posterURL}
-            series={pathname}
-          />
-        )
+        <>
+          {allSeen && <ReadOn readOn={readOn} main />}
+          {episode && (
+            <WatchButton
+              episode={episode}
+              going={going}
+              movie={kind === 'movies'}
+              quiet={allSeen && !!readOn.end}
+              title={shown.title}
+              coverURL={shown.posterURL}
+              series={pathname}
+            />
+          )}
+        </>
       }
+      aside={!allSeen && <ReadOn readOn={readOn} />}
     >
       {!data && <EpisodesSkeleton />}
       {data && kind !== 'movies' && (

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AniListMedia } from './anilist';
 import type { AniListAnime } from './anilistAnime';
+import type { WithRelated } from './related';
 import type { Wanted } from './subtitles';
 import type { Title } from '../types';
 
@@ -632,6 +633,24 @@ export const anilistMatches = createStore<Record<string, Match>>(
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, Match>)
       : {},
+);
+
+/** What each title belongs with, by its number on AniList */
+export const related = createStore<
+  Record<string, { at: number; work: WithRelated | null }>
+>('related', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, { at: number; work: WithRelated | null }>)
+    : {},
+);
+
+/** Which chapters the anime of a manga end at, as MangaUpdates words it */
+export const leftOff = createStore<
+  Record<string, { at: number; text: string }>
+>('left off', (value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, { at: number; text: string }>)
+    : {},
 );
 
 type Ranked = Record<

@@ -1,4 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
+import ReadOn from '../../components/ReadOn';
+import useReadOn from '../../components/useReadOn';
 import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
 import { anilistPage } from '../../lib/anilist';
@@ -12,6 +14,8 @@ export default function Movies() {
   const { data, error, retry } = useLoad(`details:animerco/movies/${a}`, () =>
     getMovie(a),
   );
+
+  const readOn = useReadOn(data?.id, 1);
 
   if (error) {
     return (
@@ -44,6 +48,7 @@ export default function Movies() {
       tags={data.genres}
       description={data.description}
       anilistURL={anilistPage('anime', data.id)}
+      aside={<ReadOn readOn={readOn} />}
       action={
         <Link
           to={`/es/movies/${encodeURIComponent(a)}`}

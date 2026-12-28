@@ -51,3 +51,30 @@ test('the same name from another year is another one', () => {
 test('what has nothing of the name is left', () => {
   expect(pickResult(second, [result('Naruto', 'TV, 2002')], true)).toBeNull();
 });
+
+test('of the right kind, although the names say it differently', () => {
+  const show = { ...media('Jujutsu Kaisen', '', 2020), format: 'TV' };
+  const list = [
+    result('Jujutsu Kaisen 2nd Season', 'Series'),
+    result('Jujutsu Kaisen (TV)', 'Series'),
+  ];
+  expect(titleOf(pickResult(show, list, false))).toBe('Jujutsu Kaisen (TV)');
+
+  const train = 'Kimetsu no Yaiba: Mugen Ressha-hen';
+  const trains = [
+    result(train, 'Series'),
+    result('Kimetsu no Yaiba Movie: Mugen Ressha-hen', 'Movie, Arabic dub'),
+    result('Kimetsu no Yaiba Movie: Mugen Ressha-hen', 'Movie'),
+  ];
+  const film = { ...media(train, '', 2020), format: 'MOVIE' };
+  const series = { ...media(`${train} (TV)`, '', 2021), format: 'TV' };
+  expect(pickResult(film, trains, false)?.note).toBe('Movie');
+  expect(pickResult(series, trains, false)?.note).toBe('Series');
+  expect(
+    pickResult(
+      { ...media('Chainsaw Man: Reze-hen', '', 2025), format: 'MOVIE' },
+      [result('Chainsaw Man Movie – Reze-hen', 'Movie')],
+      false,
+    ),
+  ).not.toBeNull();
+});

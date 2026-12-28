@@ -27,6 +27,33 @@ const KEEP = { found: 7 * DAY, missing: DAY };
 const yearIn = (note: string) =>
   Number(note.match(/\b(?:19|20)\d\d\b/)?.[0]) || undefined;
 
+const isFilm = ({ note }: AnimeResult) => note.startsWith('Movie');
+
+/** Some sites say "(TV)" or "Movie" in the name, AniList in others. */
+const bare = (name: string, film: boolean) =>
+  name
+    .replace(/\s*\(TV\)$/i, '')
+    .replace(film ? /\s+movie\b(?:\s+\d+(?=\s*[:–-]))?/i : /$/, '');
+
+/** Of the right kind, by its name without what only says that kind */
+function pickOfKind(media: RankedMedia, results: AnimeResult[]) {
+  const film = media.format === 'MOVIE';
+  if (!film && media.format !== 'TV') return undefined;
+  const plain = {
+    ...media,
+    title: {
+      romaji: bare(media.title.romaji, film),
+      english: media.title.english && bare(media.title.english, film),
+    },
+  };
+  const same = results.filter(
+    (result) =>
+      isFilm(result) === film &&
+      isSameAnime(bare(result.title, film), yearIn(result.note), plain),
+  );
+  return same.find(({ note }) => !note.endsWith('dub')) ?? same[0];
+}
+
 /** Which of the results of a search is the one, `null` if none is */
 export function pickResult(
   media: RankedMedia,
@@ -34,9 +61,9 @@ export function pickResult(
   /** Whether all of its seasons are one title there */
   whole: boolean,
 ) {
-  const exact = results.find(({ title, note }) =>
-    isSameAnime(title, yearIn(note), media),
-  );
+  const exact =
+    pickOfKind(media, results) ??
+    results.find(({ title, note }) => isSameAnime(title, yearIn(note), media));
   if (exact || !whole) return exact ?? null;
   const names = withoutSeason(media);
   return (
@@ -48,7 +75,8 @@ export function pickResult(
   );
 }
 
-async function find(
+/** Where one of AniList's anime is on a site, `null` if it isn't */
+export async function findRanked(
   source: string,
   search: (query: string) => Promise<AnimeResult[]>,
   media: RankedMedia,
@@ -91,7 +119,9 @@ export async function getRanked(
   const wanted = lists[ranking].slice(0, TRIED);
   while (wanted.length && found.size < WANTED && failures < TOGETHER) {
     const answers = await Promise.allSettled(
-      wanted.splice(0, TOGETHER).map((media) => find(source, search, media)),
+      wanted
+        .splice(0, TOGETHER)
+        .map((media) => findRanked(source, search, media)),
     );
     answers.forEach((answer) => {
       if (answer.status === 'rejected') failures += 1;

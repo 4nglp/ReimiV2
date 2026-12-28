@@ -11,7 +11,7 @@ import { useScene } from '../../lib/scenes';
 const MAX_ITEMS = 8;
 
 function actionOf({ kind, position, caughtUp }: Going) {
-  if (caughtUp) return 'Read again';
+  if (caughtUp) return kind === 'manga' ? 'Read again' : 'Watch again';
   const verb = kind === 'manga' ? 'reading' : 'watching';
   return `${position ? 'Continue' : 'Start'} ${verb}`;
 }

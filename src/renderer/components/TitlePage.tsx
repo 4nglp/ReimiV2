@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import About from './About';
+import RelatedWorks from './RelatedWorks';
 import { FanList } from './profile/Fans';
 import RecommendButton from './profile/RecommendButton';
 import HeartButton from './HeartButton';
@@ -15,6 +16,7 @@ import { syncFavorite } from '../lib/favorites';
 import { adopt } from '../lib/given';
 import { crossOriginOf, sourcesOf } from '../lib/pictures';
 import { usePosters } from '../lib/posters';
+import { numberAt } from '../lib/related';
 import { SeriesItem, given, library } from '../lib/store';
 import { animeSources, isAnimeSource } from '../sources/anime';
 import { isNovel, mangaSources } from '../sources/manga';
@@ -102,6 +104,8 @@ type TitlePageProps = {
   anilistURL?: string;
   /** The main thing to do here, before the library button */
   action?: ReactNode;
+  /** Under what it is about */
+  aside?: ReactNode;
   children: ReactNode;
 };
 
@@ -153,6 +157,7 @@ export default function TitlePage({
   description,
   anilistURL,
   action,
+  aside,
   children,
 }: TitlePageProps) {
   const paths = [item.path, ...alsoAt];
@@ -171,6 +176,7 @@ export default function TitlePage({
     path: item.path,
   });
   const known = { ...item, anilistURL };
+  const relatedTo = numberAt(anilistURL);
   const fans = useFans()(item.path, item.title, altTitle);
   const there = given.use();
   useEffect(() => {
@@ -269,6 +275,10 @@ export default function TitlePage({
           {/* Stays beside a long list; on its own it scrolls if it must. */}
           <div className="min-w-0 xl:sticky xl:top-4 xl:order-2 xl:max-h-[calc(100vh-96px)] xl:overflow-y-auto xl:overscroll-contain">
             <About description={description} tags={tags} />
+            {aside}
+            {relatedTo && (
+              <RelatedWorks key={relatedTo} id={relatedTo} source={source} />
+            )}
           </div>
           {children}
         </div>
