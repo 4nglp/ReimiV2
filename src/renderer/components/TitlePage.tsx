@@ -277,7 +277,7 @@ export default function TitlePage({
 
         <div className="mt-10 grid items-start gap-x-14 gap-y-10 xl:mt-12 xl:grid-cols-[minmax(0,1fr)_300px]">
           {/* Stays beside a long list; on its own it scrolls if it must. */}
-          <div className="min-w-0 xl:sticky xl:top-4 xl:order-2 xl:max-h-[calc(100vh-96px)] xl:overflow-y-auto xl:overscroll-contain">
+          <div className="min-w-0 xl:sticky xl:top-4 xl:order-2 xl:max-h-[calc(100vh-96px)] xl:-mx-2 xl:overflow-y-auto xl:overscroll-contain xl:px-2">
             <About description={description} tags={tags} />
             {aside}
             {relatedTo && (

@@ -206,7 +206,7 @@ export default function People() {
 
   return (
     <div className="mx-auto max-w-[1240px] px-8 pb-16 pt-6">
-      <h1 className="mb-6 text-4xl font-bold tracking-[-0.02em]">People</h1>
+      <h1 className="mb-6 font-heading text-3xl font-semibold">People</h1>
       {active && !canFind(query) && <Tips />}
       {content}
       {active && !canFind(query) && <Suggested />}

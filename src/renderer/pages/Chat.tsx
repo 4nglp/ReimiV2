@@ -16,7 +16,7 @@ export default function Chat({ reports = false }: { reports?: boolean }) {
   if (!user || user.expired) {
     return (
       <div className="mx-auto max-w-[1240px] px-8 pt-6">
-        <h1 className="text-4xl font-bold tracking-[-0.02em]">Chat</h1>
+        <h1 className="font-heading text-3xl font-semibold">Chat</h1>
         <Message
           title="Log in to chat"
           action={

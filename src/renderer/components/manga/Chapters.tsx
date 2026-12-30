@@ -1,11 +1,13 @@
 import {
   HTMLAttributes,
   KeyboardEvent,
+  useCallback,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import Menu from '../ui/Menu';
 import useMarks, { OnMark } from '../ui/useMarks';
 import DownloadMenu from './DownloadMenu';
 import { FansHere } from '../profile/Fans';
@@ -37,6 +39,8 @@ import { ChapterLink, MangaDetails } from '../../types';
 
 /** Longer lists are split into groups of this many */
 const GROUP = 100;
+/** More groups than this are in a menu */
+const MOST_GROUPS = 6;
 /** Shorter lists are quicker to look at than to search */
 const SEARCHABLE = 10;
 
@@ -267,10 +271,23 @@ export default function Chapters({
     { length: Math.ceil(ordered.length / GROUP) },
     (_, i) => ordered.slice(i * GROUP, (i + 1) * GROUP),
   );
+  /** The one with the chapter to go on with */
+  const reading = caughtUp
+    ? -1
+    : groups.findIndex((part) =>
+        part.some((row) => row.key === going?.chapterPath),
+      );
+  const asked = new URLSearchParams(search).get('group');
   const group = Math.min(
-    Number(new URLSearchParams(search).get('group')) || 0,
+    asked === null ? Math.max(0, reading) : Number(asked) || 0,
     Math.max(0, groups.length - 1),
   );
+  const [choosing, setChoosing] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const closeRanges = useCallback(() => setChoosing(null), []);
+  const rangeOf = (part: Row[]) =>
+    `${part[0].number} – ${part[part.length - 1].number}`;
   const visible = term ? findChapters(ordered, term) : (groups[group] ?? []);
 
   const animateFrom = useReorder(list, `${chapterOrder}/${group}`);
@@ -290,7 +307,9 @@ export default function Chapters({
     if (next === chapterOrder) return;
     animateFrom(next === 'oldest' ? 1 : -1);
     prefs.update((all) => ({ ...all, chapterOrder: next }));
-    if (group > 0) goToGroup(0);
+    if (asked !== null) {
+      navigate(pathname, { replace: true, state: { keepScroll: true } });
+    }
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -410,15 +429,53 @@ export default function Chapters({
         </div>
       )}
 
-      {groups.length > 1 && !term && (
+      {groups.length > MOST_GROUPS && !term && (
+        <div className="mb-2 flex items-center gap-3">
+          <button
+            type="button"
+            data-menu
+            aria-haspopup="menu"
+            aria-expanded={!!choosing}
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              setChoosing({ x: box.left, y: box.bottom + 8 });
+            }}
+            className="btn btn-quiet h-10 tabular-nums"
+          >
+            Chapters {rangeOf(groups[group])}
+          </button>
+          {reading >= 0 && reading !== group && (
+            <button
+              type="button"
+              onClick={() => openGroup(reading)}
+              className="btn h-10 px-3 text-muted hover:text-ink"
+            >
+              Back to where you are
+            </button>
+          )}
+        </div>
+      )}
+      {choosing && (
+        <Menu
+          at={choosing}
+          onClose={closeRanges}
+          items={groups.map((part, i) => ({
+            label: rangeOf(part),
+            note:
+              (i === group && 'Shown') ||
+              (i === reading && 'Reading') ||
+              undefined,
+            onSelect: () => openGroup(i),
+          }))}
+        />
+      )}
+      {groups.length > 1 && groups.length <= MOST_GROUPS && !term && (
         <div
           role="group"
           aria-label="Chapter range"
           className="-mx-3 mb-2 flex flex-wrap"
         >
           {groups.map((part, i) => {
-            const here =
-              saved && part.some((row) => row.key === going?.chapterPath);
             return (
               <button
                 key={part[0].key}
@@ -431,8 +488,8 @@ export default function Chapters({
                     : 'text-muted hover:text-ink'
                 }`}
               >
-                {part[0].number} – {part[part.length - 1].number}
-                {here && i !== group && (
+                {rangeOf(part)}
+                {i === reading && i !== group && (
                   <span className="ms-2 text-ink">Reading</span>
                 )}
               </button>

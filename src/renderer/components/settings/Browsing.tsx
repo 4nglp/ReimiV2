@@ -6,6 +6,8 @@ import Switch from '../ui/Switch';
 import { prefs } from '../../lib/store';
 import { sections, sourceGroups } from '../../sources/shown';
 
+const NOTES = { AR: 'Arabic', EN: 'English', Multi: 'Multilingual' };
+
 /** Which sources there are, and what their pages show */
 export default function Browsing() {
   const settings = prefs.use();
@@ -24,7 +26,11 @@ export default function Browsing() {
         >
           <Picks
             label={`${kind} sources`}
-            options={sources}
+            options={sources.map(({ id, name, language }) => ({
+              id,
+              name,
+              note: NOTES[language],
+            }))}
             off={settings.sourcesOff}
             onChange={(sourcesOff) => change({ sourcesOff })}
           />

@@ -98,7 +98,7 @@ export default function ChatList() {
       aria-label="Chats"
       className="flex w-72 shrink-0 flex-col overflow-y-auto overscroll-contain border-e border-line/70 px-3 pb-6 [scrollbar-width:none]"
     >
-      <h1 className="px-2 pb-4 pt-2 text-2xl font-bold tracking-[-0.02em]">
+      <h1 className="px-2 pb-4 pt-6 font-heading text-3xl font-semibold">
         Chat
       </h1>
       <ul className="flex flex-col gap-0.5">

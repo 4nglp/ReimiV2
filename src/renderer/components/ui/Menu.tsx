@@ -242,10 +242,11 @@ export default function Menu(props: MenuProps) {
           const next = index < 0 && !down ? -1 : index + (down ? 1 : -1);
           const to = (next + buttons.length) % buttons.length;
           buttons[to].focus();
+          buttons[to].scrollIntoView({ block: 'nearest' });
           move(to, buttons[to]);
         }
       }}
-      className="pop float fixed z-50 min-w-56 max-w-[340px] rounded-[14px] p-1.5 outline-none"
+      className="pop float fixed z-50 max-h-[min(480px,calc(100vh-16px))] min-w-56 max-w-[340px] overflow-y-auto overscroll-contain rounded-[14px] p-1.5 outline-none"
     >
       {title && (
         <div className="menu-row px-3 pb-2.5 pt-2">
