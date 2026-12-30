@@ -1,8 +1,23 @@
-import { MouseEvent, useLayoutEffect, useRef, useState } from 'react';
+import {
+  MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router-dom';
 import Avatar from '../profile/Avatar';
+import { say } from '../ui/Toast';
 import { MoreIcon } from '../ui/icons';
-import { Group, Message, Room, dayName, daysOf } from '../../lib/chat';
+import {
+  Group,
+  Message,
+  Reply,
+  Room,
+  dayName,
+  daysOf,
+  namedIn,
+} from '../../lib/chat';
 
 const timeOf = (at: number) =>
   new Date(at).toLocaleTimeString('en-US', {
@@ -10,27 +25,56 @@ const timeOf = (at: number) =>
     minute: '2-digit',
   });
 
+/** What a message answers, over it */
+function Answered({
+  reply,
+  onFind,
+}: {
+  reply: Reply;
+  onFind: (id: number) => void;
+}) {
+  const { id, username, name, words } = reply;
+  const look = 'flex max-w-full gap-1.5 pt-1 text-[13px] leading-5 text-muted';
+  if (!username) {
+    return <p className={look}>Reply to a message that is gone</p>;
+  }
+  return (
+    <button
+      type="button"
+      title="Go to that message"
+      onClick={() => onFind(id)}
+      className={`${look} transition-colors duration-150 hover:text-ink`}
+    >
+      <span className="shrink-0">
+        Reply to <bdi className="font-medium text-ink/85">{name}</bdi>
+      </span>
+      <bdi className="min-w-0 truncate">{words}</bdi>
+    </button>
+  );
+}
+
 type OnMenu = (e: MouseEvent, message: Message) => void;
 
 function Words({
   message,
   side,
   onMenu,
+  onFind,
 }: {
   message: Message;
   /** In a private one, whose it is; everyone's have no bubbles */
   side?: 'mine' | 'theirs';
   onMenu: OnMenu;
+  onFind: (id: number) => void;
 }) {
   const isSent = message.id > 0;
   let look = '';
   if (side) look = 'w-fit max-w-[min(75%,560px)] rounded-2xl px-3.5 py-2';
   if (side === 'mine') look += ' bg-ink text-paper';
   if (side === 'theirs') look += ' bg-surface';
-  return (
-    <li
-      onContextMenu={(e) => isSent && onMenu(e, message)}
-      className={`group/message flex items-center gap-1 ${side === 'mine' ? 'flex-row-reverse' : ''} ${isSent ? '' : 'opacity-50'}`}
+  const line = (
+    <div
+      className={`flex items-center gap-1 ${side === 'mine' ? 'flex-row-reverse' : ''}`}
     >
       <p
         dir="auto"
@@ -38,7 +82,20 @@ function Words({
         // Letters piled on each other stay within their own message.
         className={`min-w-0 select-text overflow-clip whitespace-pre-wrap text-[15px] leading-6 [overflow-wrap:anywhere] ${look}`}
       >
-        {message.words}
+        {namedIn(message).map(({ text, username }, i) =>
+          username ? (
+            <Link
+              // eslint-disable-next-line react/no-array-index-key
+              key={i}
+              to={`/people/${username}`}
+              className="rounded bg-ink/15 px-1 font-medium transition-colors duration-150 hover:bg-ink hover:text-paper"
+            >
+              {text}
+            </Link>
+          ) : (
+            text
+          ),
+        )}
       </p>
       {isSent && (
         <button
@@ -52,6 +109,16 @@ function Words({
           <MoreIcon aria-hidden className="h-4 w-4" />
         </button>
       )}
+    </div>
+  );
+  return (
+    <li
+      data-message={message.id}
+      onContextMenu={(e) => isSent && onMenu(e, message)}
+      className={`group/message ${message.forMe ? '-mx-2.5 my-0.5 rounded-lg bg-line/70 px-2.5 py-1' : ''} ${isSent ? '' : 'opacity-50'}`}
+    >
+      {message.reply && <Answered reply={message.reply} onFind={onFind} />}
+      {line}
     </li>
   );
 }
@@ -61,11 +128,13 @@ function Said({
   room,
   me,
   onMenu,
+  onFind,
 }: {
   group: Group;
   room: Room;
   me: string;
   onMenu: OnMenu;
+  onFind: (id: number) => void;
 }) {
   const { username, at, messages } = group;
   if (room.other) {
@@ -79,6 +148,7 @@ function Said({
               message={message}
               side={side}
               onMenu={onMenu}
+              onFind={onFind}
             />
           ))}
         </ul>
@@ -131,7 +201,12 @@ function Said({
         </p>
         <ul className="mt-0.5">
           {messages.map((message) => (
-            <Words key={message.id} message={message} onMenu={onMenu} />
+            <Words
+              key={message.id}
+              message={message}
+              onMenu={onMenu}
+              onFind={onFind}
+            />
           ))}
         </ul>
       </div>
@@ -148,6 +223,7 @@ export default function Messages({
   sending,
   me,
   empty,
+  target,
   onMenu,
   onOlder,
 }: {
@@ -155,6 +231,8 @@ export default function Messages({
   sending: Message[];
   me: string;
   empty: string;
+  /** The message that a notification was about */
+  target?: number;
   onMenu: OnMenu;
   onOlder: () => Promise<void>;
 }) {
@@ -192,6 +270,24 @@ export default function Messages({
       height: el.scrollHeight,
     };
   }, [first, last, sending.length]);
+
+  /** Brings a message into sight and lights it for a moment */
+  const find = (id: number) => {
+    const el = box.current?.querySelector(`[data-message="${id}"]`);
+    if (!el) {
+      say('That message is further up');
+      return;
+    }
+    el.scrollIntoView({ block: 'center' });
+    el.classList.remove('found');
+    // So that it begins again
+    el.getBoundingClientRect();
+    el.classList.add('found');
+  };
+  const isThere = room.messages.some(({ id }) => id === target);
+  useEffect(() => {
+    if (target && isThere) find(target);
+  }, [target, isThere]);
 
   // The field under it grows, and the window changes.
   useLayoutEffect(() => {
@@ -255,6 +351,7 @@ export default function Messages({
                       room={room}
                       me={me}
                       onMenu={onMenu}
+                      onFind={find}
                     />
                   ))}
                 </ul>

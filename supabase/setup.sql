@@ -818,8 +818,8 @@ $$;
 -- Asked about once a minute while the app is open. Says that one is online and
 -- what one is doing, if one's profile shows that, and is told the same of
 -- those one follows. `news` is another one when somebody followed one or
--- recommended something, or no longer does; `chat` when somebody wrote one, or
--- a moderator has something to look at.
+-- recommended something, or no longer does; `chat` when somebody wrote one or
+-- meant one in the room of everyone, or a moderator has something to look at.
 create or replace function public.here(doing jsonb)
 returns jsonb
 language plpgsql
@@ -867,6 +867,12 @@ begin
       where m.receiver = me and m.gone is null
     ),
     (select sum(c.up_to) from public.chat_seen c where c.user_id = me),
+    (
+      select max(n.message) from public.mentions n
+      join public.messages m on m.id = n.message
+      where n.person = me and m.gone is null
+    ),
+    (select p.mentions_seen from public.people p where p.user_id = me),
     (
       select max(r.reported_at) from public.message_reports r
       where r.settled_at is null and public.is_mod(me)
@@ -1237,6 +1243,26 @@ create index if not exists messages_gone on public.messages (sent_at)
 alter table public.messages enable row level security;
 revoke all on public.messages from public, anon, authenticated;
 
+-- In the room of everyone: which message one answers. It may be gone.
+alter table public.messages
+  add column if not exists reply_to bigint;
+
+-- Who is meant by a message there: named with @, or answered
+create table if not exists public.mentions (
+  message bigint not null references public.messages (id) on delete cascade,
+  person uuid not null references public.people (user_id) on delete cascade,
+  -- Only answered, not named
+  answered boolean not null default false,
+  primary key (message, person)
+);
+create index if not exists mentions_person
+  on public.mentions (person, message);
+alter table public.mentions enable row level security;
+revoke all on public.mentions from public, anon, authenticated;
+-- Up to which message they saw those
+alter table public.people
+  add column if not exists mentions_seen bigint not null default 0;
+
 -- Up to which message someone read what another wrote them
 create table if not exists public.chat_seen (
   user_id uuid not null references public.people (user_id) on delete cascade,
@@ -1466,7 +1492,39 @@ begin
           'username', k.username,
           'words', k.words,
           'at', round(extract(epoch from k.sent_at) * 1000)
-        )
+        ) || case when other is not null then '{}' else jsonb_build_object(
+          'reply', case when k.reply_to is not null then coalesce(
+            (
+              select jsonb_build_object(
+                'id', t.id,
+                'username', p.username,
+                'name', p.name,
+                'words', left(t.words, 200)
+              )
+              from public.messages t
+              join public.people p on p.user_id = t.sender
+              where t.id = k.reply_to and t.room = '' and t.gone is null
+                and (
+                  t.sender = me or (
+                    p.listed and not p.hidden
+                    and not public.apart(p.user_id, me)
+                  )
+                )
+            ),
+            jsonb_build_object('id', k.reply_to)
+          ) end,
+          'mentions', (
+            select coalesce(jsonb_agg(p.username), '[]')
+            from public.mentions n
+            join public.people p on p.user_id = n.person
+            where n.message = k.id and not n.answered
+              and p.listed and not p.hidden
+          ),
+          'forMe', exists (
+            select 1 from public.mentions n
+            where n.message = k.id and n.person = me
+          )
+        ) end
       end
       order by k.id
     ), '[]'),
@@ -1502,8 +1560,11 @@ begin
 end;
 $$;
 
--- Says something there. What it answers is the number of the message.
-create or replace function public.chat_send(with_whom text, words text)
+-- Says something there, in the room of everyone also as an answer to another
+-- message. What it returns is the number of the message.
+drop function if exists public.chat_send(text, text);
+create or replace function public.chat_send(
+  with_whom text, words text, answers bigint default null)
 returns bigint
 language plpgsql
 security definer
@@ -1516,6 +1577,7 @@ declare
   why text;
   said text := coalesce(words, '');
   made bigint;
+  answered public.messages;
 begin
   if me is null then
     raise exception 'Not logged in' using errcode = '42501';
@@ -1586,9 +1648,36 @@ begin
 
   this_room := public.room_of(me, other);
   perform public.lock_room(this_room);
-  insert into public.messages (room, sender, receiver, words)
-  values (this_room, me, other, said)
+  if other is null and answers is not null then
+    select m.* into answered from public.messages m
+    where m.id = answers and m.room = '' and m.gone is null
+      and not public.apart(m.sender, me);
+  end if;
+  insert into public.messages (room, sender, receiver, words, reply_to)
+  values (this_room, me, other, said, answered.id)
   returning id into made;
+  if other is null then
+    -- At most five of those named with @, the first ones
+    insert into public.mentions (message, person)
+    select made, p.user_id
+    from (
+      select lower(f.found[1]) as username, min(f.place) as place
+      from regexp_matches(
+        said, '(?<![A-Za-z0-9_.@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])', 'g'
+      ) with ordinality f (found, place)
+      group by 1
+    ) named
+    join public.people p on p.username = named.username
+    where p.user_id <> me and p.listed and not p.hidden
+      and not public.apart(p.user_id, me)
+    order by named.place
+    limit 5;
+    if answered.sender <> me then
+      insert into public.mentions (message, person, answered)
+      values (made, answered.sender, true)
+      on conflict do nothing;
+    end if;
+  end if;
   -- The newest 1000 of a private one are kept, and 5000 of everyone's.
   if made % 20 = 0 then
     delete from public.messages m
@@ -1664,7 +1753,23 @@ as $$
   set up_to = greatest(s.up_to, excluded.up_to);
 $$;
 
--- With whom one wrote, the last message of each and how many are new
+-- Up to where one saw who meant them in the room of everyone
+create or replace function public.mentions_read(up_to bigint)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.people p
+  set mentions_seen = greatest(p.mentions_seen, least(mentions_read.up_to, (
+    select coalesce(max(n.message), 0)
+    from public.mentions n where n.person = p.user_id
+  )))
+  where p.user_id = (select auth.uid());
+$$;
+
+-- With whom one wrote, the last message of each and how many are new, and who
+-- meant one in the room of everyone since one last looked
 create or replace function public.my_chats()
 returns jsonb
 language plpgsql
@@ -1684,6 +1789,30 @@ begin
       select count(distinct r.message) from public.message_reports r
       where r.settled_at is null
     ) else 0 end,
+    'seen', (
+      select p.mentions_seen from public.people p where p.user_id = me
+    ),
+    'mentions', (
+      select coalesce(jsonb_agg(c.line order by c.id desc), '[]')
+      from (
+        select m.id, public.chat_person(m.sender) || jsonb_build_object(
+          'last', m.id,
+          'words', left(m.words, 120),
+          'answered', n.answered,
+          'at', round(extract(epoch from m.sent_at) * 1000)
+        ) as line
+        from public.mentions n
+        join public.messages m on m.id = n.message
+        join public.people p on p.user_id = m.sender
+        join public.people mine on mine.user_id = me
+        where n.person = me and n.message > mine.mentions_seen
+          and mine.listed and not mine.hidden
+          and m.gone is null and m.sent_at > now() - interval '7 days'
+          and p.listed and not p.hidden and not public.apart(m.sender, me)
+        order by m.id desc
+        limit 50
+      ) c
+    ),
     'chats', (
       with rooms as (
         select
@@ -1900,16 +2029,18 @@ revoke all on function public.chat_tidy() from public, anon, authenticated;
 revoke all on function public.make_mod(text, boolean)
   from public, anon, authenticated;
 revoke all on function public.chat(text, bigint, bigint) from public, anon;
-revoke all on function public.chat_send(text, text) from public, anon;
+revoke all on function public.chat_send(text, text, bigint) from public, anon;
 revoke all on function public.chat_remove(bigint) from public, anon;
 revoke all on function public.chat_read(text, bigint) from public, anon;
 revoke all on function public.my_chats() from public, anon;
+revoke all on function public.mentions_read(bigint) from public, anon;
+grant execute on function public.mentions_read(bigint) to authenticated;
 revoke all on function public.chat_report(bigint, text) from public, anon;
 revoke all on function public.chat_reports() from public, anon;
 revoke all on function public.chat_settle(bigint) from public, anon;
 revoke all on function public.chat_mute(text, int) from public, anon;
 grant execute on function public.chat(text, bigint, bigint) to authenticated;
-grant execute on function public.chat_send(text, text) to authenticated;
+grant execute on function public.chat_send(text, text, bigint) to authenticated;
 grant execute on function public.chat_remove(bigint) to authenticated;
 grant execute on function public.chat_read(text, bigint) to authenticated;
 grant execute on function public.my_chats() to authenticated;

@@ -342,6 +342,8 @@ export type Prefs = {
   notifyOnline: boolean;
   /** Whether it is said when friends write */
   notifyMessages: boolean;
+  /** Whether it is said when someone means one in the chat of everyone */
+  notifyMentions: boolean;
   /** Whether the library is checked for new chapters and episodes */
   notifyReleases: boolean;
   /** Whether it was said that one can have a title of one's own */
@@ -383,6 +385,7 @@ export const defaultPrefs: Prefs = {
   catchUp: true,
   notifyOnline: true,
   notifyMessages: true,
+  notifyMentions: true,
   notifyReleases: true,
   titleOffered: false,
 };
@@ -413,6 +416,7 @@ export type Notice = {
     | 'tip'
     | 'release'
     | 'message'
+    | 'mention'
     | 'report'
     | 'update'
     | 'year';

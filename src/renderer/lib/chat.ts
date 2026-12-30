@@ -26,11 +26,25 @@ export type Speaker = Found & {
   pictureURL?: string;
 };
 
+/** What a message answers; only its number once that is gone */
+export type Reply = {
+  id: number;
+  username?: string;
+  name?: string;
+  words?: string;
+};
+
 export type Message = {
   id: number;
   username: string;
   words: string;
   at: number;
+  /* Only in the room of everyone */
+  reply?: Reply;
+  /** The usernames of those who are named with @ */
+  mentions?: string[];
+  /** Names or answers whoever looks */
+  forMe?: boolean;
 };
 
 /** Why one can't write there */
@@ -102,6 +116,20 @@ export type Answer = {
 /** So much of the newest message comes with a list of chats. */
 const MOST_SENT = 120;
 
+function replyOf(value: unknown): Reply | undefined {
+  const { id, username, name, words } = partsOf(value);
+  if (!numberOf(id)) return undefined;
+  const who = textOf(username, 20);
+  return who
+    ? {
+        id: numberOf(id),
+        username: who,
+        name: textOf(name, 40) || who,
+        words: textOf(words, 400),
+      }
+    : { id: numberOf(id) };
+}
+
 const REFUSALS: string[] = ['private', 'friends', 'muted'] as Refusal[];
 
 /** `null` when there is nobody of that name, or not for whoever asks */
@@ -114,11 +142,14 @@ export function readAnswer(value: unknown): Answer | null {
   return {
     messages: rows
       .filter((row) => row.gone !== true)
-      .map(({ id, username, words, at }) => ({
+      .map(({ id, username, words, at, reply, mentions, forMe }) => ({
         id: numberOf(id),
         username: textOf(username, 20),
         words: textOf(words, 2 * MOST_WORDS),
         at: numberOf(at),
+        reply: replyOf(reply),
+        mentions: listOf(mentions).map((one) => textOf(one, 20)),
+        forMe: forMe === true,
       }))
       .filter(({ id, username, words }) => id && username && words),
     gone: rows.filter((row) => row.gone === true).map(({ id }) => numberOf(id)),
@@ -142,8 +173,16 @@ export function joined(room: Room | undefined, answer: Known): Room {
   const byId = new Map((room?.messages ?? []).map((one) => [one.id, one]));
   answer.messages.forEach((one) => byId.set(one.id, one));
   answer.gone.forEach((id) => byId.delete(id));
+  const gone = new Set(answer.gone);
   return {
-    messages: [...byId.values()].sort((a, b) => a.id - b.id),
+    messages: [...byId.values()]
+      .sort((a, b) => a.id - b.id)
+      // What was deleted isn't said over the answers to it either.
+      .map((one) =>
+        one.reply && gone.has(one.reply.id)
+          ? { ...one, reply: { id: one.reply.id } }
+          : one,
+      ),
     people: {
       ...room?.people,
       ...Object.fromEntries(answer.people.map((one) => [one.username, one])),
@@ -155,6 +194,59 @@ export function joined(room: Room | undefined, answer: Known): Room {
     until: answer.until,
     mod: answer.mod,
   };
+}
+
+/* Naming someone with @ */
+
+/** `chat_send` in `setup.sql` finds them the same way. */
+const NAMED = /(?<![A-Za-z0-9_.@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g;
+
+/** The words, with those who are named in them apart */
+export function namedIn({ words, mentions = [] }: Message) {
+  const parts: { text: string; username?: string }[] = [];
+  let from = 0;
+  [...words.matchAll(NAMED)].forEach(({ 0: text, 1: name, index = 0 }) => {
+    const username = name.toLowerCase();
+    if (!mentions.includes(username)) return;
+    if (index > from) parts.push({ text: words.slice(from, index) });
+    parts.push({ text, username });
+    from = index + text.length;
+  });
+  if (from < words.length) parts.push({ text: words.slice(from) });
+  return parts;
+}
+
+/** What is being typed after an @, up to the cursor */
+export function typedName(words: string, cursor: number) {
+  const found = words
+    .slice(0, cursor)
+    .match(/(?:^|[^A-Za-z0-9_.@])@([A-Za-z0-9_]{0,20})$/);
+  return found && { query: found[1], from: cursor - found[1].length };
+}
+
+type Named = Pick<Found, 'username' | 'name' | 'picture'>;
+const MOST_NAMES = 6;
+
+/** Whom it may become: those whose username begins so, then by their name */
+export function suggestNames<T extends Named>(
+  query: string,
+  people: T[],
+  me: string,
+) {
+  const wanted = query.toLowerCase();
+  const all = [
+    ...new Map(people.map((one) => [one.username, one])).values(),
+  ].filter(({ username }) => username !== me);
+  const byUsername = all.filter(({ username }) => username.startsWith(wanted));
+  const byName = all.filter(
+    (one) =>
+      !byUsername.includes(one) &&
+      one.name
+        .toLowerCase()
+        .split(/\s+/)
+        .some((word) => word.startsWith(wanted)),
+  );
+  return [...byUsername, ...byName].slice(0, MOST_NAMES);
 }
 
 /** Said by one person without a pause */
@@ -375,17 +467,22 @@ export function useRoom(name: string) {
 
   /** What went wrong, or nothing */
   const send = useCallback(
-    async (words: string, username: string) => {
-      const mine = {
+    async (words: string, username: string, reply?: Reply) => {
+      const mine: Message = {
         id: -Date.now(),
         username,
         words: words.trim(),
         at: Date.now(),
+        reply,
       };
       setSending((all) => [...all, mine]);
       let wrong = '';
       try {
-        await rpc('chat_send', { with_whom: name || null, words });
+        await rpc('chat_send', {
+          with_whom: name || null,
+          words,
+          ...(reply && { answers: reply.id }),
+        });
         await look.current();
         // eslint-disable-next-line no-use-before-define
         if (name) talkedAt = Date.now();
@@ -436,8 +533,21 @@ export type Chat = Speaker & {
   unread: number;
 };
 
+/** Someone who named one in the room of everyone, or answered one there */
+export type Mention = Speaker & {
+  last: number;
+  words: string;
+  at: number;
+  /** Answered, without naming one */
+  answered: boolean;
+};
+
 export type Chats = {
   user: string;
+  /** Those since one last looked, the newest first */
+  mentions: Mention[];
+  /** Up to which message one did */
+  seen: number;
   mod: boolean;
   /** For moderators: how many messages were reported */
   reports: number;
@@ -452,6 +562,19 @@ export function readChats(value: unknown) {
   return {
     mod: all.mod === true,
     reports: numberOf(all.reports),
+    seen: numberOf(all.seen),
+    mentions: listOf(all.mentions).flatMap((row) => {
+      const [speaker] = speakersOf([row]);
+      if (!speaker) return [];
+      const { last, words, at, answered } = partsOf(row);
+      return {
+        ...speaker,
+        last: numberOf(last),
+        words: textOf(words, MOST_SENT),
+        at: numberOf(at),
+        answered: answered === true,
+      };
+    }),
     chats: listOf(all.chats).flatMap((row) => {
       const [speaker] = speakersOf([row]);
       if (!speaker) return [];
@@ -469,6 +592,9 @@ export function readChats(value: unknown) {
   };
 }
 
+/** Up to where they were seen on this computer */
+let seenHere = 0;
+
 let asking: Promise<void> | undefined;
 let askAgain = false;
 
@@ -476,10 +602,23 @@ async function askChats() {
   const user = cloudUser.get();
   if (!hasCloud || !user || user.expired || !online.get()) return;
   try {
-    const { chats: rows, ...rest } = readChats(await rpc<unknown>('my_chats'));
+    const {
+      chats: rows,
+      mentions,
+      ...rest
+    } = readChats(await rpc<unknown>('my_chats'));
     const list = await facesOf(rows);
+    const named = await facesOf(mentions);
     if (cloudUser.get()?.id !== user.id) return;
-    chats.set({ ...rest, user: user.id, chats: list });
+    // Those that were on the screen while this was on its way
+    const seen = Math.max(rest.seen, seenHere);
+    chats.set({
+      ...rest,
+      seen,
+      user: user.id,
+      chats: list,
+      mentions: named.filter(({ last }) => last > seen),
+    });
   } catch (error) {
     // The database may not know of it yet.
     if (problemOf(error) !== 'missing') console.error(error);
@@ -519,12 +658,36 @@ export async function markRead(name: string, upTo: number) {
   }
 }
 
-/** Messages that weren't read, and for moderators what was reported */
+/** Once the room of everyone was on the screen, up to its last message */
+export async function seeMentions({ messages }: Room) {
+  const now = chats.get();
+  const last = messages[messages.length - 1]?.id ?? 0;
+  const before = Math.max(now?.seen ?? 0, seenHere);
+  dropNotices(({ kind }) => kind === 'mention');
+  if (
+    last <= before ||
+    !(
+      now?.mentions.length ||
+      messages.some(({ id, forMe }) => forMe && id > before)
+    )
+  ) {
+    return;
+  }
+  seenHere = last;
+  if (now) chats.set({ ...now, seen: last, mentions: [] });
+  try {
+    await rpc('mentions_read', { up_to: last });
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/** What wasn't read or seen, and for moderators what was reported */
 export function useUnread() {
   const now = chats.use();
   return (now?.chats ?? []).reduce(
     (sum, { unread }) => sum + unread,
-    now?.reports ?? 0,
+    (now?.reports ?? 0) + (now?.mentions.length ?? 0),
   );
 }
 
@@ -549,7 +712,12 @@ export const saidIn = ({ words, unread }: Pick<Chat, 'words' | 'unread'>) => ({
 });
 
 /** Those that were read, also on another computer, or changed since */
-function keepUp(all: Chat[]) {
+function keepUp({ chats: all, mentions }: Chats) {
+  dropNotices(
+    ({ id, kind }) =>
+      kind === 'mention' &&
+      !mentions.some(({ username }) => id === `mention:${username}`),
+  );
   const byKey = new Map(all.map((one) => [`message:${one.username}`, one]));
   dropNotices(({ id, kind }) => kind === 'message' && !byKey.get(id)?.unread);
   const isOld = ({ id, note, text }: Notice) => {
@@ -580,6 +748,7 @@ export function useChats() {
     told.current.clear();
     reports.current = 0;
     talkedAt = 0;
+    seenHere = 0;
   }, [id]);
   useEffect(() => {
     if (mark) lookForChats();
@@ -616,7 +785,31 @@ export function useChats() {
         });
       },
     );
-    keepUp(now.chats);
+    // The oldest first, so that the newest of each person is what stays
+    [...now.mentions].reverse().forEach((one) => {
+      const { username, name, picture, words, last, at } = one;
+      const key = `mention:${username}`;
+      if ((told.current.get(key) ?? 0) >= last) return;
+      told.current.set(key, last);
+      const isHere = open.get() === '' && isLookedAt();
+      const known = notices.get().some(({ id: of, at: t }) => {
+        return of === key && t > at;
+      });
+      if (isHere || known || !prefs.get().notifyMentions) return;
+      notify({
+        id: key,
+        kind: 'mention',
+        title: name,
+        note: one.answered ? 'Replied to you' : 'Mentioned you',
+        text: saidIn({ words, unread: 1 }).text,
+        path: `/chat?at=${last}`,
+        username,
+        // Their own pictures are long.
+        coverURL: picture?.startsWith('https:') ? picture : undefined,
+        user: id,
+      });
+    });
+    keepUp(now);
     if (now.reports > reports.current) {
       notify({
         id: 'reports',

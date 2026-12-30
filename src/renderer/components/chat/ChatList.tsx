@@ -87,6 +87,7 @@ export default function ChatList() {
   const now = chats.use();
   const here = around.use();
   const known = now?.chats ?? [];
+  const [mention] = now?.mentions ?? [];
   const people = circle.use()?.people ?? [];
   const others = people.filter(
     (one) =>
@@ -102,7 +103,21 @@ export default function ChatList() {
         Chat
       </h1>
       <ul className="flex flex-col gap-0.5">
-        <Line to="/chat" name="Everyone" under="All of Reimi" />
+        <Line
+          to="/chat"
+          name="Everyone"
+          unread={now?.mentions.length}
+          under={
+            mention ? (
+              <>
+                <bdi>{mention.name}</bdi>{' '}
+                {mention.answered ? 'replied to you' : 'mentioned you'}
+              </>
+            ) : (
+              'All of Reimi'
+            )
+          }
+        />
         {now?.mod && (
           <Line
             to="/chat/-/reports"

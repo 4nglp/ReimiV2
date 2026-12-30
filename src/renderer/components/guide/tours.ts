@@ -697,6 +697,22 @@ export const howTos: HowTo[] = [
       },
     ],
   },
+  {
+    id: 'mention',
+    title: 'Mention someone or reply',
+    group: 'Friends and accounts',
+    words: 'reply answer tag ping at chat notify everyone',
+    pages: ['chat'],
+    when: () => hasCloud && isLoggedIn(),
+    steps: [
+      {
+        to: '/chat',
+        at: 'composer',
+        title: 'Type @ and a name',
+        text: 'Whoever you mention gets a notification. To reply to a message, right click it.',
+      },
+    ],
+  },
 ];
 
 export const offered = () => howTos.filter(({ when }) => !when || when());

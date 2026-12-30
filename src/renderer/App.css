@@ -292,6 +292,12 @@
     animation: line-in 5s linear both;
   }
 
+  /* The message one went to, lit for a moment */
+  .found {
+    @apply rounded-lg;
+    animation: found 1.8s ease-out both;
+  }
+
   /* Slides in from the side it is at, and leaves the same way. */
   .alerts {
     bottom: 16px;
@@ -472,6 +478,13 @@
 @keyframes line-in {
   from {
     transform: scaleX(0);
+  }
+}
+
+@keyframes found {
+  from,
+  40% {
+    background-color: rgb(255 255 255 / 0.2);
   }
 }
 

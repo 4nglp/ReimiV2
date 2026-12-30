@@ -31,6 +31,16 @@ export default function Notifications() {
         />
       </Setting>
       <Setting
+        title="Mentions and replies"
+        hint="When someone writes @ and your username in the chat of everyone, or replies to you there."
+      >
+        <Switch
+          label="Mentions and replies"
+          on={settings.notifyMentions}
+          onChange={(notifyMentions) => change({ notifyMentions })}
+        />
+      </Setting>
+      <Setting
         title="Messages from friends"
         hint="Not what is said in the chat of everyone."
       >

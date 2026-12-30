@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Composer from './Composer';
 import Messages from './Messages';
 import ReportMessage from './ReportMessage';
@@ -16,8 +16,10 @@ import {
   chats,
   markRead,
   mute,
+  seeMentions,
   useRoom,
 } from '../../lib/chat';
+import { circle } from '../../lib/circle';
 import useDiscord from '../../lib/discord';
 import { chatPresence } from '../../lib/me';
 import { publicPage } from '../../lib/store';
@@ -62,6 +64,10 @@ function Refused({ room }: { room: Room }) {
 export default function Conversation({ name }: { name: string }) {
   const { room, status, sending, older, send, remove, retry } = useRoom(name);
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const target = Number(new URLSearchParams(search).get('at')) || undefined;
+  const around = circle.use()?.people ?? [];
+  const mentions = chats.use()?.mentions;
   const me = publicPage.use()?.username ?? '';
   const unread = chats
     .use()
@@ -70,6 +76,7 @@ export default function Conversation({ name }: { name: string }) {
     at: { x: number; y: number };
     message: Message;
   } | null>(null);
+  const [answering, setAnswering] = useState<Message | null>(null);
   const [reporting, setReporting] = useState<Message | null>(null);
   useDiscord(room?.other && !room.refusal ? chatPresence(room.other) : null);
   const close = useCallback(() => setMenu(null), []);
@@ -90,6 +97,23 @@ export default function Conversation({ name }: { name: string }) {
     return () => window.removeEventListener('focus', read);
     // Also when it was counted after it was read
   }, [name, last, unread]);
+
+  useEffect(() => {
+    if (name || !room) return undefined;
+    const see = () => {
+      if (!document.hidden && document.hasFocus()) seeMentions(room);
+    };
+    see();
+    window.addEventListener('focus', see);
+    return () => window.removeEventListener('focus', see);
+  }, [name, room, mentions]);
+
+  // It was deleted meanwhile.
+  const isGone =
+    !!answering && !room?.messages.some(({ id }) => id === answering.id);
+  useEffect(() => {
+    if (isGone) setAnswering(null);
+  }, [isGone]);
 
   if (!room) {
     if (status === 'loading') {
@@ -142,9 +166,13 @@ export default function Conversation({ name }: { name: string }) {
   }
 
   const { other } = room;
+  const nameOf = (username: string) => room.people[username]?.name ?? username;
   const itemsFor = (message: Message): MenuItem[] => {
     const { username } = message;
     const isMine = username === me;
+    const reply = other
+      ? []
+      : [{ label: 'Reply', onSelect: () => setAnswering(message) }];
     const copy = {
       label: 'Copy text',
       onSelect: () => {
@@ -159,8 +187,9 @@ export default function Conversation({ name }: { name: string }) {
       hold: true,
       onSelect: () => remove(message),
     };
-    if (isMine) return [copy, del];
+    if (isMine) return [...(room.refusal ? [] : reply), copy, del];
     const items: MenuItem[] = [
+      ...(room.refusal ? [] : reply),
       copy,
       {
         label: 'Open profile',
@@ -224,6 +253,7 @@ export default function Conversation({ name }: { name: string }) {
         room={room}
         sending={sending}
         me={me}
+        target={target}
         empty={
           other
             ? 'Nothing yet. Only the two of you see what you write here.'
@@ -247,7 +277,35 @@ export default function Conversation({ name }: { name: string }) {
           <Composer
             room={name}
             label={other ? `Message ${other.name}` : 'Message everyone'}
-            onSend={(words) => send(words, me)}
+            me={me}
+            people={other ? [] : [...Object.values(room.people), ...around]}
+            answering={
+              answering && {
+                id: answering.id,
+                name: nameOf(answering.username),
+                words: answering.words,
+              }
+            }
+            onCancelAnswer={() => setAnswering(null)}
+            onSend={async (words) => {
+              const to = answering;
+              setAnswering(null);
+              const wrong = await send(
+                words,
+                me,
+                to
+                  ? {
+                      id: to.id,
+                      username: to.username,
+                      name: nameOf(to.username),
+                      words: to.words,
+                    }
+                  : undefined,
+              );
+              // Back too, with the words
+              if (wrong && to) setAnswering((now) => now ?? to);
+              return wrong;
+            }}
           />
         )}
       </div>

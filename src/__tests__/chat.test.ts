@@ -4,12 +4,15 @@ import {
   daysOf,
   joined,
   lengthOf,
+  namedIn,
   newsOf,
   saidIn,
   paceOf,
   problemWith,
   readAnswer,
   readChats,
+  suggestNames,
+  typedName,
 } from '../renderer/lib/chat';
 import { CloudError } from '../renderer/lib/cloud';
 import { newsIn } from '../renderer/lib/presence';
@@ -154,4 +157,63 @@ test('a notification says what was written, and how much', () => {
   expect(saidIn({ words: `${'a'.repeat(119)} `, unread: 1 }).text).toBe(
     `${'a'.repeat(119)}...`,
   );
+});
+
+test('an answer to a message that is gone says nothing of it', () => {
+  const reply = { id: 3, username: 'a', name: 'Ann', words: 'secret' };
+  let room = joined(
+    undefined,
+    answer({ messages: [said(3, 'a'), { ...said(4, 'b'), reply }], rev: 2 }),
+  );
+  expect(room.messages[1].reply).toEqual(reply);
+  room = joined(room, answer({ messages: [{ id: 3, gone: true }], rev: 3 }));
+  expect(room.messages).toHaveLength(1);
+  expect(room.messages[0].reply).toEqual({ id: 3 });
+  // From others, so it can have anything in it
+  const odd = readAnswer({
+    messages: [{ ...said(5, 'a'), reply: 'x', mentions: [1, 'b'], forMe: 1 }],
+  })!.messages[0];
+  expect(odd.reply).toBeUndefined();
+  expect(odd.forMe).toBe(false);
+});
+
+test('only those who are really named are lit', () => {
+  const words = 'hey @Odlan, ask@zine.com or (@nobody_1) and @odlan!';
+  expect(
+    namedIn({ ...said(1, 'a'), words, mentions: ['odlan', 'zine'] }),
+  ).toEqual([
+    { text: 'hey ' },
+    { text: '@Odlan', username: 'odlan' },
+    { text: ', ask@zine.com or (@nobody_1) and ' },
+    { text: '@odlan', username: 'odlan' },
+    { text: '!' },
+  ]);
+  expect(namedIn(said(1, 'a'))).toEqual([{ text: 'm1' }]);
+});
+
+test('a name is suggested while it is typed after an @', () => {
+  expect(typedName('hi @od', 6)).toEqual({ query: 'od', from: 4 });
+  expect(typedName('@', 1)).toEqual({ query: '', from: 1 });
+  expect(typedName('hi @od there', 12)).toBeNull();
+  expect(typedName('me@od', 5)).toBeNull();
+  const people = [
+    { username: 'mika', name: 'Odd One' },
+    { username: 'odlan', name: 'Odlan' },
+    { username: 'odlan', name: 'Odlan' },
+    { username: 'me', name: 'Od Me' },
+  ];
+  const names = (query: string) =>
+    suggestNames(query, people, 'me').map(({ username }) => username);
+  expect(names('OD')).toEqual(['odlan', 'mika']);
+  expect(names('one')).toEqual(['mika']);
+  expect(names('x')).toEqual([]);
+});
+
+test('who meant one is listed apart from the chats', () => {
+  const mention = { username: 'zine', name: 'Zine', last: 9, words: 'hey @me' };
+  const all = readChats({ seen: 4, mentions: [mention, { last: 1 }] });
+  expect(all.seen).toBe(4);
+  expect(all.mentions).toMatchObject([{ ...mention, answered: false }]);
+  // A database that doesn't know of them yet
+  expect(readChats({}).mentions).toEqual([]);
 });

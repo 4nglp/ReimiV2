@@ -16,7 +16,7 @@ export default function NoticeText({ notice }: { notice: Notice }) {
     <>
       {username || kind === 'report' || kind === 'update' ? (
         <Avatar
-          src={person?.picture}
+          src={person?.picture ?? (coverURL || undefined)}
           name={title}
           className="h-12 w-12 shrink-0 !rounded-lg !bg-line [&_bdi]:text-lg"
         />
