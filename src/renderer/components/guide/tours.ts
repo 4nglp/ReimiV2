@@ -241,6 +241,22 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'tonight',
+    title: 'Find something for tonight',
+    group: 'Find',
+    words: 'time how long short evening what to watch read suggest fits',
+    pages: ['library'],
+    when: () => library.get().length > 0,
+    steps: [
+      {
+        to: '/',
+        at: 'tonight',
+        title: 'What fits tonight?',
+        text: 'Say how long you have, and it picks from your library: two episodes of this, or six chapters of that.',
+      },
+    ],
+  },
+  {
     id: 'sources',
     title: 'Hide sources you don’t use',
     group: 'Find',

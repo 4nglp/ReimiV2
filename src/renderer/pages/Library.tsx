@@ -9,6 +9,7 @@ import NewInLibrary from '../components/NewInLibrary';
 import OnlineNow from '../components/profile/OnlineNow';
 import Tips from '../components/profile/Tips';
 import Continue from '../components/continue/Continue';
+import Tonight from '../components/Tonight';
 import YearBanner from '../components/year/YearBanner';
 import { ProgressCard } from '../components/continue/GoingCard';
 import { EntryGridSkeleton } from '../components/manga/EntryCard';
@@ -130,6 +131,8 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   const asked = params.get('state') as State | null;
   // The last one of a kind may just have been read.
   const state = states.find(({ value }) => value === asked)?.value ?? 'any';
+
+  const filtered = (sorted || state !== 'any') && series.length > 1;
 
   const shown = series
     // New titles are saved at the end.
@@ -319,16 +322,21 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
         </div>
       )}
 
-      {(sorted || state !== 'any') && series.length > 1 && (
-        <div data-tour="states" className="mb-6 flex">
-          <Segmented<State>
-            label="How far you are"
-            value={state}
-            onChange={(value) => show('state', value)}
-            options={states.filter(
-              (one) => offered.includes(one) || one.value === state,
-            )}
-          />
+      {(filtered || (whole && !query && series.length > 0)) && (
+        <div className="mb-6 flex flex-wrap gap-3">
+          {filtered && (
+            <div data-tour="states">
+              <Segmented<State>
+                label="How far you are"
+                value={state}
+                onChange={(value) => show('state', value)}
+                options={states.filter(
+                  (one) => offered.includes(one) || one.value === state,
+                )}
+              />
+            </div>
+          )}
+          {whole && !query && <Tonight />}
         </div>
       )}
 

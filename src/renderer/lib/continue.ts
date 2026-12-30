@@ -55,11 +55,30 @@ export type Going = {
   done: number;
   /** About how long that took to watch */
   minutes: number;
+  /** About how many minutes one chapter or episode takes */
+  each: number;
   hide: () => void;
 };
 
 /** An episode's length where it isn't known */
 const USUAL_MINUTES = 24;
+
+/** Of a page, and of a novel's paragraph */
+const PAGE_MINUTES = 0.25;
+const PARAGRAPH_MINUTES = 0.2;
+/** Strips are cut into any number of pages, so that says nothing there. */
+const STRIP_MINUTES = 6;
+const SHORTEST = 3;
+const LONGEST = { manga: 12, novel: 40 };
+
+function readingTime({ total, type = '' }: Progress, novel: boolean) {
+  if (!total) return 0;
+  if (/manhwa|manhua|webtoon/i.test(type) && !novel) return STRIP_MINUTES;
+  const [one, longest] = novel
+    ? [PARAGRAPH_MINUTES, LONGEST.novel]
+    : [PAGE_MINUTES, LONGEST.manga];
+  return Math.min(longest, Math.max(SHORTEST, total * one));
+}
 
 /** What to read for someone coming back: the same chapter, or the one after */
 export function readNext(item: Progress) {
@@ -115,6 +134,8 @@ function readingOn([key, item]: [string, Progress], posterOf: PosterOf): Going {
     updatedAt: item.updatedAt,
     done: new Set(item.read).size,
     minutes: 0,
+    // The last one's length, also when the next one comes now
+    each: readingTime(item, novel),
     hide: () => hideProgress(key),
   };
 }
@@ -165,6 +186,7 @@ function watchingOn(
     updatedAt: item.updatedAt,
     done: count,
     minutes: count * (item.duration ? item.duration / 60 : USUAL_MINUTES),
+    each: item.duration / 60,
     hide: () => hideWatching(key),
   };
 }
