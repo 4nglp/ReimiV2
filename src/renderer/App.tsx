@@ -42,6 +42,7 @@ import { useEntryLinks } from './lib/entryLink';
 import { useChats } from './lib/chat';
 import { useCircle } from './lib/circle';
 import { usePublicPage } from './lib/people';
+import { useSystemNotices } from './lib/systemNotices';
 import { useNews } from './lib/news';
 import { useReleases } from './lib/releases';
 import { usePresence } from './lib/presence';
@@ -111,6 +112,8 @@ function AppRoutes() {
   usePublicPage();
   useCircle();
   usePresence();
+  // Before those that have something to say
+  useSystemNotices();
   useNews();
   useChats();
   useReleases();

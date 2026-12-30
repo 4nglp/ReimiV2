@@ -12,9 +12,32 @@ type News = Omit<Notice, 'at' | 'seen'>;
 
 const made = (news: News): Notice => ({ ...news, at: Date.now(), seen: false });
 
+/** Where Windows shows them instead (`lib/systemNotices.ts`) */
+export const passOn: {
+  /** Whether it did */
+  show?: (notice: Notice) => Promise<boolean>;
+  drop?: (ids: string[]) => void;
+} = {};
+
+const slideIn = (notice: Notice) =>
+  alerts.set([...alerts.get().filter(({ id }) => id !== notice.id), notice]);
+
 /** Slides in without being kept, for what stands for several */
-export const alertOf = (news: News) =>
-  alerts.set([...alerts.get().filter(({ id }) => id !== news.id), made(news)]);
+export function alertOf(news: News) {
+  const notice = made(news);
+  if (!passOn.show) {
+    slideIn(notice);
+    return;
+  }
+  passOn
+    .show(notice)
+    .catch((error) => {
+      console.error(error);
+      return false;
+    })
+    .then((isShown) => isShown || slideIn(notice))
+    .catch(console.error);
+}
 
 export const dismiss = (id: string) =>
   alerts.set(alerts.get().filter((one) => one.id !== id));
@@ -30,14 +53,18 @@ export function notify(news: News, slides = true) {
 /** All of them, or those that `which` picks */
 export function seeNotices(which: (notice: Notice) => boolean = () => true) {
   const fresh = (one: Notice) => !one.seen && which(one);
-  if (!notices.get().some(fresh)) return;
+  const seen = notices.get().filter(fresh);
+  if (!seen.length) return;
+  passOn.drop?.(seen.map(({ id }) => id));
   notices.update((all) =>
     all.map((one) => (fresh(one) ? { ...one, seen: true } : one)),
   );
 }
 
 export function dropNotices(which: (notice: Notice) => boolean = () => true) {
-  if (notices.get().some(which)) {
+  const gone = notices.get().filter(which);
+  if (gone.length) {
+    passOn.drop?.(gone.map(({ id }) => id));
     notices.update((all) => all.filter((one) => !which(one)));
   }
   alerts.set(alerts.get().filter((one) => !which(one)));

@@ -50,6 +50,17 @@ export default function Notifications() {
           onChange={(notifyMessages) => change({ notifyMessages })}
         />
       </Setting>
+      <Setting
+        tour="notify-windows"
+        title="Windows notifications"
+        hint="While you are in another app, Windows shows them instead. Reimi has to be open."
+      >
+        <Switch
+          label="Windows notifications"
+          on={settings.notifySystem}
+          onChange={(notifySystem) => change({ notifySystem })}
+        />
+      </Setting>
     </Section>
   );
 }

@@ -531,7 +531,7 @@ export const howTos: HowTo[] = [
     id: 'notifications',
     title: 'Hear of new chapters and episodes',
     group: 'Stay up to date',
-    words: 'notification bell alert release update messages',
+    words: 'notification bell alert release update messages windows desktop toast sound',
     pages: ['library', 'settings'],
     steps: [
       bell,
@@ -540,6 +540,11 @@ export const howTos: HowTo[] = [
         at: 'notify-new',
         title: 'New chapters and episodes',
         text: 'Reimi looks for those of your library while it is open. Turn off what you don’t want to hear about.',
+      },
+      {
+        at: 'notify-windows',
+        title: 'Also while you do something else',
+        text: 'Windows shows them when another app is in front. A click takes you to what it is about.',
       },
     ],
   },

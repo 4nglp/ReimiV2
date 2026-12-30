@@ -346,6 +346,8 @@ export type Prefs = {
   notifyMentions: boolean;
   /** Whether the library is checked for new chapters and episodes */
   notifyReleases: boolean;
+  /** Whether Windows shows them while another app is in front */
+  notifySystem: boolean;
   /** Whether it was said that one can have a title of one's own */
   titleOffered: boolean;
 };
@@ -387,6 +389,7 @@ export const defaultPrefs: Prefs = {
   notifyMessages: true,
   notifyMentions: true,
   notifyReleases: true,
+  notifySystem: true,
   titleOffered: false,
 };
 

@@ -24,6 +24,7 @@ import startFastDNS from './dns';
 import keepDownloads, { DOWNLOAD_SCHEME } from './downloads';
 import takeLinks from './links';
 import MenuBuilder from './menu';
+import keepNotices from './notices';
 import keepPosters, { POSTER_SCHEME } from './posters';
 import letSignIn from './signIn';
 import keepUpdated from './updates';
@@ -53,7 +54,10 @@ let mainWindow: BrowserWindow | null = null;
 
 const isFirst = takeLinks(() => mainWindow);
 if (!isFirst) app.quit();
-else keepUpdated(() => mainWindow);
+else {
+  keepUpdated(() => mainWindow);
+  keepNotices(() => mainWindow);
+}
 
 /** The app's "Application ID" on discord.com/developers. It isn't a secret. */
 const DISCORD_ID = '1361093911057273052';
