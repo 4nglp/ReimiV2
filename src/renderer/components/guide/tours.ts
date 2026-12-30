@@ -545,10 +545,31 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'backup',
+    title: 'Keep a backup of everything',
+    group: 'Keep',
+    words: 'backup export import restore file save move computer transfer',
+    pages: ['settings', 'library'],
+    steps: [
+      {
+        to: '/settings?to=backup',
+        at: 'backup-save',
+        title: 'One file with everything',
+        text: 'Your library, progress, categories, favorites and settings. Keep it wherever you like. Logins and downloads aren’t in it.',
+      },
+      {
+        at: 'backup-open',
+        title: 'And back again',
+        text: 'Choose the file here, on this computer or another. It only adds what is missing, so nothing newer is lost.',
+      },
+    ],
+  },
+  {
     id: 'notifications',
     title: 'Hear of new chapters and episodes',
     group: 'Stay up to date',
-    words: 'notification bell alert release update messages windows desktop toast sound',
+    words:
+      'notification bell alert release update messages windows desktop toast sound',
     pages: ['library', 'settings'],
     steps: [
       bell,

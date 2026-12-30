@@ -1,5 +1,6 @@
 import Account from '../components/settings/Account';
 import AniList from '../components/settings/AniList';
+import Backup from '../components/settings/Backup';
 import Browsing from '../components/settings/Browsing';
 import Changelog from '../components/settings/Changelog';
 import Discord from '../components/settings/Discord';
@@ -24,6 +25,7 @@ export default function Settings() {
     { id: 'notifications', name: 'Notifications' },
     { id: 'anilist', name: 'AniList' },
     { id: 'discord', name: 'Discord' },
+    { id: 'backup', name: 'Backup' },
     { id: 'guide', name: 'Guide' },
     { id: 'about', name: 'About', note: isReady ? 'Update' : undefined },
   ];
@@ -42,6 +44,7 @@ export default function Settings() {
           <Notifications />
           <AniList />
           <Discord />
+          <Backup />
           <Guide />
           <Changelog />
         </div>
