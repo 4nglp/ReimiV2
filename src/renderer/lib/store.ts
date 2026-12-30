@@ -344,6 +344,8 @@ export type Prefs = {
   notifyMessages: boolean;
   /** Whether the library is checked for new chapters and episodes */
   notifyReleases: boolean;
+  /** Whether it was said that one can have a title of one's own */
+  titleOffered: boolean;
 };
 
 export const defaultPrefs: Prefs = {
@@ -382,6 +384,7 @@ export const defaultPrefs: Prefs = {
   notifyOnline: true,
   notifyMessages: true,
   notifyReleases: true,
+  titleOffered: false,
 };
 
 export const prefs = createStore<Prefs>('reader settings', (value) => ({
@@ -551,8 +554,11 @@ export type PublicPage = {
   /** Taken out of sight by whoever runs Reimi */
   hidden: boolean;
   shows: Part[];
-  /** Given by whoever runs Reimi */
+  /** Given by whoever runs Reimi, and the own one at the end */
   titles?: string[];
+  /** Has "Day One", and so may have a title of their own */
+  dayOne?: boolean;
+  ownTitle?: string | null;
   /** By what the picture is asked for, if it is one of their own */
   face?: string | null;
   /** What others see, as it was last sent; pictures only by their mark */

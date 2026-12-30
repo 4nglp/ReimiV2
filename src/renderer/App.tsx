@@ -30,6 +30,7 @@ import {
 import Alerts from './components/Alerts';
 import PlayerHost from './components/player/PlayerHost';
 import { useHelpKey } from './components/guide/Help';
+import OwnTitle from './components/profile/OwnTitle';
 import Invite from './components/guide/Invite';
 import Tour from './components/guide/Tour';
 import SideBar from './components/SideBar';
@@ -248,6 +249,7 @@ function AppRoutes() {
       <Welcome />
       <CategoryDialogs />
       <PosterDialog />
+      <OwnTitle />
       <Toast />
       <Alerts />
       <Invite />

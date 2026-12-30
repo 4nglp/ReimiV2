@@ -128,6 +128,9 @@ alter table public.people
 -- Only given by hand, with `give_titles`
 alter table public.people
   add column if not exists titles text[] not null default '{}';
+-- The one they made themselves, see `name_title`
+alter table public.people
+  add column if not exists own_title text;
 -- Set by hand, for those that the app suggests to everyone
 alter table public.people
   add column if not exists suggested boolean not null default false;
@@ -260,8 +263,24 @@ where not exists (select 1 from public.first_members)
 order by u.created_at, u.id
 limit 10;
 
+-- Whether someone has the title "Day One": one of the first ten, or by hand
+create or replace function public.is_day_one(who uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.first_members m where m.user_id = who
+  ) or exists (
+    select 1 from public.people p
+    where p.user_id = who and 'Day One' = any (p.titles)
+  );
+$$;
+
 -- "3rd member" and "Day One" for the first ten accounts, then the titles given
--- by hand; used by `my_page` and `person`
+-- by hand, and last their own; used by `my_page` and `person`
 create or replace function public.titles_of(who uuid)
 returns text[]
 language sql
@@ -274,7 +293,11 @@ as $$
       then array[to_char(m.place, 'FM99th') || ' member']
         || case when 'Day One' = any (p.titles) then '{}' else array['Day One'] end
       else '{}'
-    end || p.titles
+    end || p.titles || case
+      when p.own_title <> all (p.titles) and public.is_day_one(who)
+      then array[p.own_title]
+      else '{}'
+    end
   from public.people p
   left join public.first_members m on m.user_id = p.user_id
   where p.user_id = who;
@@ -294,6 +317,8 @@ as $$
     'hidden', p.hidden,
     'shows', p.shows,
     'titles', public.titles_of(p.user_id),
+    'dayOne', public.is_day_one(p.user_id),
+    'ownTitle', p.own_title,
     'face', p.face
   )
   from public.people p
@@ -436,6 +461,53 @@ begin
 end;
 $$;
 
+-- Those with "Day One" make a title of their own, or change it; empty takes it
+-- away. It can't be one that says who someone is here.
+create or replace function public.name_title(wanted text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  new_title text := btrim(regexp_replace(
+    left(coalesce(wanted, ''), 200), '\s+', ' ', 'g'));
+  plain text;
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  if not public.is_day_one(me) then
+    raise exception 'title:day one' using errcode = '42501';
+  end if;
+  if new_title <> '' then
+    if length(new_title) not between 2 and 24 then
+      raise exception 'title:length' using errcode = '22023';
+    end if;
+    -- Latin, Arabic, Japanese and Chinese; letters of others look like these.
+    if new_title !~ E'^[A-Za-z0-9\u00c0-\u024f\u0621-\u064a\u0660-\u0669\u3041-\u30fe\u4e00-\u9fff .,!?''&+-]+$'
+      or new_title !~ E'[A-Za-z\u00c0-\u024f\u0621-\u064a\u3041-\u30fe\u4e00-\u9fff]'
+    then
+      raise exception 'title:letters' using errcode = '22023';
+    end if;
+    -- Without accents, spaces and numbers that stand for letters
+    plain := regexp_replace(
+      translate(lower(normalize(new_title, NFKD)), '013457', 'oieast'),
+      '[^a-z]', '', 'g');
+    if plain ~ '^(the|a|co|real|head|lead|chief|main|super|reimi|app)*(creator|maker|developer|dev|founder|owner|boss|admin|administrator|mod|moderator|staff|support|team|official|tester|dayone|modwithoutpower|system|bot)s?(of|for|at|the|reimi|app)*$'
+      or lower(new_title) ~ '[0-9] *(st|nd|rd|th)? *member'
+    then
+      raise exception 'title:taken' using errcode = '22023';
+    end if;
+  end if;
+  update public.people p
+  set own_title = nullif(new_title, ''), changed_at = now()
+  where p.user_id = me;
+  return public.my_page();
+end;
+$$;
+
 -- Makes it private, and forgets everything but the username. What they wrote
 -- to friends stays, but nobody sees it until they are public again.
 create or replace function public.close_page()
@@ -452,6 +524,7 @@ begin
     picture = null,
     banner = null,
     parts = '{}',
+    own_title = null,
     changed_at = now()
   where p.user_id = auth.uid();
   -- What they said to everyone goes too.
@@ -595,6 +668,7 @@ as $$
     'mark', public.person_mark(p.username),
     'face', p.face,
     'titles', public.titles_of(p.user_id),
+    'ownTitle', case when public.is_day_one(p.user_id) then p.own_title end,
     -- The day is nobody's business.
     'since', to_char(u.created_at, 'YYYY-MM-"15"')
   )
@@ -1077,6 +1151,9 @@ revoke all on function public.write_page(uuid, jsonb)
 revoke all on function public.give_titles(text, text[])
   from public, anon, authenticated;
 revoke all on function public.titles_of(uuid) from public, anon, authenticated;
+revoke all on function public.is_day_one(uuid) from public, anon, authenticated;
+revoke all on function public.name_title(text) from public, anon;
+grant execute on function public.name_title(text) to authenticated;
 revoke all on function public.suggested_people() from public, anon;
 revoke all on function public.my_page() from public, anon;
 revoke all on function public.open_page(text, text[], jsonb) from public, anon;
@@ -1292,15 +1369,18 @@ as $$
     'picture', case when p.picture like 'https:%' then p.picture end,
     'face', p.face,
     'mod', p.mod,
-    'title', (
-      select t.title
-      from unnest(public.titles_of(who)) with ordinality t (title, place)
-      where t.title <> 'Day One'
-      order by t.title like '% member', t.place
-      limit 1
-    )
+    'title', best.title,
+    'ownTitle', best.title = p.own_title
   )
-  from public.people p where p.user_id = who;
+  from public.people p
+  left join lateral (
+    select t.title
+    from unnest(public.titles_of(who)) with ordinality t (title, place)
+    where t.title <> 'Day One'
+    order by t.title like '% member', t.place
+    limit 1
+  ) best on true
+  where p.user_id = who;
 $$;
 
 -- What is kept no longer: a week of the room of everyone, and what was deleted

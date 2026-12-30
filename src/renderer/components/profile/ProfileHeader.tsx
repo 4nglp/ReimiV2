@@ -31,6 +31,8 @@ export default function ProfileHeader({
   under,
   people = null,
   titles = [],
+  ownTitle,
+  onOwnTitle,
   bio,
   facts,
   actions,
@@ -41,6 +43,9 @@ export default function ProfileHeader({
   /** How many follow them */
   people?: ReactNode;
   titles?: string[];
+  /** Which of them they made themselves */
+  ownTitle?: string | null;
+  onOwnTitle?: () => void;
   bio: string;
   facts: ReturnType<typeof factsOf>;
   actions: ReactNode;
@@ -67,7 +72,7 @@ export default function ProfileHeader({
             </h1>
             {under && <p className="mt-0.5 text-lg text-muted">{under}</p>}
             {people}
-            <Titles titles={titles} />
+            <Titles titles={titles} own={ownTitle} onOwn={onOwnTitle} />
           </div>
           <div className="flex shrink-0 gap-3">{actions}</div>
         </div>

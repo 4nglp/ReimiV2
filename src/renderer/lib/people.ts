@@ -69,8 +69,9 @@ export type Person = Found & {
   anilist?: AniListStats;
   /** Their number there, if they show everything from there */
   anilistId?: number;
-  /** Given by whoever runs Reimi */
+  /** Given by whoever runs Reimi, and at the end their own */
   titles: string[];
+  ownTitle?: string;
 };
 
 /* Pictures. A link of someone's own would tell them the address of everyone
@@ -187,12 +188,12 @@ export const foundOf = (value: unknown): Found => {
   };
 };
 
-/** At most six are given, after the two that the first members have. */
+/** Two that the first members have, at most six given ones, and their own */
 export const titlesOf = (value: unknown) =>
   (Array.isArray(value) ? value : [])
     .map((title) => textOf(title, 24).trim())
     .filter((title, i, all) => title && all.indexOf(title) === i)
-    .slice(0, 8);
+    .slice(0, 9);
 
 export function readPerson(value: unknown): Person | null {
   const all = partsOf(value);
@@ -237,6 +238,7 @@ export function readPerson(value: unknown): Person | null {
         ? (anilistId as number)
         : undefined,
     titles: titlesOf(all.titles),
+    ownTitle: textOf(all.ownTitle, 24).trim() || undefined,
   };
 }
 
@@ -611,6 +613,13 @@ export async function openPage(username: string, shows: Part[]) {
 export async function closePage() {
   const user = userId();
   take(user, await askCloud<Answer>('/rest/v1/rpc/close_page', {}));
+}
+
+/** Empty takes it away */
+export async function nameTitle(wanted: string) {
+  const user = userId();
+  const answer = await askCloud<Answer>('/rest/v1/rpc/name_title', { wanted });
+  take(user, answer, publicPage.get()?.sent);
 }
 
 async function sendPage() {

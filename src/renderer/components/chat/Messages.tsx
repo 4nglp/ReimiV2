@@ -90,7 +90,13 @@ function Said({
       </li>
     );
   }
-  const { name = username, picture, title, mod } = room.people[username] ?? {};
+  const {
+    name = username,
+    picture,
+    title,
+    ownTitle,
+    mod,
+  } = room.people[username] ?? {};
   const page = username === me ? '/profile' : `/people/${username}`;
   return (
     <li className="mt-5 flex gap-3">
@@ -115,7 +121,9 @@ function Said({
             </span>
           )}
           {title && (
-            <span className="shrink-0 rounded-md bg-ink/10 px-1.5 text-[11px] font-medium leading-[18px]">
+            <span
+              className={`shrink-0 rounded-md px-1.5 text-[11px] font-medium leading-[18px] ${ownTitle ? 'ring-1 ring-inset ring-ink/40' : 'bg-ink/10'}`}
+            >
               <bdi>{title}</bdi>
             </span>
           )}

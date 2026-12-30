@@ -1,6 +1,7 @@
 import { hasCloud } from '../../lib/cloud';
 import type { HowTo, PageKind, Step } from '../../lib/guide';
 import { circle, isFriend } from '../../lib/circle';
+import { canName } from '../../lib/ownTitle';
 import { account, cloudUser, library, prefs } from '../../lib/store';
 import { isAnimeSource } from '../../sources/anime';
 import { sourceGroups, SourceKind } from '../../sources/shown';
@@ -620,6 +621,22 @@ export const howTos: HowTo[] = [
         text: 'Nobody else sees it unless you make it public here.',
       },
       makePublic,
+    ],
+  },
+  {
+    id: 'own-title',
+    title: 'Create your own title',
+    group: 'Friends and accounts',
+    words: 'role badge day one member name',
+    pages: ['profile'],
+    when: () => hasCloud && isLoggedIn() && canName(),
+    steps: [
+      {
+        to: '/profile',
+        at: 'own-title',
+        title: 'A title of your own',
+        text: 'You were here from day one, so you can make one up here. Click it again to change it.',
+      },
     ],
   },
   {

@@ -204,6 +204,7 @@ export default function Person() {
           picture={picture}
           bio={person.bio}
           titles={person.titles}
+          ownTitle={person.ownTitle}
           under={`@${person.username}${since && `, member since ${since}`}${followsMe ? ', follows you' : ''}`}
           people={
             <>

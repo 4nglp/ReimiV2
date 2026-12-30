@@ -25,6 +25,7 @@ import {
 import useDiscord from '../lib/discord';
 import { profilePresence, useMe, useOwnBanner, useSince } from '../lib/me';
 import { online } from '../lib/online';
+import { naming } from '../lib/ownTitle';
 import { titlesOf } from '../lib/people';
 import { Stats, statsOf } from '../lib/stats';
 import { account, favorites, me, publicPage } from '../lib/store';
@@ -80,6 +81,12 @@ function Header({ stats, onEdit }: { stats: Stats; onEdit: () => void }) {
           )
         }
         titles={loggedOut ? [] : titlesOf(mine?.titles)}
+        ownTitle={mine?.ownTitle}
+        onOwnTitle={
+          !loggedOut && isOnline && mine?.dayOne
+            ? () => naming.set('edit')
+            : undefined
+        }
         bio={bio}
         facts={factsOf(stats)}
         actions={

@@ -20,6 +20,8 @@ export type Speaker = Found & {
   mod: boolean;
   /** The most special of their titles */
   title: string;
+  /** They made it themselves */
+  ownTitle: boolean;
   /** Where Discord finds a picture of their own */
   pictureURL?: string;
 };
@@ -70,12 +72,13 @@ type Marked = Speaker & { face: string };
 function speakersOf(rows: unknown): Marked[] {
   return listOf(rows).flatMap((row) => {
     const found = foundOf(row);
-    const { mod, title, face } = partsOf(row);
+    const { mod, title, ownTitle, face } = partsOf(row);
     if (!found.username) return [];
     return {
       ...found,
       mod: mod === true,
       title: textOf(title, 24),
+      ownTitle: ownTitle === true,
       face: textOf(face, 40),
       pictureURL: faceURL(face),
     };

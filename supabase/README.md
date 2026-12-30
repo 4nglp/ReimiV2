@@ -58,6 +58,14 @@ those by themselves, by when they were made. Nobody after them gets either: the
 places are kept in the table `first_members`, and one whose account is deleted
 stays taken.
 
+Everyone with "Day One" can also make one title of their own in the app, which
+offers it once. `name_title` refuses those that say who someone is here, such as
+"Developer", but it knows no other bad words. This takes one away:
+
+```sql
+update people set own_title = null where username = 'someone';
+```
+
 ## Chat
 
 `setup.sql` has it too. Its limits are in `chat_send`, and how long messages are
