@@ -1,172 +1,222 @@
-import { useCallback, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import TitleItem from '../components/profile/TitleItem';
-import Row from '../components/ui/Row';
 import Segmented from '../components/ui/Segmented';
 import { Message } from '../components/ui/States';
 import useDetails from '../components/useDetails';
 import { useFans } from '../lib/circle';
 import { kindOf, useCovers } from '../lib/continue';
-import { useLoad } from '../lib/load';
+import { load, peek } from '../lib/load';
 import { usePosters } from '../lib/posters';
+import { Same, closest, together } from '../lib/sameTitle';
 import { matches, sourceLabel } from '../lib/search';
 import { library } from '../lib/store';
-import { FoundTitle, canSearch, findOn } from '../sources/find';
+import { FoundTitle, canSearch, findOn, nameOfSource } from '../sources/find';
 import { SourceKind, useSourceGroups } from '../sources/shown';
 
-/** The source's own page has the rest. */
-const MOST = 12;
+/** The first rows; the rest is a click away */
+const MOST = 18;
 const KINDS = { Anime: 'anime', Manga: 'manga', Novels: 'novels' } as const;
 
 type Site = { id: string; name: string; kind: SourceKind };
+type Answer = { found?: FoundTitle[]; failed?: boolean };
 
+const keyOf = (site: Site, query: string) => `found:${site.id}:${query}`;
+
+/** Asks every source at once; none of them waits for another. */
+function useAnswers(sites: Site[], query: string) {
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() =>
+    // Coming back, what was found is there already.
+    Object.fromEntries(
+      sites.map((site) => [site.id, { found: peek(keyOf(site, query)) }]),
+    ),
+  );
+  const active = useRef(true);
+  const ask = (site: Site) => {
+    const answer = (value: Answer) =>
+      active.current && setAnswers((all) => ({ ...all, [site.id]: value }));
+    answer({ found: peek(keyOf(site, query)) });
+    load(keyOf(site, query), () => findOn(site.id, query)).then(
+      (found) => answer({ found }),
+      (error) => {
+        console.error(error);
+        answer({ failed: true });
+      },
+    );
+  };
+  const ids = sites.map(({ id }) => id).join();
+  useEffect(() => {
+    active.current = true;
+    sites.forEach(ask);
+    return () => {
+      active.current = false;
+    };
+    // The page is another one for every query and kind.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
+  return { answers, ask };
+}
+
+type Shown = Same<FoundTitle>;
+
+/** Covers of one kind, each with the sources that have it */
 function Titles({
   title,
-  all,
   found,
+  looking = false,
+  children = null,
 }: {
   title: string;
-  /** Where to see all of them */
-  all?: string;
-  found: FoundTitle[];
+  found: Shown[];
+  /** Some haven't answered yet */
+  looking?: boolean;
+  children?: ReactNode;
 }) {
   const { ask, details } = useDetails();
   const posterOf = usePosters();
   const fansOf = useFans();
+  const [all, setAll] = useState(false);
+  const shown = all ? found : found.slice(0, MOST);
   return (
-    <>
-      <Row
-        title={title}
-        action={
-          all &&
-          found.length > MOST && (
-            <Link to={all} className="btn btn-quiet">
-              All {found.length}
-            </Link>
-          )
-        }
-      >
-        {(all ? found.slice(0, MOST) : found).map((entry) => (
-          <TitleItem
-            key={entry.to}
-            title={entry.title}
-            path={entry.to}
-            coverURL={posterOf(entry.posterURL, entry.to)}
-            note={entry.note}
-            fans={fansOf(entry.to, entry.title)}
-            onAsk={(e) =>
-              ask(e, {
-                title: {
-                  title: entry.title,
-                  path: entry.to,
-                  coverURL: entry.posterURL,
-                },
-              })
-            }
-          />
-        ))}
-      </Row>
-      {details}
-    </>
-  );
-}
-
-/** What one source has. The others don't wait for it. */
-function OnSource({
-  site,
-  query,
-  onCount,
-}: {
-  site: Site;
-  query: string;
-  onCount: (id: string, count: number) => void;
-}) {
-  const { data, error, retry } = useLoad(`found:${site.id}:${query}`, () =>
-    findOn(site.id, query).then((found) => {
-      onCount(site.id, found.length);
-      return found;
-    }),
-  );
-  if (error) {
-    return (
-      <section aria-label={site.name} className="mb-12">
-        <h2 className="mb-2 font-heading text-2xl font-semibold">
-          {site.name}
-        </h2>
-        <p className="flex items-center gap-4 text-muted">
-          It didn&apos;t answer.
+    <section aria-label={title} className="mb-14">
+      <div className="mb-5 flex min-h-11 items-center justify-between gap-4">
+        <h2 className="font-heading text-2xl font-semibold">{title}</h2>
+        {found.length > MOST && (
           <button
             type="button"
-            className="font-medium text-ink underline-offset-4 hover:underline"
-            onClick={retry}
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+            className="btn btn-quiet"
           >
-            Try again
+            {all ? 'Show less' : `Show all ${found.length}`}
           </button>
-        </p>
-      </section>
-    );
-  }
-  if (!data) {
-    return (
-      <Row title={site.name}>
-        {Array.from({ length: 8 }, (_, i) => (
-          <li key={i} aria-hidden>
-            <div className="skeleton aspect-[2/3] w-full rounded-lg" />
-            <div className="skeleton mt-3 h-4 w-3/4 rounded" />
-          </li>
-        ))}
-      </Row>
-    );
-  }
-  if (!data.length) return null;
-  return (
-    <Titles
-      title={site.name}
-      all={`/${site.id}/search?q=${encodeURIComponent(query)}`}
-      found={data}
-    />
+        )}
+      </div>
+      <ul className="covers">
+        {shown.map(({ title: name, on }) => {
+          const [first] = on;
+          return (
+            <TitleItem
+              key={first.to}
+              title={name}
+              path={first.to}
+              coverURL={posterOf(first.posterURL, first.to)}
+              note={first.note}
+              fans={fansOf(first.to, name)}
+              below={
+                <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                  {on.map(({ to }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      className="rounded-sm text-muted underline decoration-control underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+                    >
+                      {nameOfSource(to.split('/')[1])}
+                    </Link>
+                  ))}
+                </span>
+              }
+              onAsk={(e) =>
+                ask(e, {
+                  title: {
+                    title: name,
+                    path: first.to,
+                    coverURL: first.posterURL,
+                  },
+                })
+              }
+            />
+          );
+        })}
+        {looking &&
+          !found.length &&
+          Array.from({ length: 6 }, (_, i) => (
+            <li key={i} aria-hidden>
+              <div className="skeleton aspect-[2/3] w-full rounded-lg" />
+              <div className="skeleton mt-3 h-4 w-3/4 rounded" />
+            </li>
+          ))}
+      </ul>
+      {children}
+      {details}
+    </section>
   );
 }
 
+const names = (sites: Site[]) => sites.map(({ name }) => name).join(', ');
+
 function Results({ query, kind }: { query: string; kind: SourceKind | 'All' }) {
-  const groups = useSourceGroups();
-  const coverOf = useCovers();
-  const sites = groups
+  const groups = useSourceGroups()
     .filter((group) => kind === 'All' || group.kind === kind)
-    .flatMap((group) =>
-      group.sources
+    .map((group) => ({
+      kind: group.kind,
+      sites: group.sources
         .filter(({ id }) => canSearch(id))
         .map(({ id, name }) => ({
           id,
           name: sourceLabel(name, group.kind),
           kind: group.kind,
         })),
-    );
+    }));
+  const sites = groups.flatMap((group) => group.sites);
+  const { answers, ask } = useAnswers(sites, query);
+  const coverOf = useCovers();
   const mine = library
     .use()
     .filter((item) => matches(item.title, query))
     .filter((item) => kind === 'All' || kindOf(item) === KINDS[kind])
     .map((item) => ({
-      to: item.path,
       title: item.title,
-      posterURL: coverOf(item),
+      on: [
+        { to: item.path, title: item.title, posterURL: coverOf(item) },
+      ] as FoundTitle[],
     }));
 
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const onCount = useCallback(
-    (id: string, count: number) =>
-      setCounts((all) => ({ ...all, [id]: count })),
-    [],
-  );
-  const without = sites.filter(({ id }) => counts[id] === 0);
+  const isFound = ({ id }: Site) => !!answers[id]?.found?.length;
+  const without = sites.filter(({ id }) => answers[id]?.found?.length === 0);
   const none = without.length === sites.length && !mine.length;
 
   return (
     <>
       {mine.length > 0 && <Titles title="In your library" found={mine} />}
-      {sites.map((site) => (
-        <OnSource key={site.id} site={site} query={query} onCount={onCount} />
-      ))}
+      {groups.map((group) => {
+        const failed = group.sites.filter(({ id }) => answers[id]?.failed);
+        const waiting = group.sites.filter(
+          ({ id }) => !answers[id]?.found && !answers[id]?.failed,
+        );
+        if (!group.sites.some(isFound) && !failed.length && !waiting.length) {
+          return null;
+        }
+        return (
+          <Titles
+            key={group.kind}
+            title={group.kind}
+            found={closest(
+              together(group.sites.map(({ id }) => answers[id]?.found ?? [])),
+              query,
+            )}
+            looking={waiting.length > 0}
+          >
+            {waiting.length > 0 && (
+              <p role="status" className="mt-6 text-muted">
+                Still looking on {names(waiting)}.
+              </p>
+            )}
+            {failed.length > 0 && (
+              <p className="mt-6 flex items-center gap-4 text-muted">
+                {names(failed)} didn&apos;t answer.
+                <button
+                  type="button"
+                  className="font-medium text-ink underline-offset-4 hover:underline"
+                  onClick={() => failed.forEach(ask)}
+                >
+                  Try again
+                </button>
+              </p>
+            )}
+          </Titles>
+        );
+      })}
       {none && (
         <Message title="No results">
           Try a single word from the title, or its Japanese name in English
@@ -174,9 +224,7 @@ function Results({ query, kind }: { query: string; kind: SourceKind | 'All' }) {
         </Message>
       )}
       {!none && without.length > 0 && (
-        <p className="text-muted">
-          Nothing on {without.map(({ name }) => name).join(', ')}.
-        </p>
+        <p className="text-muted">Nothing on {names(without)}.</p>
       )}
     </>
   );

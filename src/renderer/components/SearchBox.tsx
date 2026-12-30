@@ -156,7 +156,7 @@ export default function SearchBox() {
 
   const type = (text: string) => {
     setOpen(true);
-    if (command !== null || (text.startsWith('/') && !query)) {
+    if (command !== null || text.startsWith('/')) {
       if (!text.startsWith('/')) {
         // Its slash was deleted.
         setCommand(null);

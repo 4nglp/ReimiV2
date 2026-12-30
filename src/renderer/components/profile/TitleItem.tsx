@@ -1,4 +1,4 @@
-import { MouseEvent } from 'react';
+import { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Fans from './Fans';
 import Cover from '../ui/Cover';
@@ -12,6 +12,7 @@ export default function TitleItem({
   coverURL,
   note = '',
   fans = [],
+  below = null,
   onAsk,
 }: {
   title: string;
@@ -19,6 +20,8 @@ export default function TitleItem({
   coverURL: string;
   note?: string;
   fans?: Fan[];
+  /** Links of its own, under the title */
+  below?: ReactNode;
   onAsk: (e: MouseEvent) => void;
 }) {
   return (
@@ -45,6 +48,7 @@ export default function TitleItem({
           {title}
         </bdi>
       </Link>
+      {below}
       <Fans fans={fans} />
       <DetailsButton title={title} onAsk={onAsk} />
     </li>
