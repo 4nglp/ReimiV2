@@ -225,6 +225,22 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'states',
+    title: 'See only what you haven’t started',
+    group: 'Find',
+    words: 'filter library in progress new caught up unfinished sort',
+    pages: ['library'],
+    when: () => library.get().length > 1,
+    steps: [
+      {
+        to: '/',
+        at: 'states',
+        title: 'How far you are',
+        text: 'In progress, new, not started or caught up: pick one to see only those titles.',
+      },
+    ],
+  },
+  {
     id: 'sources',
     title: 'Hide sources you don’t use',
     group: 'Find',

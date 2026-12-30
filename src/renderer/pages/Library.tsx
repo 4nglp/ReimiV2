@@ -14,6 +14,7 @@ import { ProgressCard } from '../components/continue/GoingCard';
 import { EntryGridSkeleton } from '../components/manga/EntryCard';
 import { TitleCard } from '../components/profile/Cards';
 import useTitleMenu from '../components/profile/useTitleMenu';
+import useDetails from '../components/useDetails';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
 import { Message, Outdated } from '../components/ui/States';
@@ -24,17 +25,19 @@ import {
   kindOf,
   ownCoverOf,
   useCovers,
+  Going,
   usePlaces,
   withNewest,
 } from '../lib/continue';
 import { isFavorite, setFavorite } from '../lib/favorites';
 import { kindOfTitle, useGiven } from '../lib/given';
+import markWhole, { canMarkWhole } from '../lib/markWhole';
 import { online, opensOffline } from '../lib/online';
 import { useFresh } from '../lib/releases';
 import { matches } from '../lib/search';
 import useRefreshed from '../lib/refresh';
 import { SeriesItem, account, favorites, library, prefs } from '../lib/store';
-import { countSeries } from '../lib/text';
+import { countChapters, countEpisodes, countSeries } from '../lib/text';
 import { useFirstOf } from '../sources/shown';
 
 const kinds = [
@@ -43,6 +46,16 @@ const kinds = [
   { value: 'novels', label: 'Novels' },
   { value: 'anime', label: 'Anime' },
 ] as const;
+
+/** How far one is with a title */
+const states = [
+  { value: 'any', label: 'All' },
+  { value: 'going', label: 'In progress' },
+  { value: 'fresh', label: 'New' },
+  { value: 'unstarted', label: 'Not started' },
+  { value: 'done', label: 'Caught up' },
+] as const;
+type State = (typeof states)[number]['value'];
 
 const MAX_REFRESHED = 12;
 
@@ -55,12 +68,14 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   const all = hearts ? loved : kept;
   const there = useGiven();
   const { openMenu: openTitle, menu: titleMenu } = useTitleMenu();
+  const { ask, details } = useDetails();
   const loggedIn = !!account.use();
   /** The library itself, and not a part of it */
   const whole = !categoryName && !hearts;
   const [menu, setMenu] = useState<{
     item: SeriesItem;
     at: { x: number; y: number };
+    event: MouseEvent;
   } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -99,11 +114,29 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   const kind =
     mixed && wanted !== 'all' && present.has(wanted) ? wanted : 'all';
 
+  /** One can be in several: something new of what is in progress */
+  const isIt = (value: State, item: SeriesItem, place?: Going) =>
+    ({
+      any: true,
+      going: !!place && !place.caughtUp,
+      fresh: freshOf(item.path) > 0,
+      unstarted: !place,
+      done: !!place?.caughtUp,
+    })[value];
+  const offered = states.filter(({ value }) =>
+    series.some((item) => isIt(value, item, placeOf(item))),
+  );
+  const sorted = offered.length > 2;
+  const asked = params.get('state') as State | null;
+  // The last one of a kind may just have been read.
+  const state = states.find(({ value }) => value === asked)?.value ?? 'any';
+
   const shown = series
     // New titles are saved at the end.
     .map((item, added) => ({ item, added, place: placeOf(item) }))
     .filter(({ item }) => kind === 'all' || kindOf(item) === kind)
     .filter(({ item }) => !query || matches(item.title, query))
+    .filter(({ item, place }) => isIt(state, item, place))
     .sort((a, b) => {
       if (libraryOrder === 'title') {
         return a.item.title.localeCompare(b.item.title);
@@ -112,7 +145,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
       return (libraryOrder === 'opened' && opened) || b.added - a.added;
     });
 
-  const awayShown = away
+  const awayShown = (state === 'any' ? away : [])
     .filter((title) => kind === 'all' || kindOfTitle(title) === kind)
     .filter(
       ({ name, romaji }) =>
@@ -133,9 +166,9 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
       .slice(0, MAX_REFRESHED),
   );
 
-  const show = (value: Kind | 'all') => {
-    if (value === 'all') params.delete('kind');
-    else params.set('kind', value);
+  const show = (name: 'kind' | 'state', value: string) => {
+    if (value === 'all' || value === 'any') params.delete(name);
+    else params.set(name, value);
     // Replaces the entry: Back should leave the page, not undo the filter.
     navigate(`${pathname}?${params}`, {
       replace: true,
@@ -144,6 +177,21 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
   };
 
   const menuPlace = menu && placeOf(menu.item);
+  const canOpen = (path: string) => isOnline || opensOffline(path);
+  const markAll = async (item: SeriesItem) => {
+    const anime = kindOf(item) === 'anime';
+    try {
+      const { count, undo } = await markWhole(item.path);
+      const many = anime ? countEpisodes(count) : countChapters(count);
+      sayUndo(
+        `${item.title}: ${many} marked as ${anime ? 'watched' : 'read'}`,
+        undo,
+      );
+    } catch (error) {
+      console.error(error);
+      say(`${item.title} can’t be reached right now`);
+    }
+  };
 
   const remove = (item: SeriesItem) => {
     const at = kept.findIndex(({ path }) => path === item.path);
@@ -178,6 +226,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
     const box = button?.getBoundingClientRect();
     setMenu({
       item,
+      event: e,
       at: box
         ? { x: box.left, y: box.bottom + 8 }
         : { x: e.clientX, y: e.clientY },
@@ -245,7 +294,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
             <Segmented
               label="Show"
               value={kind}
-              onChange={show}
+              onChange={(value) => show('kind', value)}
               options={kinds.filter(
                 ({ value }) => value === 'all' || present.has(value),
               )}
@@ -267,6 +316,19 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
               />
             </div>
           )}
+        </div>
+      )}
+
+      {(sorted || state !== 'any') && series.length > 1 && (
+        <div data-tour="states" className="mb-6 flex">
+          <Segmented<State>
+            label="How far you are"
+            value={state}
+            onChange={(value) => show('state', value)}
+            options={states.filter(
+              (one) => offered.includes(one) || one.value === state,
+            )}
+          />
         </div>
       )}
 
@@ -315,7 +377,23 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
         </Message>
       )}
 
-      {total > 0 && found === 0 && (
+      {total > 0 && found === 0 && !query && (
+        <Message
+          title="No titles like that"
+          action={
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate(pathname, { replace: true })}
+            >
+              Show all
+            </button>
+          }
+        >
+          Nothing here fits what is chosen above.
+        </Message>
+      )}
+      {total > 0 && found === 0 && query && (
         <Message
           title={`Nothing here matches “${query}”`}
           action={
@@ -372,6 +450,7 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
         </div>
       )}
       {titleMenu}
+      {details}
 
       {menu && (
         <Menu
@@ -380,6 +459,36 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
           detail={menuPlace ? withNewest(menuPlace) : 'Not started'}
           onClose={closeMenu}
           items={[
+            ...(menuPlace && !menuPlace.caughtUp && canOpen(menuPlace.to)
+              ? [
+                  {
+                    label: 'Continue',
+                    note: menuPlace.label,
+                    onSelect: () =>
+                      navigate(menuPlace.to, { state: menuPlace.opening }),
+                  },
+                ]
+              : []),
+            {
+              label: 'What it’s about',
+              onSelect: () =>
+                ask(menu.event, {
+                  title: { ...menu.item, coverURL: ownCoverOf(menu.item) },
+                }),
+            },
+            ...(canMarkWhole(menu.item.path) &&
+            !menuPlace?.caughtUp &&
+            canOpen(menu.item.path)
+              ? [
+                  {
+                    label:
+                      kindOf(menu.item) === 'anime'
+                        ? 'Mark all as watched'
+                        : 'Mark all as read',
+                    onSelect: () => markAll(menu.item),
+                  },
+                ]
+              : []),
             inLibrary
               ? {
                   label: 'Add to category',

@@ -6,51 +6,19 @@ import { Going, stateOf, withNewest } from '../../lib/continue';
 import { ago } from '../../lib/text';
 import { Opening } from '../../types';
 
-const RADIUS = 21;
-const AROUND = 2 * Math.PI * RADIUS;
-
-/** How much of the chapter or episode is done */
-function Ring({ share, position }: { share: number; position: string }) {
-  const percent = Math.round(share * 100);
+/** How much of the chapter or episode is done, along the edge of the cover */
+function Line({ item }: { item: Going }) {
   return (
     <span
       role="img"
-      aria-label={`${percent}% done`}
-      title={position}
-      className="flex h-12 w-12 items-center justify-center rounded-full bg-black/80"
+      aria-label={`${Math.round(item.share * 100)}% of ${item.label} done`}
+      className="absolute inset-x-0 bottom-0 h-1 bg-black/70"
     >
-      <svg
-        aria-hidden
-        viewBox="0 0 48 48"
-        className="absolute h-12 w-12 -rotate-90"
-        fill="none"
-        strokeWidth={4}
-      >
-        <circle cx={24} cy={24} r={RADIUS} className="stroke-ink/25" />
-        <circle
-          cx={24}
-          cy={24}
-          r={RADIUS}
-          strokeDasharray={AROUND}
-          strokeDashoffset={AROUND * (1 - share)}
-          strokeLinecap="round"
-          className="ring-in stroke-ink"
-        />
-      </svg>
-      <span aria-hidden className="text-[11px] font-semibold tabular-nums">
-        {percent}%
-      </span>
-    </span>
-  );
-}
-
-/** A ring while in the middle of one, words in between */
-function Badge({ item }: { item: Going }) {
-  if (item.position)
-    return <Ring share={item.share} position={item.position} />;
-  return (
-    <span className="block rounded-md bg-ink px-2 py-1 text-[13px] font-semibold leading-5 text-paper">
-      {stateOf(item)}
+      <span
+        className="block h-full bg-ink"
+        // Seen from its first page on
+        style={{ width: `${Math.max(3, item.share * 100)}%` }}
+      />
     </span>
   );
 }
@@ -110,11 +78,14 @@ export function ProgressCard({
               {fresh > 1 ? `${fresh} new` : 'New'}
             </span>
           )}
-          {going && (
+          {going?.position && <Line item={going} />}
+          {going && !going.position && (
             <span
               className={`absolute bottom-2 end-2 transition-opacity duration-150 ${children ? 'group-focus-within:opacity-0 group-hover:opacity-0' : ''}`}
             >
-              <Badge item={going} />
+              <span className="block rounded-md bg-ink px-2 py-1 text-[13px] font-semibold leading-5 text-paper">
+                {stateOf(going)}
+              </span>
             </span>
           )}
         </Link>

@@ -426,11 +426,6 @@
     animation: shimmer-line 5s ease-in-out 1600ms infinite;
   }
 
-  .ring-in {
-    animation: ring-in 800ms theme('transitionTimingFunction.out') 120ms
-      backwards;
-  }
-
   /* A row that was just added to a list */
   /* A heart that was just given */
   .beat {
@@ -519,13 +514,6 @@
   }
 }
 
-/* Around the whole circle, which is as long as the dash */
-@keyframes ring-in {
-  from {
-    stroke-dashoffset: 132;
-  }
-}
-
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -582,7 +570,6 @@
 
   .line-in,
   .page-in,
-  .ring-in,
   .menu-row,
   .row-in,
   .rise-in {
