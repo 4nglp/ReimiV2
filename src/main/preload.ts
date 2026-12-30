@@ -11,6 +11,7 @@ export type Channels =
   | 'keep-download'
   | 'read-download'
   | 'drop-download'
+  | 'move-download'
   | 'take-link'
   | 'link'
   | 'update'

@@ -67,6 +67,19 @@ export default function keepDownloads() {
     }),
   );
 
+  /** For a chapter whose path is another one now */
+  ipcMain.handle('move-download', async (_, series, from, to) => {
+    const [folder, old] = placeOf(series, from);
+    const [, now] = placeOf(series, to);
+    if (!old || !now) throw new Error('No chapter');
+    const target = path.join(root(), folder, now);
+    await rename(path.join(root(), folder, old), target);
+    // It has the addresses of its pages, with the folder in them.
+    const words = path.join(target, 'chapter');
+    const text = await readFile(words, 'utf8');
+    await writeFile(words, text.replaceAll(`/${old}/`, `/${now}/`));
+  });
+
   protocol.handle(DOWNLOAD_SCHEME, async ({ url }) => {
     const [, series, chapter = '', file] =
       new URL(url).pathname.match(ADDRESS) ?? [];

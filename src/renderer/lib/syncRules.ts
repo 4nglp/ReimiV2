@@ -14,6 +14,7 @@ import {
   synced,
   watching,
 } from './store';
+import { withPlain } from './oldPaths';
 
 /**
  * What an account keeps, as single things: a title, how far a series is, a
@@ -123,7 +124,7 @@ export function putHere(changes: Items) {
       const next: Table = { ...tables[kind].get() };
       changed.forEach((value, key) => {
         if (value === undefined) delete next[key];
-        else next[key] = value;
+        else next[key] = kind === 'progress' ? withPlain(key, value) : value;
       });
       (tables[kind].set as (value: Table) => void)(next);
     } else if (kind === 'categories') {

@@ -5,6 +5,9 @@ import '@fontsource/poppins/latin-600.css';
 import '@fontsource/poppins/latin-700.css';
 import '@fontsource/league-spartan/latin-600.css';
 import App from './App';
+import putPathsRight from './lib/oldPaths';
+
+putPathsRight().catch(console.error);
 
 const container = document.getElementById('root') as HTMLElement;
 const root = createRoot(container);

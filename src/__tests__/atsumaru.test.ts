@@ -8,6 +8,7 @@ import {
   plainText,
 } from '../renderer/ext/atsumaru';
 import { load, recall, remember } from '../renderer/lib/load';
+import { withPlain } from '../renderer/lib/oldPaths';
 import { homes, prefs } from '../renderer/lib/store';
 
 const chapter = (
@@ -48,6 +49,41 @@ test('prologues are not the chapters with the same number', () => {
     chapter('Chapter 0.5', 0.5, 0, 'b'),
   ];
   expect(paths(list)).toEqual(['3', '1', '0.5', 'prologue-2', 'prologue-1']);
+});
+
+test('a name after the number makes no other chapter of it', () => {
+  const list = [
+    chapter('Chapter 1', 1, 0),
+    chapter('Chapter 2', 2, 1),
+    chapter('Chapter 3: The End', 3, 2),
+    chapter('Chapter 1 1.Prologue (1)', 1, 0, 'b'),
+    chapter('Chapter 73Ruler of Death', 73, 1, 'b'),
+    chapter('Ch 74', 74, 2, 'b'),
+  ];
+  expect(paths(list)).toEqual(['74', '73', '3', '2', '1']);
+  expect(
+    paths([...list, chapter('Afterword', 73.1, 1.5, 'b')]).slice(0, 3),
+  ).toEqual(['74', 'afterword-73.1', '73']);
+  // One without its number, and a word that only begins like it
+  expect(pathOf(chapter('Chapter Entertaining Guest', 88.5, 0))).toBe('88.5');
+  expect(pathOf(chapter('Epilogue 1', 1, 0))).toBe('epilogue-1');
+});
+
+test('what was saved by the old paths is put right', () => {
+  const item = {
+    chapterPath: 'chapter-161',
+    next: { path: 'chapter-162', title: '162' },
+    read: ['1', 'chapter-1', 'chapter-2.5', 'prologue-1'],
+    ended: 9,
+  };
+  expect(withPlain('atsumaru/x', item)).toEqual({
+    chapterPath: '161',
+    next: { path: '162', title: '162' },
+    read: ['1', '2.5', 'prologue-1'],
+  });
+  const other = { ...item, chapterPath: '3', next: undefined, read: ['3'] };
+  expect(withPlain('atsumaru/x', other)).toBe(other);
+  expect(withPlain('despair/x', item)).toBe(item);
 });
 
 test('chapters without pages are left out, and none is no problem', () => {

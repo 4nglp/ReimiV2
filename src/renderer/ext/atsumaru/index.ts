@@ -5,6 +5,7 @@ import {
   MangaEntry,
 } from '../../types';
 import { forgetLists, load } from '../../lib/load';
+import { plainPath } from '../../lib/oldPaths';
 import { prefs } from '../../lib/store';
 import { dateOf } from '../../lib/text';
 import { originOf } from '../../lib/addresses';
@@ -131,17 +132,20 @@ async function ask<T>(path: string, query: Record<string, string | number>) {
 const fileAt = (path?: string | null) =>
   path ? `${filesURL()}${path.replace(/^\/?(?:static\/)?/, '')}` : '';
 
+/** Groups write what comes after it as they like: "Chapter 161 28.The Strongest" */
+const isPlain = (title: string) =>
+  /^(?:chapter|episode|ch|ep)(?![a-z])/i.test(title);
 const nameParts = (title: string) =>
-  title.match(/^(?:chapter|episode|ch\.|ep\.)\s*[\d.]+\s*(?:[:–-]\s*(.+))?$/i);
+  title.match(
+    /^(?:chapter|episode|ch|ep)\b\.?\s*\d+(?:\.\d+)?(?:\s*[:–-])?\s*(.*)$/i,
+  );
 
 /**
  * By number, so that a chapter keeps its place when another group's version
  * takes over: "386", and "prologue-4" beside "4".
  */
 export function pathOf({ title, number }: Chapter) {
-  const word = nameParts(title)
-    ? ''
-    : title.match(/^[a-z]+/i)?.[0].toLowerCase();
+  const word = isPlain(title) ? '' : title.match(/^[a-z]+/i)?.[0].toLowerCase();
   return word ? `${word}-${number}` : String(number);
 }
 
@@ -155,6 +159,9 @@ function toLink(chapter: Chapter): ChapterLink {
     date: dateOf(new Date(createdAt).toISOString()),
   };
 }
+
+const isAmong = (chapter: Chapter) =>
+  isPlain(chapter.title) || !Number.isInteger(chapter.number);
 
 /**
  * One of each, newest first: those of the group that has the most, and what
@@ -182,13 +189,12 @@ export function oneOfEach(all: Chapter[]): Chapter[] {
     group.forEach((chapter, path) => {
       if (have.has(path)) return;
       have.add(path);
-      // Prologues are numbered on their own, before the first chapter.
-      const plain = /^\d/.test(path);
+      // Prologues are numbered on their own, before the first chapter. An
+      // afterword is 72.1, so it has its place among the others.
+      const plain = isAmong(chapter);
       const at = list.findIndex((other) => {
-        const isPlain = /^\d/.test(pathOf(other));
-        return isPlain === plain
-          ? other.number < chapter.number
-          : plain && !isPlain;
+        const same = isAmong(other) === plain;
+        return same ? other.number < chapter.number : plain;
       });
       list.splice(at < 0 ? list.length : at, 0, chapter);
     }),
@@ -363,7 +369,8 @@ export async function getChapter(
   path: string,
 ): Promise<ChapterPages> {
   const chapter = (await getChapters(manga)).find(
-    (item) => pathOf(item) === path,
+    // One kept from before may have its old path.
+    (item) => pathOf(item) === plainPath(path),
   );
   if (!chapter) throw new Error(`Atsumaru has no chapter ${path} of ${manga}`);
   const { readChapter } = await ask<{
