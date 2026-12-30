@@ -7,6 +7,7 @@ import { LoadError, Message, Outdated } from '../ui/States';
 import DetailsButton from '../ui/DetailsButton';
 import { useFans } from '../../lib/circle';
 import usePages from '../../lib/pages';
+import { spoilerId, useHiddenEpisode } from '../../lib/spoilers';
 import { safeDecode } from '../../lib/text';
 import { watchPath } from '../../lib/watching';
 import {
@@ -34,6 +35,7 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
 
   const { ask, details } = useDetails();
   const fansOf = useFans();
+  const isHidden = useHiddenEpisode();
 
   return (
     <section ref={section} className="scroll-mt-16 pt-2">
@@ -78,6 +80,10 @@ export default function LatestEpisodes({ source }: { source: AnimeSource }) {
                     title={entry.title}
                     posterURL={entry.coverURL}
                     episode={entry.caption}
+                    hidden={
+                      isHidden(safeDecode(entry.path), entry.title) &&
+                      spoilerId('', safeDecode(entry.path))
+                    }
                     wide
                   />
                   <Fans fans={fansOf(`/${source}`, entry.title)} />

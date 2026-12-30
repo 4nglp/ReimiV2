@@ -1,9 +1,11 @@
 import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import Still from '../anime/Still';
+import { BLURRED, HiddenName, ShowPicture } from '../ui/Spoiler';
 import { CloseIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { episodeLabel, episodeNumber, safeDecode } from '../../lib/text';
 import { useKeyNames } from '../../lib/keys';
+import { ahead, spoilerId, useHidden } from '../../lib/spoilers';
 
 /** Shorter lists are quicker to look at than to search */
 const SEARCHABLE = 24;
@@ -40,6 +42,12 @@ export default function EpisodeDrawer({
 
   const wanted = filter.replace(/\D/g, '');
   const done = new Set(watched);
+  const isHidden = useHidden();
+  const toCome = ahead(
+    eps.map(({ path }) => safeDecode(path)),
+    done,
+    current,
+  );
   const rows = eps
     .map((ep) => {
       const label = episodeLabel(ep.title);
@@ -121,6 +129,8 @@ export default function EpisodeDrawer({
             rows.map(({ key, label, number, coverURL }) => {
               const active = key === current;
               const finished = done.has(key) && !active;
+              const id = spoilerId('', key);
+              const hidden = isHidden(id, toCome.has(key));
               return (
                 <li
                   key={key}
@@ -132,13 +142,14 @@ export default function EpisodeDrawer({
                     onClick={() => (active ? onClose() : onSelect(key))}
                     className={`flex w-full items-center gap-4 rounded-lg p-2 text-start -outline-offset-2 transition-colors duration-150 ${active ? 'bg-surface' : 'hover:bg-surface'}`}
                   >
-                    <span className="relative block w-36 shrink-0">
+                    <span className="group relative block w-36 shrink-0">
                       <Still
                         path={key}
                         src={coverURL}
                         title={label}
-                        className={`aspect-video w-full ${finished ? 'opacity-50' : ''}`}
+                        className={`aspect-video w-full ${finished ? 'opacity-50' : ''} ${hidden ? BLURRED : ''}`}
                       />
+                      {hidden && <ShowPicture id={id} label={label} />}
                       {active && (
                         <span
                           aria-hidden
@@ -160,9 +171,18 @@ export default function EpisodeDrawer({
                           <span className="text-sm font-normal">Watched</span>
                         )}
                       </span>
-                      <bdi className="line-clamp-2 text-sm text-muted">
-                        {active ? 'Watching now' : names[number]}
-                      </bdi>
+                      {hidden && names[number] ? (
+                        <HiddenName
+                          id={id}
+                          label={label}
+                          name={names[number]}
+                          className="text-sm text-muted"
+                        />
+                      ) : (
+                        <bdi className="line-clamp-2 text-sm text-muted">
+                          {active ? 'Watching now' : names[number]}
+                        </bdi>
+                      )}
                     </span>
                   </button>
                 </li>

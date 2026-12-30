@@ -229,6 +229,7 @@ function Reader({
   );
   const end = (
     <ChapterEnd
+      id={progressKey}
       title={title}
       series={details?.title}
       posterURL={cover}
@@ -402,6 +403,7 @@ function Reader({
       {details && (
         <ChapterDrawer
           open={drawer}
+          series={progressKey}
           chapters={details.chapters}
           current={path}
           position={`${shown} / ${total}`}

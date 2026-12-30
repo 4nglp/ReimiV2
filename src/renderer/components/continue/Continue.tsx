@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Position from './Position';
 import Banner from '../banner/Banner';
+import { HiddenName } from '../ui/Spoiler';
 import { MoreIcon } from '../ui/icons';
 import useDetails from '../useDetails';
 import { Going, useGoing } from '../../lib/continue';
 import { online, opensOffline } from '../../lib/online';
 import { useScene } from '../../lib/scenes';
+import { spoilerId, useHidden } from '../../lib/spoilers';
 
 const MAX_ITEMS = 8;
 
@@ -28,6 +30,8 @@ export default function Continue() {
   const [open, setOpen] = useState('');
   const { ask, details } = useDetails();
 
+  const isHidden = useHidden();
+
   const index = Math.max(
     0,
     items.findIndex(({ key }) => key === open),
@@ -35,6 +39,10 @@ export default function Continue() {
   const item = items[index];
   const { scene, settled } = useScene(item, items[index + 1]);
   if (!item) return null;
+
+  const id = spoilerId(item.key, item.path);
+  // The one that comes next, before it was opened
+  const hidden = isHidden(id, !item.position && !item.caughtUp);
 
   return (
     <>
@@ -64,7 +72,11 @@ export default function Continue() {
             {item.name && (
               <>
                 {' - '}
-                <bdi>{item.name}</bdi>
+                {hidden ? (
+                  <HiddenName id={id} label={item.label} name={item.name} />
+                ) : (
+                  <bdi>{item.name}</bdi>
+                )}
               </>
             )}
           </p>

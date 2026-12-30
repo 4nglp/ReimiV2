@@ -316,6 +316,8 @@ export type Prefs = {
   sectionsOff: string[];
   /** Whether Atsumaru leaves out what is for adults */
   hideAdult: boolean;
+  /** Whether names and pictures of what is still to come are blurred */
+  hideSpoilers: boolean;
   /** Whether episodes open in fullscreen */
   playerFullscreen: boolean;
   /** 0 to 1 */
@@ -362,6 +364,7 @@ export const defaultPrefs: Prefs = {
   sourcesOff: [],
   sectionsOff: [],
   hideAdult: true,
+  hideSpoilers: false,
   playerFullscreen: true,
   volume: 1,
   speed: 1,

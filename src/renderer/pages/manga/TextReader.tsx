@@ -273,6 +273,7 @@ export default function TextReader({
           }
           end={
             <ChapterEnd
+              id={progressKey}
               title={title}
               series={details?.title}
               posterURL={cover}
@@ -412,6 +413,7 @@ export default function TextReader({
       {details && (
         <ChapterDrawer
           open={drawer}
+          series={progressKey}
           chapters={details.chapters}
           current={path}
           position={read}

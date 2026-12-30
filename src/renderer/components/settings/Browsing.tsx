@@ -49,6 +49,17 @@ export default function Browsing() {
         />
       </Setting>
       <Setting
+        tour="spoilers"
+        title="Hide spoilers"
+        hint="Blurs the names and pictures of chapters and episodes you haven’t come to yet. A click shows one."
+      >
+        <Switch
+          label="Hide spoilers"
+          on={settings.hideSpoilers}
+          onChange={(hideSpoilers) => change({ hideSpoilers })}
+        />
+      </Setting>
+      <Setting
         title="Hide 18+ titles"
         hint="Leaves them out of Atsumaru's lists and search. Your library keeps what is in it."
       >

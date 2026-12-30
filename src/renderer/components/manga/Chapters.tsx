@@ -13,6 +13,7 @@ import DownloadMenu from './DownloadMenu';
 import { FansHere } from '../profile/Fans';
 import { sayUndo } from '../ui/Toast';
 import Segmented from '../ui/Segmented';
+import { HiddenName } from '../ui/Spoiler';
 import { CloseIcon, MoreIcon } from '../ui/icons';
 import { Fan } from '../../lib/circle';
 import { readNext } from '../../lib/continue';
@@ -25,6 +26,7 @@ import {
 } from '../../lib/downloads';
 import { online } from '../../lib/online';
 import useReorder from '../../lib/reorder';
+import { ahead, spoilerId, useHidden } from '../../lib/spoilers';
 import { Progress, prefs } from '../../lib/store';
 import {
   chapterLabel,
@@ -76,6 +78,7 @@ function ChapterRow({
   to,
   read,
   stopped,
+  hidden,
   term,
   target,
   picked,
@@ -88,6 +91,8 @@ function ChapterRow({
   read: boolean;
   /** Set on the chapter being read, to where it was left: "4 / 20", or nothing yet */
   stopped?: { place: string; hint?: string };
+  /** Set when its name would give something away, to what shows it */
+  hidden: string | false;
   term: string;
   /** Enter in the search field opens this one */
   target: boolean;
@@ -116,6 +121,8 @@ function ChapterRow({
     state = <span className="shrink-0 text-sm">Read</span>;
   }
   const quiet = read && !stopped && !target;
+  // Whoever finds it by its name knows it.
+  const known = !!term && !!row.name?.toLowerCase().includes(term);
 
   return (
     <li
@@ -139,7 +146,15 @@ function ChapterRow({
         <span
           className={`truncate text-center ${ARABIC.test(row.name ?? '') ? 'text-sm leading-8' : ''}`}
         >
-          <Found text={row.name} term={term} />
+          {hidden && row.name && !known ? (
+            <HiddenName
+              id={hidden}
+              label={chapterLabel(row.title)}
+              name={row.name}
+            />
+          ) : (
+            <Found text={row.name} term={term} />
+          )}
         </span>
         <span className="flex items-center justify-end gap-4 text-sm tabular-nums text-muted">
           {kept && <span>{kept}</span>}
@@ -216,6 +231,16 @@ export default function Chapters({
     stopped.hint = `Page ${going.page} of ${going.total}`;
   }
   const oldestFirst = useMemo(() => [...rows].reverse(), [rows]);
+  const isHidden = useHidden();
+  const toCome = useMemo(
+    () =>
+      ahead(
+        oldestFirst.map(({ key }) => key),
+        read,
+        saved?.chapterPath,
+      ),
+    [oldestFirst, read, saved?.chapterPath],
+  );
   const downloadOf = (key: string) => {
     const state = states.get(key);
     // All of them are, there.
@@ -520,6 +545,10 @@ export default function Chapters({
               }
               picked={isPicked(row.key)}
               download={downloadOf(row.key)}
+              hidden={
+                isHidden(spoilerId(id, row.key), toCome.has(row.key)) &&
+                spoilerId(id, row.key)
+              }
               fans={fansAt(chapterLabel(row.title))}
               handlers={rowProps(row.key)}
               term={term}

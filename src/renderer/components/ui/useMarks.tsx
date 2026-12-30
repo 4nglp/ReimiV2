@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import Menu, { MenuItem } from './Menu';
 import { hush, sayUndo } from './Toast';
 import { Marked } from '../../lib/marks';
+import { prefs } from '../../lib/store';
 
 export type OnMark = (paths: string[], on: boolean) => Marked;
 
@@ -190,6 +191,16 @@ export default function useMarks({
           label: 'Choose a range',
           separated: true,
           onSelect: chooseRange,
+        },
+        {
+          label: `${prefs.get().hideSpoilers ? 'Show' : 'Hide'} spoilers`,
+          note: 'Everywhere',
+          separated: true,
+          onSelect: () =>
+            prefs.update((now) => ({
+              ...now,
+              hideSpoilers: !now.hideSpoilers,
+            })),
         },
       ];
     }

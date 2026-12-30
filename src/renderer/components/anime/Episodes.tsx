@@ -5,6 +5,7 @@ import Segmented from '../ui/Segmented';
 import { MoreIcon } from '../ui/icons';
 import { Ep } from '../../ext/animerco/types';
 import { Fan } from '../../lib/circle';
+import { ahead, spoilerId, useHidden } from '../../lib/spoilers';
 import { Watching, prefs } from '../../lib/store';
 import {
   countEpisodes,
@@ -76,6 +77,12 @@ export default function Episodes({
   });
   const watchedCount = rows.filter(({ key }) => watched.has(key)).length;
   const next = saved && upNext(saved);
+  const isHidden = useHidden();
+  const toCome = ahead(
+    rows.map(({ key }) => key),
+    watched,
+    saved?.path,
+  );
 
   const size = eps.length > VERY_LONG ? LARGE_GROUP : GROUP;
   const groups = Array.from(
@@ -221,6 +228,11 @@ export default function Episodes({
                   title={ep.label}
                   posterURL={ep.coverURL}
                   episode={names[ep.number]}
+                  named
+                  hidden={
+                    isHidden(spoilerId('', ep.key), toCome.has(ep.key)) &&
+                    spoilerId('', ep.key)
+                  }
                   badge={badgeOf(ep.key)}
                   fans={fansAt(ep.label)}
                   wide

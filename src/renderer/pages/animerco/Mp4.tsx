@@ -1093,6 +1093,7 @@ export default function Mp4({
                 label={nextEp ? episodeLabel(nextEp.title) : episodeOf(next)}
                 name={season?.names?.[numberOf(nextEp?.title)]}
                 posterURL={nextEp?.coverURL ?? about?.posterURL ?? ''}
+                seen={!!progress[keyOf(t, series)]?.watched.includes(next)}
                 ended={ended && !listing}
                 onPlay={() => open(next)}
                 onDismiss={() => setDismissed(true)}

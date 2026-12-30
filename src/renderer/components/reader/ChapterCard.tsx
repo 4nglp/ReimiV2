@@ -15,7 +15,7 @@ export default function ChapterCard({
   /** The quiet line over the heading */
   above: ReactNode;
   heading: ReactNode;
-  name?: string;
+  name?: ReactNode;
   children?: ReactNode;
 }) {
   return (

@@ -1,4 +1,5 @@
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { HiddenName } from '../ui/Spoiler';
 import { CloseIcon } from '../ui/icons';
 import { ChapterLink } from '../../types';
 import {
@@ -9,12 +10,14 @@ import {
   splitChapterTitle,
 } from '../../lib/text';
 import { useKeyNames } from '../../lib/keys';
+import { ahead, spoilerId, useHidden } from '../../lib/spoilers';
 
 /** Shorter lists are quicker to look at than to search */
 const SEARCHABLE = 10;
 
 export default function ChapterDrawer({
   open,
+  series,
   chapters,
   current,
   position,
@@ -23,6 +26,8 @@ export default function ChapterDrawer({
   onClose,
 }: {
   open: boolean;
+  /** `<source>/<manga>` */
+  series: string;
   chapters: ChapterLink[];
   current: string;
   /** How far into the current chapter, e.g. "2 / 11" */
@@ -46,6 +51,11 @@ export default function ChapterDrawer({
     [chapters],
   );
   const done = useMemo(() => new Set(read), [read]);
+  const isHidden = useHidden();
+  const toCome = useMemo(
+    () => ahead(rows.map(({ path }) => path).reverse(), read, current),
+    [rows, read, current],
+  );
   const visible = term ? findChapters(rows, term) : rows;
 
   useEffect(() => {
@@ -118,6 +128,7 @@ export default function ChapterDrawer({
           {visible.map(({ path, label, name }) => {
             const active = path === current;
             const finished = done.has(path) && !active;
+            const id = spoilerId(series, path);
             const tone = finished ? 'text-muted' : '';
             return (
               <li
@@ -139,9 +150,18 @@ export default function ChapterDrawer({
                       {position}
                     </span>
                   )}
-                  <bdi className="min-w-0 flex-1 truncate text-right text-[15px]">
-                    {name}
-                  </bdi>
+                  {name && isHidden(id, toCome.has(path)) ? (
+                    <HiddenName
+                      id={id}
+                      label={label}
+                      name={name}
+                      className="ms-auto min-w-0 truncate text-[15px]"
+                    />
+                  ) : (
+                    <bdi className="min-w-0 flex-1 truncate text-right text-[15px]">
+                      {name}
+                    </bdi>
+                  )}
                 </button>
               </li>
             );

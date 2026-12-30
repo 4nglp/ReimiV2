@@ -442,6 +442,37 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'spoilers',
+    title: 'Hide spoilers',
+    group: 'Watch',
+    words: 'spoiler blur names titles pictures thumbnails episodes chapters',
+    pages: ['anime', 'manga', 'settings'],
+    steps: [
+      {
+        to: '/settings?to=sources',
+        at: 'spoilers',
+        title: 'Nothing given away',
+        text: 'Names and pictures of what you haven’t come to yet are blurred. Click one to see it anyway.',
+      },
+    ],
+  },
+  {
+    id: 'recap',
+    title: 'Remember where you were',
+    group: 'Read',
+    words: 'recap last pages away forgot remind long time where was i',
+    pages: ['reader', 'settings'],
+    when: canRead,
+    steps: [
+      {
+        to: '/settings?to=reader',
+        at: 'recap',
+        title: 'After a long time away',
+        text: 'Two weeks after you last opened a title, you see its last pages again before you go on.',
+      },
+    ],
+  },
+  {
     id: 'novel-text',
     title: 'Make a novel’s text larger',
     group: 'Read',

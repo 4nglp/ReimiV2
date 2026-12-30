@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Still from './Still';
 import { FansHere } from '../profile/Fans';
 import Cover from '../ui/Cover';
+import { BLURRED, HiddenName, ShowPicture } from '../ui/Spoiler';
 import { Fan } from '../../lib/circle';
 import { usePosters } from '../../lib/posters';
 import { safeDecode } from '../../lib/text';
@@ -25,6 +26,10 @@ type EpisodeCardProps = {
   share?: number;
   /** Those one follows who are on it */
   fans?: Fan[];
+  /** Set when it would give something away, to what it is shown again by */
+  hidden?: string | false;
+  /** `episode` is the name it has, and not its number */
+  named?: boolean;
 };
 
 export default function EpisodeCard({
@@ -39,9 +44,11 @@ export default function EpisodeCard({
   watched = false,
   share = 0,
   fans = [],
+  hidden = false,
+  named = false,
 }: EpisodeCardProps) {
   const posterOf = usePosters();
-  const shape = `${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full [&_img]:group-hover:scale-105 ${watched ? 'opacity-50' : ''}`;
+  const shape = `${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full ${hidden ? BLURRED : '[&_img]:group-hover:scale-105'} ${watched ? 'opacity-50' : ''}`;
 
   return (
     <Link to={to} state={opening} className="group block rounded-md">
@@ -66,6 +73,7 @@ export default function EpisodeCard({
           </span>
         )}
         <FansHere fans={fans} className="absolute end-2 top-2" />
+        {hidden && <ShowPicture id={hidden} label={title} />}
         {share > 0 && (
           <span
             aria-hidden
@@ -90,7 +98,16 @@ export default function EpisodeCard({
         <p
           className={`mt-0.5 flex text-sm text-muted ${wide ? 'justify-between gap-3' : 'flex-col'}`}
         >
-          <bdi className="line-clamp-2">{episode}</bdi>
+          {hidden && named && episode ? (
+            <HiddenName
+              id={hidden}
+              label={title}
+              name={episode}
+              className="line-clamp-2"
+            />
+          ) : (
+            <bdi className="line-clamp-2">{episode}</bdi>
+          )}
           <span className="shrink-0 tabular-nums">{note}</span>
         </p>
       )}
