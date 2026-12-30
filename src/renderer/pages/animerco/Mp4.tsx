@@ -90,6 +90,11 @@ const RENEWED_WITHIN = 120000;
 const LOOK_EVERY = 8000;
 /** Seconds left when the next episode is offered, if the credits are unknown */
 const NEARLY_OVER = 30;
+/* Most intros are a minute and a half, and in the first minutes. */
+const INTRO = 85;
+const INTRO_BY = 6 * 60;
+/** Shorter ones seldom have any */
+const FULL_EPISODE = 15 * 60;
 
 type About = {
   key: string;
@@ -615,9 +620,17 @@ export default function Mp4({
     flash(subtitle ? 'Off' : languageOf(readable.language), 'Subtitles');
   };
 
+  /** Nobody marked where its intro is, so it can only be passed by hand. */
+  const canPass =
+    !film && !skips.length && duration > FULL_EPISODE && time < INTRO_BY;
+  const pass = () => {
+    seek(time + INTRO);
+    flash('+1:25', `${playTime(time + INTRO)} / ${playTime(duration)}`);
+  };
   const skipAhead = () => {
     if (offerNext) open(next);
     else if (skip) seek(skip.end);
+    else if (canPass) pass();
   };
 
   // Once each: going back to it shows it.
@@ -711,6 +724,15 @@ export default function Mp4({
       if (e.code === 'Enter' && (e.target as Element).closest?.('button, a'))
         return;
       const pressed = actionAt('player', e);
+      // 1 to 9 go to that tenth, unless they were given to something else.
+      const tenth = Number(e.code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
+      if (!pressed && tenth && vid.current && duration && !embedded) {
+        e.preventDefault();
+        const to = (duration * tenth) / 10;
+        seek(to);
+        flash(`${tenth}0%`, `${playTime(to)} / ${playTime(duration)}`);
+        return;
+      }
       const action = pressed && actions[pressed];
       if (!action) return;
       e.preventDefault();
@@ -1092,6 +1114,16 @@ export default function Mp4({
                 className="btn btn-primary rise-in h-12 px-6"
               >
                 Skip {skip.kind}
+              </button>
+            )}
+            {ready && canPass && showBottom && !offerNext && !ended && (
+              <button
+                type="button"
+                title={`As long as most intros are (${keyFor('skip')})`}
+                onClick={pass}
+                className="btn btn-primary rise-in h-12 px-6"
+              >
+                Skip 1:25
               </button>
             )}
           </div>

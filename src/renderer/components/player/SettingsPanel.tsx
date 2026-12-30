@@ -34,6 +34,7 @@ const shortcutsWith = (
   ],
   [
     { what: 'Skip intro or play next', keys: [[keyFor('skip')]] },
+    { what: 'Go to 10% up to 90%', keys: [['1', '9']] },
     {
       what: 'Previous or next episode',
       keys: [[keyFor('previousEpisode'), keyFor('nextEpisode')]],
