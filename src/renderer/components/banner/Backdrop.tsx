@@ -44,7 +44,10 @@ function Wide({ src, onError }: { src: string; onError: () => void }) {
   );
 }
 
-/** The cover, large on the right, in a room lit by its own colors */
+/**
+ * The cover, large on the right, in a room lit by its own colors. It starts
+ * below the top bar, or a name written on it would run behind the buttons.
+ */
 function FromCover({
   src: wanted,
   cover: large,
@@ -75,7 +78,7 @@ function FromCover({
       )}
       {cover && (
         <div
-          className={`absolute inset-y-0 right-0 w-[56%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_55%)] ${FADE} ${loaded ? '' : HIDDEN}`}
+          className={`absolute bottom-0 right-0 top-14 w-[56%] overflow-hidden [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_55%),linear-gradient(transparent,black_56px)] ${FADE} ${loaded ? '' : HIDDEN}`}
         >
           <img
             crossOrigin={crossOriginOf(cover)}
@@ -85,7 +88,7 @@ function FromCover({
             draggable={false}
             onLoad={() => setLoaded(true)}
             onError={() => setCovers((all) => all.slice(1))}
-            className={`${SETTLE} h-full object-[50%_18%] ${loaded ? '' : 'scale-[1.06]'}`}
+            className={`${SETTLE} h-full object-[50%_0%] ${loaded ? '' : 'scale-[1.06]'}`}
           />
         </div>
       )}

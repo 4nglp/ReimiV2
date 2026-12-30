@@ -19,6 +19,7 @@ import {
 
 function toFeature(season: AnimeSeason, about: string): Feature {
   const newest = season.eps[season.eps.length - 1];
+  const [first] = season.eps;
   return {
     key: season.path,
     title: season.title,
@@ -34,6 +35,7 @@ function toFeature(season: AnimeSeason, about: string): Feature {
       to: watchPath('', newest.path),
       label: episodeOf(newest.path),
     },
+    start: first && (async () => watchPath('', first.path)),
   };
 }
 

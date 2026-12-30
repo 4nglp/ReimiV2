@@ -7,8 +7,8 @@ import Featured, { Feature } from '../../components/banner/Featured';
 import ContinueReading from '../../components/manga/ContinueReading';
 import LatestUpdates from '../../components/manga/LatestUpdates';
 import { Message } from '../../components/ui/States';
-import { useLoad } from '../../lib/load';
-import { chapterLabel } from '../../lib/text';
+import { load, useLoad } from '../../lib/load';
+import { chapterLabel, safeDecode } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { useSections } from '../../sources/shown';
 import { MangaEntry } from '../../types';
@@ -33,6 +33,14 @@ function toFeature(id: string, entry: MangaEntry): Feature {
           label: chapterLabel(newest.title),
         }
       : undefined,
+    start: async () => {
+      const key = `${id}/${safeDecode(entry.path)}`;
+      const { chapters } = await load(`details:${key}`, () =>
+        mangaSources[id].details(safeDecode(entry.path)),
+      );
+      const first = chapters.at(-1);
+      return first && `/${id}/read/${entry.path}/${first.path}`;
+    },
   };
 }
 

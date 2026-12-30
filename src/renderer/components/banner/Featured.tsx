@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Banner, { Slide } from './Banner';
 import { Artwork, findArtwork, widePictures } from '../../lib/artwork';
 import { usePlaces } from '../../lib/continue';
 import { preload } from '../../lib/pictures';
 import { usePosters } from '../../lib/posters';
+import { say } from '../ui/Toast';
 import { Opening } from '../../types';
 
 export type Feature = Slide & {
@@ -16,8 +17,10 @@ export type Feature = Slide & {
   description?: string;
   facts: (string | undefined)[];
   genres: string[];
-  /** Its newest chapter or episode */
+  /** Its newest chapter or episode, for who has everything before it */
   newest?: { to: string; label: string };
+  /** Finds where it begins */
+  start?: () => Promise<string | undefined>;
 };
 
 const isFilled = (value?: string): value is string => !!value;
@@ -107,6 +110,26 @@ export default function Featured({
     series: item.about,
   };
 
+  const navigate = useNavigate();
+  const [starting, setStarting] = useState(false);
+  const start = async () => {
+    if (starting) return;
+    setStarting(true);
+    // The banner would move on in the meantime.
+    setOpen(item.key);
+    setRolling(false);
+    try {
+      const to = await item.start?.();
+      if (to) navigate(to, { state: opening });
+      else say('Nothing of it is out yet');
+    } catch (error) {
+      console.error(error);
+      say(`${item.title} can’t be opened right now`);
+    } finally {
+      setStarting(false);
+    }
+  };
+
   return (
     <Banner
       label={heading}
@@ -146,17 +169,30 @@ export default function Featured({
             View {item.aboutLabel}
           </Link>
         )}
-        {item.newest && item.newest.label !== goesOn?.label && (
-          <Link
-            to={item.newest.to}
-            state={opening}
+        {!going && item.start && (
+          <button
+            type="button"
+            aria-busy={starting}
+            onClick={start}
             className="btn bg-ink/15 backdrop-blur-md hover:bg-ink/25"
           >
-            <span>
-              {verb} <bdi>{item.newest.label}</bdi>
-            </span>
-          </Link>
+            {verb === 'Read' ? 'Start reading' : 'Start watching'}
+          </button>
         )}
+        {/* To anyone else it would give the ending away. */}
+        {going?.caughtUp &&
+          item.newest &&
+          item.newest.label !== going.label && (
+            <Link
+              to={item.newest.to}
+              state={opening}
+              className="btn bg-ink/15 backdrop-blur-md hover:bg-ink/25"
+            >
+              <span>
+                {verb} <bdi>{item.newest.label}</bdi>
+              </span>
+            </Link>
+          )}
       </div>
     </Banner>
   );
