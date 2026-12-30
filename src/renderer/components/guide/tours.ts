@@ -404,6 +404,11 @@ export const howTos: HowTo[] = [
     steps: [
       {
         to: '/settings?to=reader',
+        at: 'reader-fit',
+        title: 'Each title its own way',
+        text: 'Manhwa open as a strip and manga from right to left. Change it while reading, and it stays so for that title.',
+      },
+      {
         at: 'reader-view',
         title: 'One page, or all in a strip',
         text: 'A strip is best for webtoons.',

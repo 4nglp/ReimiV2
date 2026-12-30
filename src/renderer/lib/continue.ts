@@ -29,6 +29,8 @@ export type Going = {
   /** The page of the series */
   about: string;
   title: string;
+  /** "Manhwa", once it was opened */
+  type?: string;
   coverURL: string;
   /** The cover isn't known, so that is a picture of the episode */
   wide: boolean;
@@ -99,6 +101,7 @@ function readingOn([key, item]: [string, Progress], posterOf: PosterOf): Going {
     opening: { title: item.title, coverURL: item.posterURL },
     about,
     title: item.title,
+    type: item.type,
     coverURL: posterOf(item.posterURL, about),
     wide: false,
     label: chapterLabel(chapterTitle),

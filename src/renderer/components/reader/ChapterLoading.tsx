@@ -3,7 +3,7 @@ import { STRIP, segmentGap } from './Scrubber';
 import { BarButton } from '../ui/Bar';
 import Cover from '../ui/Cover';
 import { BackIcon } from '../ui/icons';
-import { prefs } from '../../lib/store';
+import { useReaderView } from '../../lib/readerView';
 import { chapterLabel, splitChapterTitle } from '../../lib/text';
 
 const COVER = 'h-full w-full !rounded-lg';
@@ -13,6 +13,8 @@ const COVER = 'h-full w-full !rounded-lg';
  * reader has them, and the cover takes on its color as the pages come in.
  */
 export default function ChapterLoading({
+  series,
+  type,
   title,
   posterURL,
   chapter,
@@ -22,6 +24,9 @@ export default function ChapterLoading({
   parts,
   onLeave,
 }: {
+  /** `<source>/<manga>` */
+  series: string;
+  type?: string;
   title?: string;
   posterURL?: string;
   chapter: string;
@@ -33,7 +38,7 @@ export default function ChapterLoading({
   parts: number[];
   onLeave: () => void;
 }) {
-  const { forward } = prefs.use();
+  const { forward } = useReaderView(series, type);
   const { name } = splitChapterTitle(chapter);
   const segments = total
     ? Array.from({ length: total }, (_, i) => parts[i] ?? 0)

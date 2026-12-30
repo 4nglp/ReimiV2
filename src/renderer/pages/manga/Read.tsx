@@ -40,7 +40,8 @@ import { ActionId, actionAt, useKeyNames } from '../../lib/keys';
 import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
 import { usePosters } from '../../lib/posters';
-import { isRead, prefs, progress } from '../../lib/store';
+import { useReaderView } from '../../lib/readerView';
+import { isRead, prefs, progress, views } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { ChapterLink, Opening } from '../../types';
@@ -59,9 +60,9 @@ function Reader({
   onLeave,
   onDetails,
 }: ReaderProps & { pages: LoadedPage[] }) {
-  const settings = prefs.use();
   const progressKey = `${source}/${manga}`;
   const saved = progress.use()[progressKey];
+  const settings = useReaderView(progressKey, details?.type || saved?.type);
   const total = pages.length;
   const onFinish = useDeleteRead(progressKey, path);
 
@@ -112,6 +113,7 @@ function Reader({
         [progressKey]: {
           title: details.title,
           posterURL: details.posterURL,
+          type: details.type || undefined,
           chapterPath: path,
           chapterTitle: title,
           page: shown,
@@ -388,7 +390,14 @@ function Reader({
       </div>
 
       {zoomed && <Note text={zoomed} detail="Zoom" />}
-      {settingsAt && <ReaderSettings at={settingsAt} onClose={closeSettings} />}
+      {settingsAt && (
+        <ReaderSettings
+          at={settingsAt}
+          series={progressKey}
+          shown={settings}
+          onClose={closeSettings}
+        />
+      )}
 
       {details && (
         <ChapterDrawer
@@ -481,10 +490,18 @@ export default function Read() {
   const title =
     (text && chapter.data?.title) || current?.title || chapter.data?.title || n;
   // Nothing shows until the whole chapter is here, so no page makes you wait.
-  const ready = text ? text.length > 0 : !!images.pages && !images.missing;
   const empty = (text ?? chapter.data?.pages)?.length === 0;
   // A series read before has its title and cover here already.
   const known = progress.get()[`${s}/${m}`];
+  // Or it would open in one view and change to the title's own.
+  const isKnown =
+    !!details.data ||
+    details.error ||
+    !!known?.type ||
+    !!views.get()[`${s}/${m}`];
+  const ready = text
+    ? text.length > 0
+    : !!images.pages && !images.missing && isKnown;
   const posterOf = usePosters();
 
   // The reader handles its own keys once a chapter is showing.
@@ -586,6 +603,8 @@ export default function Read() {
           )}
           {source && !chapter.error && !empty && !images.missing && (
             <ChapterLoading
+              series={`${s}/${m}`}
+              type={details.data?.type || known?.type}
               title={details.data?.title ?? known?.title ?? opening?.title}
               posterURL={posterOf(
                 opening?.coverURL ??

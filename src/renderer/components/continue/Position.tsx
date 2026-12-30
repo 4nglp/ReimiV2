@@ -1,6 +1,6 @@
 import { segmentGap } from '../reader/Scrubber';
 import { Going, stateOf } from '../../lib/continue';
-import { prefs } from '../../lib/store';
+import { useReaderView } from '../../lib/readerView';
 
 /** More than this and the pages are too thin to tell apart */
 const MAX_SEGMENTS = 80;
@@ -10,8 +10,16 @@ const LIGHT_UP = 700;
 const WAVE = 45;
 
 /** The reader's page bar: the pages read light up one after another */
-function Pages({ read, total }: { read: number; total: number }) {
-  const { forward } = prefs.use();
+function Pages({
+  item,
+  read,
+  total,
+}: {
+  item: Going;
+  read: number;
+  total: number;
+}) {
+  const { forward } = useReaderView(item.key, item.type);
   const step = Math.min(50, LIGHT_UP / Math.max(1, read));
   return (
     <span
@@ -63,7 +71,11 @@ export default function Position({ item }: { item: Going }) {
   return (
     <div className="flex items-center gap-4">
       {item.pages > 0 && item.pages <= MAX_SEGMENTS ? (
-        <Pages read={Math.round(item.share * item.pages)} total={item.pages} />
+        <Pages
+          item={item}
+          read={Math.round(item.share * item.pages)}
+          total={item.pages}
+        />
       ) : (
         <Line share={item.share} />
       )}

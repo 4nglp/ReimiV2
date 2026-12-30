@@ -22,9 +22,24 @@ export default function Reader() {
     <>
       <Section id="reader" title="Reader">
         <Setting
+          tour="reader-fit"
+          title="Open each title the way it was made"
+          hint="Manhwa and manhua as one long strip, manga from right to left. What you change while reading is kept for that title."
+        >
+          <Switch
+            label="Open each title the way it was made"
+            on={settings.fitToType}
+            onChange={(fitToType) => change({ fitToType })}
+          />
+        </Setting>
+        <Setting
           tour="reader-view"
           title="View"
-          hint="The whole page, a page as wide as the window, or one long strip you scroll."
+          hint={
+            settings.fitToType
+              ? 'For manga: the whole page, a page as wide as the window, or one long strip.'
+              : 'The whole page, a page as wide as the window, or one long strip you scroll.'
+          }
         >
           <Segmented
             label="View"
@@ -36,7 +51,11 @@ export default function Reader() {
         <Setting
           tour="reader-next"
           title="Next page"
-          hint="The arrow key and side of the screen that move you forward."
+          hint={
+            settings.fitToType
+              ? 'The arrow key and side that move you forward, where a title’s type isn’t known.'
+              : 'The arrow key and side of the screen that move you forward.'
+          }
         >
           <Segmented
             label="Next page"

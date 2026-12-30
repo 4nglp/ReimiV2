@@ -148,6 +148,8 @@ export const stills = createStore<Record<string, { at: number; url: string }>>(
 export type Progress = {
   title: string;
   posterURL: string;
+  /** "Manhwa", which decides how it opens */
+  type?: string;
   chapterPath: string;
   chapterTitle: string;
   page: number;
@@ -271,7 +273,21 @@ export const discarded = createStore<[string, string][]>(
   (value) => (Array.isArray(value) ? value : []),
 );
 
+/** How a title is read, where that was chosen for it alone */
+export type ReaderView = Partial<Pick<Prefs, 'mode' | 'fit' | 'forward'>>;
+
+/** Keyed as in `progress` */
+export const views = createStore<Record<string, ReaderView>>(
+  'reader views',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, ReaderView>)
+      : {},
+);
+
 export type Prefs = {
+  /** Whether manhwa open as a strip and manga from right to left */
+  fitToType: boolean;
   mode: 'paged' | 'strip';
   fit: 'screen' | 'width';
   /** Which arrow key and which side of the page moves forward */
@@ -325,6 +341,7 @@ export type Prefs = {
 };
 
 export const defaultPrefs: Prefs = {
+  fitToType: true,
   mode: 'paged',
   fit: 'screen',
   forward: 'right',

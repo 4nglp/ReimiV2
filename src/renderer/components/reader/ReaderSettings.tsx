@@ -2,6 +2,7 @@ import { SIDES, VIEWS, asView, viewOf } from './options';
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
 import { useKeyNames } from '../../lib/keys';
 import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
+import { Shown, changeView } from '../../lib/readerView';
 import { prefs } from '../../lib/store';
 
 type KeyFor = ReturnType<typeof useKeyNames<'reader'>>;
@@ -52,12 +53,17 @@ const shortcutsWith = (keyFor: KeyFor): Shortcut[][] => [
 
 export default function ReaderSettings({
   at,
+  series,
+  shown,
   onClose,
 }: {
   at: Corner;
+  /** `<source>/<manga>` */
+  series: string;
+  shown: Shown;
   onClose: () => void;
 }) {
-  const { mode, fit, forward, scrollSpeed } = prefs.use();
+  const { scrollSpeed, fitToType } = prefs.use();
   const keyFor = useKeyNames('reader');
   return (
     <>
@@ -71,20 +77,21 @@ export default function ReaderSettings({
       >
         <Choice
           label="View"
-          value={viewOf({ mode, fit })}
-          onChange={(view) =>
-            prefs.update((all) => ({ ...all, ...asView(view) }))
-          }
+          value={viewOf(shown)}
+          onChange={(view) => changeView(series, asView(view))}
           options={VIEWS}
         />
         <Choice
           label="Next page is on the"
-          value={forward}
-          onChange={(value) =>
-            prefs.update((all) => ({ ...all, forward: value }))
-          }
+          value={shown.forward}
+          onChange={(forward) => changeView(series, { forward })}
           options={SIDES}
         />
+        {fitToType && (
+          <p className="px-3 pb-2 text-[13px] leading-5 text-muted">
+            Both are kept for this title only.
+          </p>
+        )}
         <Choice
           label="Scroll speed"
           value={scrollSpeed}

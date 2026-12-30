@@ -12,6 +12,7 @@ import {
   prefs,
   progress,
   synced,
+  views,
   watching,
 } from './store';
 import { withPlain } from './oldPaths';
@@ -58,12 +59,12 @@ type List = { path: string }[];
 type Table = Record<string, unknown>;
 
 const lists = { library, favorites };
-const tables = { banners, posters, profile: me, progress, watching };
+const tables = { banners, posters, profile: me, progress, views, watching };
 const isList = (kind: string): kind is keyof typeof lists => kind in lists;
 const isTable = (kind: string): kind is keyof typeof tables => kind in tables;
 
 /** Raise it when there is another kind, so that all of it is asked for again. */
-export const KINDS = 2;
+export const KINDS = 3;
 /** Not one that only a newer version has */
 export const isKnown = (kind: string) =>
   isList(kind) || isTable(kind) || kind === 'categories' || kind === 'prefs';
