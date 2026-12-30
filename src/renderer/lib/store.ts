@@ -309,6 +309,8 @@ export type Prefs = {
   chapterOrder: 'newest' | 'oldest';
   episodeOrder: 'newest' | 'oldest';
   libraryOrder: 'opened' | 'added' | 'title';
+  /** Which groups of the sidebar were closed (`true`) or opened */
+  folded: Record<string, boolean>;
   /** Sources and sections of their pages that aren't shown, by id */
   sourcesOff: string[];
   sectionsOff: string[];
@@ -356,6 +358,7 @@ export const defaultPrefs: Prefs = {
   chapterOrder: 'newest',
   episodeOrder: 'oldest',
   libraryOrder: 'opened',
+  folded: {},
   sourcesOff: [],
   sectionsOff: [],
   hideAdult: true,

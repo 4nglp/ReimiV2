@@ -1,6 +1,12 @@
-import { MouseEvent, ReactNode, useRef, useState } from 'react';
+import {
+  MouseEvent,
+  ReactNode,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { newCategory, routeOf } from './categories/dialogs';
 import useCategoryMenu from './categories/useCategoryMenu';
 import useDrop from './categories/useDrop';
@@ -10,12 +16,19 @@ import ProfileLink from './profile/ProfileLink';
 import { AddIcon } from './ui/icons';
 import { hasCloud } from '../lib/cloud';
 import { useGiven } from '../lib/given';
-import { downloadQueue, downloads, favorites, library } from '../lib/store';
+import {
+  downloadQueue,
+  downloads,
+  favorites,
+  library,
+  prefs,
+} from '../lib/store';
 import { isIn } from '../lib/categories';
 import { useUnread } from '../lib/chat';
 import { useNewCount } from '../lib/news';
 import { around } from '../lib/presence';
 import { online } from '../lib/online';
+import closedGroups from '../lib/sidebar';
 import { SourceItem, useSourceGroups } from '../sources/shown';
 
 const LANGUAGES: Record<SourceItem['language'], string> = {
@@ -128,6 +141,79 @@ function Section({
   );
 }
 
+/** The sources of one kind, which can be closed to make room */
+function Sources({
+  kind,
+  sources,
+  isFolded,
+}: {
+  kind: string;
+  sources: SourceItem[];
+  isFolded: boolean;
+}) {
+  const [, open] = useLocation().pathname.split('/');
+  // The one that is open stays in sight.
+  const shown = isFolded
+    ? sources.filter(({ id, recommended }) => recommended || id === open)
+    : sources;
+  const hidden = sources.length - shown.length;
+  return (
+    <section
+      aria-label={kind}
+      className="mt-6 flex flex-col gap-0.5 [@media(max-height:900px)]:mt-3"
+    >
+      <h2>
+        <button
+          type="button"
+          aria-expanded={!isFolded}
+          onClick={() =>
+            prefs.update((all) => ({
+              ...all,
+              folded: { ...all.folded, [kind]: !isFolded },
+            }))
+          }
+          className="group flex h-8 w-full items-center justify-between rounded-lg px-3 text-[13px] font-medium text-ink -outline-offset-2 transition-colors duration-150 hover:bg-surface"
+        >
+          {kind}
+          <span
+            className={`text-xs font-normal text-muted transition-opacity duration-150 ${isFolded ? '' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}
+          >
+            {isFolded ? hidden > 0 && `Show ${hidden}` : 'Hide'}
+          </span>
+        </button>
+      </h2>
+      {shown.map(({ id, name, language, recommended }) => (
+        <Item
+          key={id}
+          to={`/${id}`}
+          recommended={recommended}
+          note={
+            <abbr title={LANGUAGES[language]} className="no-underline">
+              {language}
+            </abbr>
+          }
+        >
+          {name}
+        </Item>
+      ))}
+    </section>
+  );
+}
+
+/** Each fades out at its end, where there may be more. */
+const SCROLLS =
+  'flex flex-col overflow-y-auto overscroll-contain px-3 pb-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-16px),transparent)] [scrollbar-width:none]';
+
+function useWindowHeight() {
+  return useSyncExternalStore(
+    (listener) => {
+      window.addEventListener('resize', listener);
+      return () => window.removeEventListener('resize', listener);
+    },
+    () => window.innerHeight,
+  );
+}
+
 export default function SideBar() {
   const series = library.use();
   const { titles: hearts } = useGiven();
@@ -142,6 +228,8 @@ export default function SideBar() {
 
   const isOnline = online.use();
   const groups = useSourceGroups();
+  const height = useWindowHeight();
+  const closed = closedGroups(groups, names.length, height, prefs.use().folded);
   const here = around.use().size;
   const fresh = useNewCount();
   const unread = useUnread();
@@ -164,7 +252,7 @@ export default function SideBar() {
         </span>
       </div>
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)] [scrollbar-width:none]">
+        <div className={`min-h-0 shrink ${SCROLLS}`}>
           <Item to="/" end note={series.length}>
             Library
           </Item>
@@ -187,31 +275,21 @@ export default function SideBar() {
           {isOnline ? (
             <div data-tour="sources">
               {groups.map(({ kind, sources }) => (
-                <Section key={kind} title={kind}>
-                  {sources.map(({ id, name, language, recommended }) => (
-                    <Item
-                      key={id}
-                      to={`/${id}`}
-                      recommended={recommended}
-                      note={
-                        <abbr
-                          title={LANGUAGES[language]}
-                          className="no-underline"
-                        >
-                          {language}
-                        </abbr>
-                      }
-                    >
-                      {name}
-                    </Item>
-                  ))}
-                </Section>
+                <Sources
+                  key={kind}
+                  kind={kind}
+                  sources={sources}
+                  isFolded={closed.has(kind)}
+                />
               ))}
             </div>
           ) : (
             <OfflineNote />
           )}
+        </div>
 
+        {/* Apart from the sources, so it is always in sight */}
+        <div className={`max-h-[42%] shrink-0 grow ${SCROLLS}`}>
           <Section
             title="Categories"
             action={
