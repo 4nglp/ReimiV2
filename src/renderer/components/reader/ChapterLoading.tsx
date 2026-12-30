@@ -1,8 +1,11 @@
+import { useEffect, useRef } from 'react';
 import ChapterCard from './ChapterCard';
+import LastTime from './LastTime';
 import { STRIP, segmentGap } from './Scrubber';
 import { BarButton } from '../ui/Bar';
 import Cover from '../ui/Cover';
 import { BackIcon } from '../ui/icons';
+import { Recap } from '../../lib/recap';
 import { useReaderView } from '../../lib/readerView';
 import { chapterLabel, splitChapterTitle } from '../../lib/text';
 
@@ -22,6 +25,9 @@ export default function ChapterLoading({
   total,
   fraction,
   parts,
+  recap,
+  ready,
+  onStart,
   onLeave,
 }: {
   /** `<source>/<manga>` */
@@ -36,13 +42,24 @@ export default function ChapterLoading({
   fraction: number;
   /** How much of each page is here, 0 to 1 */
   parts: number[];
+  /** What was read last; it then waits for `onStart` */
+  recap: Recap | null;
+  ready: boolean;
+  onStart: () => void;
   onLeave: () => void;
 }) {
   const { forward } = useReaderView(series, type);
   const { name } = splitChapterTitle(chapter);
   const segments = total
     ? Array.from({ length: total }, (_, i) => parts[i] ?? 0)
-    : [0];
+    : [Number(ready)];
+
+  // So that Enter and Space go on
+  const start = useRef<HTMLButtonElement>(null);
+  const waits = !!recap && ready;
+  useEffect(() => {
+    if (waits) start.current?.focus({ preventScroll: true });
+  }, [waits]);
 
   return (
     // Prefetched chapters open at once, so this waits before appearing.
@@ -52,33 +69,56 @@ export default function ChapterLoading({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col justify-center">
-        <ChapterCard
-          cover={
-            <>
-              <Cover
-                src={posterURL ?? ''}
-                title={title ?? ''}
-                eager
-                className={`${COVER} opacity-35 grayscale`}
-              />
-              {posterURL && (
-                <div
-                  aria-hidden
-                  className="motion-move absolute inset-0 transition-[clip-path] duration-500 ease-out"
-                  style={{ clipPath: `inset(${(1 - fraction) * 100}% 0 0 0)` }}
-                >
-                  <Cover src={posterURL} title="" eager className={COVER} />
-                </div>
-              )}
-            </>
-          }
-          above={<bdi>{title}</bdi>}
-          heading={<bdi>{chapter && chapterLabel(chapter)}</bdi>}
-          name={name}
-        >
-          {/* The room ChapterEnd's buttons take, so the text doesn't move */}
-          <div aria-hidden className="mt-8 h-11" />
-        </ChapterCard>
+        {recap ? (
+          <LastTime
+            recap={recap}
+            forward={forward}
+            title={title}
+            heading={chapter && chapterLabel(chapter)}
+            name={name}
+            action={
+              <button
+                ref={start}
+                type="button"
+                disabled={!ready}
+                onClick={onStart}
+                className="btn btn-primary min-w-44 shrink-0"
+              >
+                {ready ? 'Start reading' : 'Loading'}
+              </button>
+            }
+          />
+        ) : (
+          <ChapterCard
+            cover={
+              <>
+                <Cover
+                  src={posterURL ?? ''}
+                  title={title ?? ''}
+                  eager
+                  className={`${COVER} opacity-35 grayscale`}
+                />
+                {posterURL && (
+                  <div
+                    aria-hidden
+                    className="motion-move absolute inset-0 transition-[clip-path] duration-500 ease-out"
+                    style={{
+                      clipPath: `inset(${(1 - fraction) * 100}% 0 0 0)`,
+                    }}
+                  >
+                    <Cover src={posterURL} title="" eager className={COVER} />
+                  </div>
+                )}
+              </>
+            }
+            above={<bdi>{title}</bdi>}
+            heading={<bdi>{chapter && chapterLabel(chapter)}</bdi>}
+            name={name}
+          >
+            {/* The room ChapterEnd's buttons take, so the text doesn't move */}
+            <div aria-hidden className="mt-8 h-11" />
+          </ChapterCard>
+        )}
       </div>
 
       <div className={STRIP}>
@@ -105,7 +145,7 @@ export default function ChapterLoading({
           ))}
         </div>
         <p className="min-w-12 text-end text-xs tabular-nums text-muted">
-          {total ? `${settled} / ${total}` : ''}
+          {total && !ready ? `${settled} / ${total}` : ''}
         </p>
       </div>
     </div>

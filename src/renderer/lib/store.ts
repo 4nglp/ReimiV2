@@ -305,6 +305,8 @@ export type Prefs = {
   fullscreen: boolean;
   /** Whether a downloaded chapter goes once it was read to its end */
   deleteRead: boolean;
+  /** Whether what was read last is shown after a long time away */
+  recap: boolean;
   /** How chapter lists are sorted */
   chapterOrder: 'newest' | 'oldest';
   episodeOrder: 'newest' | 'oldest';
@@ -357,6 +359,7 @@ export const defaultPrefs: Prefs = {
   keys: {},
   fullscreen: true,
   deleteRead: false,
+  recap: true,
   chapterOrder: 'newest',
   episodeOrder: 'oldest',
   libraryOrder: 'opened',

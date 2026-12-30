@@ -41,6 +41,7 @@ import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
 import { usePosters } from '../../lib/posters';
 import { useReaderView } from '../../lib/readerView';
+import useRecap from '../../lib/recap';
 import { isRead, prefs, progress, views } from '../../lib/store';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
@@ -487,7 +488,7 @@ export default function Read() {
     `${s}/${m}/${n}`,
     text ? undefined : chapter.data?.pages,
   );
-  const { current, next } = neighbours(details.data?.chapters, n);
+  const { current, next, previous } = neighbours(details.data?.chapters, n);
   // A novel's chapters are mostly named in their text only.
   const title =
     (text && chapter.data?.title) || current?.title || chapter.data?.title || n;
@@ -501,9 +502,25 @@ export default function Read() {
     details.error ||
     !!known?.type ||
     !!views.get()[`${s}/${m}`];
-  const ready = text
+  const loaded = text
     ? text.length > 0
     : !!images.pages && !images.missing && isKnown;
+  const strip =
+    useReaderView(`${s}/${m}`, details.data?.type || known?.type).mode ===
+    'strip';
+  const { recap, endRecap } = useRecap({
+    source: s,
+    manga: m,
+    path: n,
+    title,
+    chapter: chapter.data,
+    loaded: images.pages,
+    strip,
+    previous,
+    settled: !!details.data || !!details.error,
+  });
+  // After a long time away it waits until one goes on.
+  const ready = loaded && !recap;
   const posterOf = usePosters();
 
   // The reader handles its own keys once a chapter is showing.
@@ -619,6 +636,9 @@ export default function Read() {
               total={chapter.data?.pages.length}
               fraction={images.fraction}
               parts={images.parts}
+              recap={recap}
+              ready={loaded}
+              onStart={endRecap}
               onLeave={leave}
             />
           )}

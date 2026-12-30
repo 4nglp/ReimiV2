@@ -77,6 +77,17 @@ export default function Reader() {
           />
         </Setting>
         <Setting
+          tour="recap"
+          title="Remind me where I was"
+          hint="After two weeks away from a title, its last pages are shown again before you go on."
+        >
+          <Switch
+            label="Remind me where I was"
+            on={settings.recap}
+            onChange={(recap) => change({ recap })}
+          />
+        </Setting>
+        <Setting
           title="Fullscreen"
           hint={`Open chapters in fullscreen. Press ${keyFor('fullscreen')} while reading to switch.`}
         >
