@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ChapterDrawer from '../../components/reader/ChapterDrawer';
 import ChapterEnd from '../../components/reader/ChapterEnd';
+import Scrambled from '../../components/reader/Scrambled';
 import { STRIP } from '../../components/reader/Scrubber';
 import TextSettings from '../../components/reader/TextSettings';
 import TextView, {
@@ -32,6 +33,7 @@ import useDiscord from '../../lib/discord';
 import { useDeleteRead } from '../../lib/downloads';
 import { load } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
+import { isScrambled } from '../../lib/novelText';
 import { usePosters } from '../../lib/posters';
 import { isRead, prefs, progress } from '../../lib/store';
 import {
@@ -40,6 +42,7 @@ import {
   safeDecode,
   splitChapterTitle,
 } from '../../lib/text';
+import { numberOf } from '../../sources/elsewhere';
 import { mangaSources } from '../../sources/manga';
 import { ChapterLink } from '../../types';
 
@@ -211,6 +214,7 @@ export default function TextReader({
   }, []);
 
   const { name } = splitChapterTitle(title);
+  const scrambled = useMemo(() => isScrambled(text), [text]);
   const label = chapterLabel(title);
   const read = percent(page, total);
   const cover = usePosters()(
@@ -245,16 +249,27 @@ export default function TextReader({
           page={page}
           onPage={setPage}
           heading={
-            <header className="mb-[2.5em] text-center" dir="auto">
-              <p dir="ltr" className="text-base font-medium text-muted">
-                {label}
-              </p>
-              {name && (
-                <h1 className="mt-2 text-[1.7em] font-bold leading-[1.6]">
-                  {name}
-                </h1>
+            <>
+              <header className="mb-[2.5em] text-center" dir="auto">
+                <p dir="ltr" className="text-base font-medium text-muted">
+                  {label}
+                </p>
+                {name && (
+                  <h1 className="mt-2 text-[1.7em] font-bold leading-[1.6]">
+                    {name}
+                  </h1>
+                )}
+              </header>
+              {scrambled && (
+                <Scrambled
+                  source={source}
+                  names={[details?.title, details?.altTitle].filter(
+                    (one): one is string => !!one,
+                  )}
+                  number={numberOf({ title })}
+                />
               )}
-            </header>
+            </>
           }
           end={
             <ChapterEnd

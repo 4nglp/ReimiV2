@@ -117,6 +117,22 @@ export function readable(content: string): { name?: string; text: string[] } {
   return { name: name || undefined, text: paragraphs };
 }
 
+/*
+ * Text that was taken out of a PDF: the words of each line come backwards, and
+ * "لا" is turned around, so "الأحياء" is written "األحياء". No Arabic word
+ * begins like that. Where the lines ended is lost, so it can't be put right.
+ */
+const TURNED = /^[وفبكل]{0,2}ا[اأإآ]ل/;
+/** One can be a slip of the pen. */
+const FEW = 5;
+const SHARE = 0.01;
+
+export function isScrambled(text: string[]) {
+  const words = text.flatMap((line) => line.match(/[\u0600-\u06ff]+/g) ?? []);
+  const turned = words.filter((word) => TURNED.test(word)).length;
+  return turned >= FEW && turned >= words.length * SHARE;
+}
+
 /** Lines in Latin letters only are read from the left */
 export const directionOf = (paragraph: string) =>
   /[A-Za-z]/.test(paragraph) && !/[\u0600-\u06ff]/.test(paragraph)

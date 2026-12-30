@@ -1,4 +1,9 @@
-import { PAUSE, directionOf, readable } from '../renderer/lib/novelText';
+import {
+  PAUSE,
+  directionOf,
+  isScrambled,
+  readable,
+} from '../renderer/lib/novelText';
 
 const chapter = (...lines: string[]) => lines.join('\n\n');
 const story = Array.from({ length: 12 }, (_, i) => `كان هذا السطر رقم ${i}.`);
@@ -79,4 +84,24 @@ describe('the text of a novel', () => {
     expect(directionOf('“…”')).toBe('rtl');
     expect(directionOf('Level up!')).toBe('ltr');
   });
+});
+
+test('text with its words turned around is told apart', () => {
+  const turned = [
+    'تحت سوداء وهاالت شاحبة بشرة ذو المظهر ضعيف شاب جلس',
+    'الرخيص االصطناعي النوع ليس',
+    'الفقيرة األحياء ذوي للمواطنين فقط متاحًا',
+    'االنتهاء وشك على حياته كانت شيء، كل فبعد .',
+    'واألمر اإلنسان االسم',
+  ];
+  expect(isScrambled(turned)).toBe(true);
+  expect(
+    isScrambled([
+      'كانت حياته على وشك الانتهاء، والأمر الآن للإنسان والأحياء الفقيرة.',
+      'الألم أإلى هنا؟ أأل ذلك؟',
+    ]),
+  ).toBe(false);
+  // A single slip in a chapter that is fine
+  expect(isScrambled([...Array(50).fill('جلس شاب ضعيف'), 'األمر'])).toBe(false);
+  expect(isScrambled(['Only English'])).toBe(false);
 });
