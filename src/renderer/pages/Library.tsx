@@ -16,6 +16,7 @@ import { EntryGridSkeleton } from '../components/manga/EntryCard';
 import { TitleCard } from '../components/profile/Cards';
 import useTitleMenu from '../components/profile/useTitleMenu';
 import useDetails from '../components/useDetails';
+import { moveElsewhere } from '../components/MoveDialog';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
 import { Message, Outdated } from '../components/ui/States';
@@ -527,6 +528,18 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
                   paths: [menu.item.path],
                 }),
             },
+            ...(isOnline
+              ? [
+                  {
+                    label: 'Move to another source',
+                    onSelect: () =>
+                      moveElsewhere({
+                        ...menu.item,
+                        posterURL: ownCoverOf(menu.item),
+                      }),
+                  },
+                ]
+              : []),
             ...(categoryName
               ? [
                   {

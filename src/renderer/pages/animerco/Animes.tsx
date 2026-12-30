@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { SeasonPage, WatchButton, toWatch } from './Season';
 import EpisodeCard from '../../components/anime/EpisodeCard';
+import { useMoveFrom } from '../../components/MoveDialog';
 import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
 import { anilistPage } from '../../lib/anilist';
@@ -12,6 +13,7 @@ import { getSeries } from '../../sources/anime';
 
 export default function Animes() {
   const { a = '' } = useParams();
+  const move = useMoveFrom(`/animerco/animes/${a}`);
   const saved = watching.use()[`animes/${safeDecode(a)}`];
   const { data, error, retry } = useLoad(`details:animerco/animes/${a}`, () =>
     getSeries(a),
@@ -20,7 +22,7 @@ export default function Animes() {
   if (error) {
     return (
       <div className="px-8">
-        <LoadError source="Animerco" retry={retry} />
+        <LoadError source="Animerco" retry={retry} move={move} />
       </div>
     );
   }

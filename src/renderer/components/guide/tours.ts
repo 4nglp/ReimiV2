@@ -329,6 +329,23 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'move',
+    title: 'Move a title to another source',
+    group: 'Keep',
+    words: 'switch change site english arabic broken down transfer migrate',
+    pages: ['library', 'category'],
+    when: () => library.get().length > 0,
+    steps: [
+      {
+        to: '/',
+        menu: 'li[data-tour="title"] article',
+        at: '[role="menu"]:not([data-closing])',
+        title: 'Right click a cover',
+        text: 'Move to another source looks for it on the others. You see what comes along, like your place and categories, before anything is changed.',
+      },
+    ],
+  },
+  {
     id: 'watch',
     title: 'Watch an anime',
     group: 'Watch',

@@ -45,9 +45,12 @@ export function Outdated({
 export function LoadError({
   source,
   retry,
+  move,
 }: {
   source: string;
   retry: () => void;
+  /** Only where a title is, which others may have too */
+  move?: () => void;
 }) {
   const isOnline = online.use();
   if (!isOnline) {
@@ -69,9 +72,16 @@ export function LoadError({
     <Message
       title={`Can't reach ${source}`}
       action={
-        <button type="button" className="btn btn-primary" onClick={retry}>
-          Try again
-        </button>
+        <>
+          <button type="button" className="btn btn-primary" onClick={retry}>
+            Try again
+          </button>
+          {move && (
+            <button type="button" className="btn btn-quiet" onClick={move}>
+              Move to another source
+            </button>
+          )}
+        </>
       }
     >
       Check your internet connection. If it works, the site itself is down.

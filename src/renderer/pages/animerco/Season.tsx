@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import EpisodeCardSkeleton from '../../components/anime/EpisodeCardSkeleton';
 import Episodes from '../../components/anime/Episodes';
+import { useMoveFrom } from '../../components/MoveDialog';
 import ReadOn from '../../components/ReadOn';
 import useReadOn from '../../components/useReadOn';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
@@ -146,6 +147,7 @@ export function SeasonPage({
 }) {
   const { pathname } = useLocation();
   const all = watching.use();
+  const move = useMoveFrom(pathname);
   const { data, error, retry } = useLoad(
     `details:${source ?? 'animerco'}/${kind}/${path}`,
     () => (source ? getTitle(source, path, kind) : getSeason(path)),
@@ -170,7 +172,11 @@ export function SeasonPage({
   if (error) {
     return (
       <div className="px-8">
-        <LoadError source={animeSources[source ?? 'animerco']} retry={retry} />
+        <LoadError
+          source={animeSources[source ?? 'animerco']}
+          retry={retry}
+          move={move}
+        />
       </div>
     );
   }

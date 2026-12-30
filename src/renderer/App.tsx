@@ -21,6 +21,7 @@ import Person from './pages/Person';
 import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
+import MoveDialog from './components/MoveDialog';
 import PosterDialog from './components/PosterDialog';
 import {
   NeedsConnection,
@@ -252,6 +253,7 @@ function AppRoutes() {
       <Welcome />
       <CategoryDialogs />
       <PosterDialog />
+      <MoveDialog />
       <OwnTitle />
       <Toast />
       <Alerts />

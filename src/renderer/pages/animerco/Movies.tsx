@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import ReadOn from '../../components/ReadOn';
 import useReadOn from '../../components/useReadOn';
+import { useMoveFrom } from '../../components/MoveDialog';
 import TitlePage, { TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
 import { anilistPage } from '../../lib/anilist';
@@ -11,6 +12,7 @@ import { Opening } from '../../types';
 
 export default function Movies() {
   const { a = '' } = useParams();
+  const move = useMoveFrom(`/animerco/movies/${a}`);
   const { data, error, retry } = useLoad(`details:animerco/movies/${a}`, () =>
     getMovie(a),
   );
@@ -20,7 +22,7 @@ export default function Movies() {
   if (error) {
     return (
       <div className="px-8">
-        <LoadError source="Animerco" retry={retry} />
+        <LoadError source="Animerco" retry={retry} move={move} />
       </div>
     );
   }

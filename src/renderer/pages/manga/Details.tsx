@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Chapters from '../../components/manga/Chapters';
+import { useMoveFrom } from '../../components/MoveDialog';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError, Message } from '../../components/ui/States';
 import { catchUpManga } from '../../lib/catchUp';
@@ -137,6 +138,7 @@ function Loaded({
 export default function Details() {
   const { m = '', s = '' } = useParams();
   const source = mangaSources[s];
+  const move = useMoveFrom(`/${s}/manga/${m}`);
   const { data, error, retry } = useLoad(
     source ? `details:${s}/${m}` : null,
     () => source.details(m),
@@ -149,8 +151,19 @@ export default function Details() {
   if (!source) {
     return (
       <div className="px-8">
-        <Message title="This source is no longer available">
-          Look for the same manga on another source from the sidebar.
+        <Message
+          title="This source is no longer available"
+          action={
+            move && (
+              <button type="button" className="btn btn-primary" onClick={move}>
+                Move to another source
+              </button>
+            )
+          }
+        >
+          {move
+            ? 'What you read and where you stopped can come along to another one.'
+            : 'Look for the same manga on another source from the sidebar.'}
         </Message>
       </div>
     );
@@ -158,7 +171,7 @@ export default function Details() {
   if (error) {
     return (
       <div className="px-8">
-        <LoadError source={source.name} retry={retry} />
+        <LoadError source={source.name} retry={retry} move={move} />
       </div>
     );
   }
