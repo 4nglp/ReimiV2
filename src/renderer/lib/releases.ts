@@ -13,7 +13,12 @@ import {
   watching,
 } from './store';
 import { chapterLabel, episodeLabel, safeDecode } from './text';
-import { getEpisodesAt, isAnimeSource, isSeasonSource } from '../sources/anime';
+import {
+  getAboutAt,
+  getEpisodesAt,
+  isAnimeSource,
+  isSeasonSource,
+} from '../sources/anime';
 import { getChaptersOf, mangaSources } from '../sources/manga';
 
 /**
@@ -41,6 +46,9 @@ const EVERY_DONE = 48 * HOUR;
 const AGAIN = HOUR / 2;
 /** One title after another, so that no site is asked for much at once */
 const PAUSE = 3_000;
+/* Whoever opens the calendar waits for its anime, so those come first there. */
+const PAUSE_WAITED = 500;
+const TOGETHER_WAITED = 3;
 /** The app has enough to load when it opens. */
 const FIRST = 15_000;
 /** So that several are one alert */
@@ -237,6 +245,28 @@ async function check(item: SeriesItem) {
   }
 }
 
+/**
+ * For the calendar, which waits for it. AniZone's page says enough in half a
+ * second, where its newest episodes can take ten; those are looked for later.
+ */
+async function learnAbout(item: SeriesItem, again = true): Promise<void> {
+  const [, source, , slug] = item.path.split('/');
+  if (source !== 'anizone') return check(item);
+  try {
+    const learned = await getAboutAt(safeDecode(slug));
+    const before = releases.get()[safeDecode(item.path)];
+    keep(item.path, { ...(before ?? { at: 0, fresh: 0 }), ...learned });
+    return undefined;
+  } catch {
+    if (!again) return check(item);
+    // Much is asked for at the start, and some of it refused.
+    await new Promise((resolve) => {
+      setTimeout(resolve, PAUSE_WAITED * 3);
+    });
+    return learnAbout(item, false);
+  }
+}
+
 /** The page of the title that is open, also while it is read or watched */
 export function pageOpen(pathname: string, series?: string) {
   const [, source, kind, slug] = pathname.split('/');
@@ -280,6 +310,7 @@ export function useReleases() {
     if (page) visit(page);
   }, [page]);
 
+  const isWaiting = pathname === '/calendar';
   useEffect(() => {
     if (!active) return undefined;
     let stopped = false;
@@ -288,7 +319,7 @@ export function useReleases() {
       const now = Date.now();
       const all = releases.get();
       const at = ({ path }: SeriesItem) => all[safeDecode(path)]?.at ?? 0;
-      const [next] = library
+      const due = library
         .get()
         .filter(canCheck)
         .filter(({ path }) => {
@@ -296,15 +327,26 @@ export function useReleases() {
           return isDue(release, now) || needsAbout(path, release);
         })
         .sort((a, b) => at(a) - at(b));
-      if (next) await check(next);
-      if (!stopped) timer = setTimeout(run, PAUSE);
+      const wanted = isWaiting
+        ? due.filter(({ path }) => needsAbout(path, all[safeDecode(path)]))
+        : [];
+      await Promise.all(
+        wanted.length
+          ? wanted.slice(0, TOGETHER_WAITED).map((item) => learnAbout(item))
+          : due.slice(0, 1).map(check),
+      );
+      if (stopped) return;
+      timer = setTimeout(run, wanted.length ? PAUSE_WAITED : PAUSE);
     };
-    timer = setTimeout(run, Math.max(PAUSE, FIRST - performance.now()));
+    timer = setTimeout(
+      run,
+      isWaiting ? 0 : Math.max(PAUSE, FIRST - performance.now()),
+    );
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [active]);
+  }, [active, isWaiting]);
 
   // What is known of a title goes with it.
   const kept = library.use();

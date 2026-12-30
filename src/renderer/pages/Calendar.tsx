@@ -24,7 +24,7 @@ import { useFirstOf } from '../sources/shown';
 
 /** AniList seldom knows more. */
 const LAST_WEEK = 3;
-const ASKS_EVERY = 15_000;
+const ASKS_EVERY = 6_000;
 
 function Episode({
   airing,
@@ -175,7 +175,7 @@ export default function Calendar() {
       {left > 0 && (
         <p role="status" className="mb-6 text-muted">
           Looking through your library. {left} {left === 1 ? 'title' : 'titles'}{' '}
-          left.
+          left, and each one shows up here as it&apos;s found.
         </p>
       )}
       {!shows.length && !left && (
@@ -195,7 +195,7 @@ export default function Calendar() {
       )}
       {error && <LoadError source="AniList" retry={retry} />}
 
-      {shows.length > 0 && !error && (
+      {(shows.length > 0 || left > 0) && !error && (
         <ol className="mb-12 grid gap-8 wide:grid-cols-7 wide:gap-4">
           {days.map(({ start, name, date, isToday, items }) => (
             <li

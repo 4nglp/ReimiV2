@@ -341,6 +341,16 @@ export async function getSeasonOf(series: string, episode: string) {
   return at === -1 ? null : getSeason(paths[at + 1]);
 }
 
+/** What AniZone's calls it, how many there are and whether more are coming */
+export async function getAboutAt(path: string) {
+  const page = await anizone.getAboutOf(path);
+  const { eps, ...about } = listedFrom({ ...page, eps: [] });
+  return {
+    about: { ...about, count: page.count },
+    done: englishStatus(page.status ?? '') === 'Completed',
+  };
+}
+
 /**
  * The episodes of a page and whether more are coming, without asking AniList.
  * A series' are those of its newest season.

@@ -408,6 +408,10 @@ export async function getAnime(
   };
 }
 
+/** What its page says at once, without its episodes */
+export const getAboutOf = async (path: string) =>
+  readTitle(await titlePage(path));
+
 /** The last episodes alone, two requests at most however many there are */
 export async function getNewestOf(path: string) {
   const html = await titlePage(path);
