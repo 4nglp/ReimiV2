@@ -60,7 +60,8 @@ stays taken.
 
 Everyone with "Day One" can also make one title of their own in the app, which
 offers it once. `name_title` refuses those that say who someone is here, such as
-"Developer", but it knows no other bad words. This takes one away:
+"Developer", and those somebody has already, but it knows no bad words. This
+takes one away:
 
 ```sql
 update people set own_title = null where username = 'someone';

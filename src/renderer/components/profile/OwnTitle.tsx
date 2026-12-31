@@ -53,8 +53,8 @@ function Form({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit}>
       <p className="text-[15px] leading-6 text-ink/75">
         {isOffer
-          ? 'You were here from day one, so you can make up a title of your own. It is on your profile, beside the ones you were given.'
-          : 'It is on your profile, beside the ones you were given.'}
+          ? 'Thank you for being here from day one. You can now make up a title that only you have. It is on your profile, beside the ones you were given.'
+          : 'Only you have it. It is on your profile, beside the ones you were given.'}
       </p>
       <label htmlFor={id} className="mt-5 block text-sm font-medium">
         Title

@@ -44,6 +44,7 @@ test('what a title can be', () => {
 
 test('why it was refused', () => {
   expect(refusalOf(new CloudError(400, 'title:taken'))).toMatch(/another/);
+  expect(refusalOf(new CloudError(400, 'title:used'))).toMatch(/already/);
   expect(refusalOf(new CloudError(404, ''))).toMatch(/available yet/);
   expect(refusalOf(new Error('x'))).toMatch(/minute/);
 });

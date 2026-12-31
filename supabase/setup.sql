@@ -461,8 +461,21 @@ begin
 end;
 $$;
 
+-- What is left of a title when only its letters and numbers count, so that
+-- "Night Reader" and "night-reader!" are the same
+create or replace function public.title_key(title text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select regexp_replace(lower(normalize(title, NFKD)),
+    E'[\u0300-\u036f\u0653-\u0655\\s.,!?''&+-]', '', 'g');
+$$;
+
 -- Those with "Day One" make a title of their own, or change it; empty takes it
--- away. It can't be one that says who someone is here.
+-- away. It can't be one that says who someone is here, nor one that is there
+-- already, given or made.
 create or replace function public.name_title(wanted text)
 returns jsonb
 language plpgsql
@@ -499,6 +512,20 @@ begin
       or lower(new_title) ~ '[0-9] *(st|nd|rd|th)? *member'
     then
       raise exception 'title:taken' using errcode = '22023';
+    end if;
+    -- One at a time, or two could get the same
+    perform pg_advisory_xact_lock(hashtext('public.name_title'));
+    if exists (
+      select 1 from public.people p
+      where (p.user_id <> me
+          and public.title_key(p.own_title) = public.title_key(new_title)
+          and public.is_day_one(p.user_id))
+        or exists (
+          select 1 from unnest(p.titles) t
+          where public.title_key(t) = public.title_key(new_title)
+        )
+    ) then
+      raise exception 'title:used' using errcode = '22023';
     end if;
   end if;
   update public.people p
@@ -1158,6 +1185,7 @@ revoke all on function public.give_titles(text, text[])
   from public, anon, authenticated;
 revoke all on function public.titles_of(uuid) from public, anon, authenticated;
 revoke all on function public.is_day_one(uuid) from public, anon, authenticated;
+revoke all on function public.title_key(text) from public, anon, authenticated;
 revoke all on function public.name_title(text) from public, anon;
 grant execute on function public.name_title(text) to authenticated;
 revoke all on function public.suggested_people() from public, anon;

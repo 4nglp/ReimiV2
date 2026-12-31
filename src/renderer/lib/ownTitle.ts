@@ -48,6 +48,9 @@ export function refusalOf(error: unknown) {
   if (text.includes('title:taken')) {
     return 'That one says who someone is at Reimi. Choose another.';
   }
+  if (text.includes('title:used')) {
+    return 'Someone has that title already. Choose another.';
+  }
   if (text.includes('title:')) return "That title can't be used.";
   if (error instanceof CloudError && error.status === 404) {
     return "Titles of your own aren't available yet.";

@@ -4,6 +4,7 @@ import Backup from '../components/settings/Backup';
 import Browsing from '../components/settings/Browsing';
 import Changelog from '../components/settings/Changelog';
 import Discord from '../components/settings/Discord';
+import Footer from '../components/settings/Footer';
 import Guide from '../components/settings/Guide';
 import Notifications from '../components/settings/Notifications';
 import Novels from '../components/settings/Novels';
@@ -47,6 +48,7 @@ export default function Settings() {
           <Backup />
           <Guide />
           <Changelog />
+          <Footer />
         </div>
       </div>
     </div>
