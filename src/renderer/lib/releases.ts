@@ -120,6 +120,23 @@ export function textOf({ fresh, label = '' }: Release, anime: boolean) {
   return `${fresh} new ${anime ? 'episodes' : 'chapters'}, up to ${label.replace(/^(?:Chapter|Episode) /, '')}`;
 }
 
+const LINES = 3;
+/** What fits a line of Windows' notifications */
+const LETTERS = 42;
+
+/** Several titles in one: "Episode 7: One Piece", a line for each */
+export function linesOf(all: { title: string; label?: string }[]) {
+  const shown = all.length > LINES ? all.slice(0, LINES - 1) : all;
+  const lines = shown.map(({ title, label }) => {
+    const line = label ? `${label}: ${title}` : title;
+    return line.length > LETTERS
+      ? `${line.slice(0, LETTERS - 1).trimEnd()}…`
+      : line;
+  });
+  const left = all.length - shown.length;
+  return [...lines, ...(left ? [`and ${left} more`] : [])].join('\n');
+}
+
 async function ask(path: string): Promise<Found | null> {
   const [, source, kind, slug] = path.split('/');
   if (!slug || kind === 'movies') return null;
@@ -183,8 +200,13 @@ function tell() {
     alertOf({
       id: 'releases',
       kind: 'release',
-      title: `${all.length} titles have something new`,
-      text: all.map(({ item }) => item.title).join(', '),
+      title: `New in your library: ${all.length} titles`,
+      text: linesOf(
+        all.map(({ item, release: { label } }) => ({
+          title: item.title,
+          label,
+        })),
+      ),
       path: '/',
       coverURL: all[0].item.posterURL,
     });

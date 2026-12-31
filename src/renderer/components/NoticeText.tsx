@@ -33,7 +33,13 @@ export default function NoticeText({ notice }: { notice: Notice }) {
           <bdi className="truncate text-[15px] font-semibold">{title}</bdi>
           {note && <span className="shrink-0 text-xs text-muted">{note}</span>}
         </span>
-        <bdi className="mt-0.5 line-clamp-2 text-sm leading-5 text-ink/75">
+        <bdi
+          className={`mt-0.5 text-sm leading-5 text-ink/75 ${
+            kind === 'release'
+              ? 'line-clamp-3 whitespace-pre-line'
+              : 'line-clamp-2'
+          }`}
+        >
           {text}
         </bdi>
       </span>

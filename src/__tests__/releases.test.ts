@@ -4,7 +4,13 @@ import {
   seeNotices,
   alerts,
 } from '../renderer/lib/notices';
-import { compare, isDue, pageOpen, textOf } from '../renderer/lib/releases';
+import {
+  compare,
+  isDue,
+  linesOf,
+  pageOpen,
+  textOf,
+} from '../renderer/lib/releases';
 import { Release, notices } from '../renderer/lib/store';
 
 const chapters = (...numbers: (number | string)[]) => ({
@@ -76,6 +82,17 @@ test('what it says', () => {
   expect(textOf({ at: 0, fresh: 3, label: 'Episode 7' }, true)).toBe(
     '3 new episodes, up to 7',
   );
+});
+
+test('several titles have a line each, and the rest are counted', () => {
+  const one = { title: 'One Piece', label: 'Episode 7' };
+  expect(linesOf([one, { title: 'Bleach' }, one])).toBe(
+    'Episode 7: One Piece\nBleach\nEpisode 7: One Piece',
+  );
+  expect(linesOf([one, one, one, one, one])).toBe(
+    'Episode 7: One Piece\nEpisode 7: One Piece\nand 3 more',
+  );
+  expect(linesOf([{ title: 'a'.repeat(80) }])).toHaveLength(42);
 });
 
 test('finished series are looked at less often', () => {

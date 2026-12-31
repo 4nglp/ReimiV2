@@ -1,3 +1,5 @@
+import { execFile } from 'child_process';
+import path from 'path';
 import {
   BrowserWindow,
   Notification,
@@ -19,8 +21,25 @@ export type SystemNotice = {
 
 /** The same as `appId` in `package.json`, which the shortcut has */
 const APP_ID = 'reimi.xxx';
+/** While developing there is no shortcut, so the registry says who it is. */
+const DEV_ID = 'reimi.dev';
 /** So many can still be clicked where Windows lists them. */
 const MOST = 30;
+
+/** Windows shows the path of Electron where it knows no name. */
+function introduce(id: string) {
+  const key = `HKCU\\Software\\Classes\\AppUserModelId\\${id}`;
+  const icon = path.join(app.getAppPath(), 'assets', 'icons', '256x256.png');
+  Object.entries({ DisplayName: 'Reimi', IconUri: icon }).forEach(
+    ([name, value]) =>
+      execFile(
+        'reg',
+        ['add', key, '/v', name, '/t', 'REG_SZ', '/d', value, '/f'],
+        { windowsHide: true },
+        (error) => error && console.error('No name for notifications:', error),
+      ),
+  );
+}
 
 /**
  * Shows notifications through the system. A click brings the app to the front
@@ -29,7 +48,8 @@ const MOST = 30;
 export default function keepNotices(getWindow: () => BrowserWindow | null) {
   // Without it Windows doesn't know whose they are, and shows none.
   if (process.platform === 'win32') {
-    app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
+    app.setAppUserModelId(app.isPackaged ? APP_ID : DEV_ID);
+    if (!app.isPackaged) introduce(DEV_ID);
   }
   // Those that are let go of can't be clicked any more.
   const shown = new Map<string, Notification>();
