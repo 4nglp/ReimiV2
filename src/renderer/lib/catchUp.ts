@@ -180,6 +180,7 @@ async function take(
   getDone: () => string[],
   mark: (paths: string[]) => Undo,
   title: string,
+  quiet: boolean,
 ) {
   const user = active();
   if (!user || !items.length) return;
@@ -195,6 +196,7 @@ async function take(
   const picked = missing(items, getDone(), place);
   if (!picked.length) return;
   const undo = mark(picked.map(({ path }) => path));
+  if (quiet) return;
   const last = [...picked].reverse().find((item) => item.number > 0);
   const label = kind === 'MANGA' ? chapterLabel : episodeLabel;
   sayUndo(
@@ -207,7 +209,12 @@ async function take(
 const quietly = (work: Promise<void>) =>
   work.catch((error) => console.error(error));
 
-export async function catchUpManga(key: string, details: MangaDetails) {
+/** `quiet`: without saying so, when many are taken over */
+export async function catchUpManga(
+  key: string,
+  details: MangaDetails,
+  quiet = false,
+) {
   // Those lead to the manga there, whose chapters are others.
   if (!details.anilistId || isNovel(key)) return;
   const id = details.anilistId;
@@ -227,11 +234,16 @@ export async function catchUpManga(key: string, details: MangaDetails) {
         return undo;
       },
       details.title,
+      quiet,
     ),
   );
 }
 
-export async function catchUpAnime(key: string, season: AnimeSeason) {
+export async function catchUpAnime(
+  key: string,
+  season: AnimeSeason,
+  quiet = false,
+) {
   // Movies are matched by name, and are watched here or not.
   if (!season.malId || /(^|\/)movies\//.test(key)) return;
   await quietly(
@@ -243,6 +255,7 @@ export async function catchUpAnime(key: string, season: AnimeSeason) {
       () => watching.get()[key]?.watched ?? [],
       (paths) => markEpisodes(key, season, paths, true).undo,
       season.title,
+      quiet,
     ),
   );
 }

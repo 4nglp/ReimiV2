@@ -635,6 +635,22 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'bring-in',
+    title: 'Bring in your AniList',
+    group: 'Keep',
+    words: 'import list anilist library watching planning completed',
+    pages: ['library', 'settings'],
+    when: () => !!account.get() && !account.get()?.expired,
+    steps: [
+      {
+        to: '/settings?to=anilist',
+        at: 'bring-in',
+        title: 'Your lists, in your library',
+        text: 'Reimi looks for each title on your sources and shows what it found. Your place comes along, as AniList has it.',
+      },
+    ],
+  },
+  {
     id: 'discord',
     title: 'Show it on Discord, or not',
     group: 'Friends and accounts',

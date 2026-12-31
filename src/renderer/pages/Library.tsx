@@ -16,6 +16,7 @@ import { EntryGridSkeleton } from '../components/manga/EntryCard';
 import { TitleCard } from '../components/profile/Cards';
 import useTitleMenu from '../components/profile/useTitleMenu';
 import useDetails from '../components/useDetails';
+import { bringInLists } from '../components/BringIn';
 import { moveElsewhere } from '../components/MoveDialog';
 import Menu from '../components/ui/Menu';
 import Segmented from '../components/ui/Segmented';
@@ -376,6 +377,15 @@ export default function Library({ hearts = false }: { hearts?: boolean }) {
                   <Link to={`/${firstAnime}`} className="btn btn-quiet">
                     Browse anime
                   </Link>
+                )}
+                {loggedIn && (
+                  <button
+                    type="button"
+                    className="btn btn-quiet"
+                    onClick={bringInLists}
+                  >
+                    Bring in your AniList
+                  </button>
                 )}
               </>
             )

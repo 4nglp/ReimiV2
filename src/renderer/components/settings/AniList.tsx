@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { bringInLists } from '../BringIn';
 import Section from './Section';
 import Setting from './Setting';
 import Cover from '../ui/Cover';
@@ -10,6 +11,7 @@ import { LOGIN_PAGE, logIn, logOut } from '../../lib/account';
 import { AniListError } from '../../lib/anilist';
 import {
   account,
+  catchingUp,
   favorites,
   prefs,
   progress,
@@ -132,6 +134,7 @@ export default function AniList() {
   const [open, setOpen] = useState<'login' | 'send' | null>(null);
   const close = () => setOpen(null);
 
+  const coming = catchingUp.use().length;
   const left = Object.values(queue).filter(({ old }) => old).length;
   const hearts = favorites.use().length;
   const finished = finishedTitles().length;
@@ -198,6 +201,23 @@ export default function AniList() {
                 prefs.update((all) => ({ ...all, catchUp: on }))
               }
             />
+          </Setting>
+          <Setting
+            tour="bring-in"
+            title="Your lists"
+            hint={
+              coming
+                ? `Marking where you are, ${countSeries(coming)} left.`
+                : 'Add what is on them to your library. You see what was found first.'
+            }
+          >
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={bringInLists}
+            >
+              Bring them in
+            </button>
           </Setting>
           <Setting
             title="Finished before"

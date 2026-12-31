@@ -51,7 +51,7 @@ export type Profile = {
   activity: Activity[];
 };
 
-type Media = {
+export type Media = {
   id: number;
   type: 'ANIME' | 'MANGA';
   format: string | null;
@@ -112,7 +112,7 @@ type Activities = {
   }[];
 };
 
-const MEDIA = `id type format title { romaji english } synonyms coverImage { large extraLarge }
+export const MEDIA = `id type format title { romaji english } synonyms coverImage { large extraLarge }
   startDate { year } episodes chapters isAdult`;
 const HUMAN = 'id name { full } image { large } siteUrl';
 const MORE = 'pageInfo { hasNextPage }';
@@ -160,7 +160,7 @@ const formats: Record<string, string> = {
   ONE_SHOT: 'One-shot',
 };
 
-const toTitle = (media: Media): Title => ({
+export const toTitle = (media: Media): Title => ({
   id: media.id,
   type: media.type,
   romaji: media.title.romaji,

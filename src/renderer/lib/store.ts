@@ -660,6 +660,11 @@ export const caught = createStore<Record<string, number>>(
       : {},
 );
 
+/** Titles that came from AniList, to be marked up to where one is there */
+export const catchingUp = createStore<
+  { path: string; at: number; dropped?: boolean }[]
+>('catching up', (value) => (Array.isArray(value) ? value : []));
+
 /** The last updates, newest first */
 export const sent = createStore<{ at: number; title: string; text: string }[]>(
   'anilist sent',

@@ -21,6 +21,7 @@ import Person from './pages/Person';
 import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
+import BringIn from './components/BringIn';
 import MoveDialog from './components/MoveDialog';
 import PosterDialog from './components/PosterDialog';
 import {
@@ -45,6 +46,7 @@ import { useCircle } from './lib/circle';
 import { usePublicPage } from './lib/people';
 import { useSystemNotices } from './lib/systemNotices';
 import { useNews } from './lib/news';
+import { useCatchingUp } from './lib/bringIn';
 import { useReleases } from './lib/releases';
 import { usePresence } from './lib/presence';
 import { useSync } from './lib/sync';
@@ -118,6 +120,7 @@ function AppRoutes() {
   useNews();
   useChats();
   useReleases();
+  useCatchingUp();
   useEntryLinks();
   useUpdates();
   useYear();
@@ -254,6 +257,7 @@ function AppRoutes() {
       <CategoryDialogs />
       <PosterDialog />
       <MoveDialog />
+      <BringIn />
       <OwnTitle />
       <Toast />
       <Alerts />
