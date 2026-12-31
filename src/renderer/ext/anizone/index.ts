@@ -6,7 +6,7 @@ import { originOf } from '../../lib/addresses';
 /**
  * AniZone, in English. Its pages carry what they show as JSON, inside their
  * scripts. Longer lists go on where the first page ended: that is asked for the
- * way the page itself does it, which takes its cookie (see `main.ts`).
+ * way the page itself does it, which takes a cookie (see `main.ts`).
  */
 
 const baseURL = () => `${originOf('anizone')}/`;
@@ -105,50 +105,58 @@ export function dataIn<T>(html: string, before: string): T[] {
 
 /* Asking */
 
-/** The first request brings the cookie, so the others wait for it. */
-let begun: Promise<unknown> | null = null;
-
 /** The token it was sent isn't that of the cookie, or not any more. */
 const EXPIRED = 419;
 
 async function ask(address: string, options: Parameters<typeof fetch>[1] = {}) {
-  const res = await fetch(baseURL() + address, {
-    credentials: 'include',
-    ...options,
-  });
+  const res = await fetch(baseURL() + address, options);
   if (!res.ok && res.status !== EXPIRED) {
     throw new Error(`AniZone answered ${res.status}`);
   }
   return res;
 }
 
-async function pageAt(address: string) {
-  if (begun) {
-    await begun.catch(() => {});
-    return (await ask(address)).text();
-  }
-  const first = ask(address).then((res) => res.text());
-  begun = first;
-  first.catch(() => {
-    begun = null;
+/**
+ * The site gives everyone the same stored pages, with the cookie and the token
+ * of whoever was first. Those are left alone, or the last page to come would
+ * take the place of our own cookie.
+ */
+const pageAt = async (address: string) =>
+  (await ask(address, { credentials: 'omit' })).text();
+
+const tokenIn = (html: string) => html.match(/data-csrf="([^"]+)"/)?.[1];
+
+/** Our own cookie, and the token that goes with it */
+let own: Promise<string> | null = null;
+
+function ownToken() {
+  if (own) return own;
+  const mine = (async () => {
+    // An address nobody asked for before, so that it isn't a stored page
+    const once = `${Date.now()}${Math.random()}`.replace('.', '');
+    const res = await ask(`tag?t=${once}`, { credentials: 'include' });
+    const token = tokenIn(await res.text());
+    if (!token) throw new Error('AniZone gave no token');
+    return token;
+  })();
+  own = mine;
+  mine.catch(() => {
+    if (own === mine) own = null;
   });
-  return first;
+  return mine;
 }
 
 /** What its server needs to know which list is meant */
-type List = { token: string; snapshot: string };
+type List = { snapshot: string };
 type Part<T> = { items: T[]; next: string | null };
-
-const tokenIn = (html: string) => html.match(/data-csrf="([^"]+)"/)?.[1];
 
 function listIn(html: string): List {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const snapshot = [...doc.querySelectorAll('main div')]
     .map((el) => el.getAttribute('wire:snapshot'))
     .find((text) => text?.includes('"name":"pages.'));
-  const token = tokenIn(html);
-  if (!snapshot || !token) throw new Error('AniZone has no list there');
-  return { token, snapshot };
+  if (!snapshot) throw new Error('AniZone has no list there');
+  return { snapshot };
 }
 
 const nextIn = (html: string) =>
@@ -156,13 +164,16 @@ const nextIn = (html: string) =>
 
 /** Several parts of a list at once, or the first one in another order */
 async function partsFrom<T>(
-  { token, snapshot }: List,
+  { snapshot }: List,
   cursors: string[],
   updates: Record<string, string> = {},
   again = true,
 ): Promise<{ parts: Part<T>[]; list: List }> {
+  const session = ownToken();
+  const token = await session;
   const res = await ask('livewire/update', {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'X-Livewire': '' },
     body: JSON.stringify({
       _token: token,
@@ -180,9 +191,10 @@ async function partsFrom<T>(
     }),
   });
   if (res.status === EXPIRED) {
-    const renewed = again && tokenIn(await pageAt(''));
-    if (!renewed) throw new Error('AniZone did not accept its own token');
-    return partsFrom({ token: renewed, snapshot }, cursors, updates, false);
+    if (!again) throw new Error('AniZone did not accept its own token');
+    // Unless another request has asked for a new one already
+    if (own === session) own = null;
+    return partsFrom({ snapshot }, cursors, updates, false);
   }
   const [component] = (await res.json()).components;
   const parts = (component.effects.dispatches ?? []).map(
@@ -195,7 +207,7 @@ async function partsFrom<T>(
       next: params.hasMore ? params.nextCursor : null,
     }),
   );
-  return { parts, list: { token, snapshot: component.snapshot } };
+  return { parts, list: { snapshot: component.snapshot } };
 }
 
 /* Episodes */

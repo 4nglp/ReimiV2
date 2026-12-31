@@ -61,6 +61,51 @@ describe('the latest episodes', () => {
     })) as never;
   };
 
+  test('the token is our own, whatever cookies stored pages come with', async () => {
+    const kept: string[] = [];
+    /** What the site takes for ours, and how often it gave one */
+    let cookie = '';
+    let given = 0;
+    global.fetch = jest.fn(
+      async (address: string, options: { credentials?: string } = {}) => {
+        const stored = !address.includes('?t=');
+        if (!stored) given += 1;
+        const token = stored ? 'theirs' : `ours${given}`;
+        if (address.includes('livewire')) {
+          const sent = JSON.parse((options as { body: string }).body);
+          const fine = sent._token === cookie && cookie !== 'ours1';
+          kept.push(`${sent._token} ${fine}`);
+          return {
+            ok: fine,
+            status: fine ? 200 : 419,
+            json: async () => ({
+              components: [
+                {
+                  snapshot: '',
+                  effects: {
+                    dispatches: [{ params: { items: some, hasMore: false } }],
+                  },
+                },
+              ],
+            }),
+          };
+        }
+        if (options.credentials !== 'omit') cookie = token;
+        return {
+          ok: true,
+          status: 200,
+          text: async () => page.replace('"t"', `"${token}"`),
+        };
+      },
+    ) as never;
+    await jest.isolateModulesAsync(async () => {
+      const fresh = await import('../renderer/ext/anizone');
+      expect(await fresh.getLatestEpisodes(1)).toHaveLength(1);
+    });
+    // The first one had run out, so another was asked for once.
+    expect(kept).toEqual(['ours1 false', 'ours2 true']);
+  });
+
   test('an empty list is asked for again, and never kept', async () => {
     answers([], []);
     await expect(getLatestEpisodes(1)).rejects.toThrow('no episodes');
