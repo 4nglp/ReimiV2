@@ -300,6 +300,11 @@ export type Prefs = {
   textWidth: number;
   /** Of the wheel and the keys, in both readers */
   scrollSpeed: 'slow' | 'medium' | 'fast';
+  /** Where the progress bar of both readers is, and which way it fills there */
+  barAt: 'bottom' | 'top' | 'left' | 'right' | 'hidden';
+  /** `auto` is the way the pages go */
+  barAcross: 'auto' | 'right' | 'left';
+  barDown: 'down' | 'up';
   /** The shortcuts that were changed, see `keys.ts` */
   keys: Record<string, string>;
   fullscreen: boolean;
@@ -362,6 +367,9 @@ export const defaultPrefs: Prefs = {
   textSpacing: 2.1,
   textWidth: 760,
   scrollSpeed: 'medium',
+  barAt: 'bottom',
+  barAcross: 'auto',
+  barDown: 'down',
   keys: {},
   fullscreen: true,
   deleteRead: false,

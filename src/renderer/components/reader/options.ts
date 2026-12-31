@@ -33,3 +33,22 @@ export const WIDTHS = [
   { value: 760, label: 'Normal' },
   { value: 1000, label: 'Wide' },
 ];
+
+export const BAR_PLACES: { value: Prefs['barAt']; label: string }[] = [
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'top', label: 'Top' },
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
+  { value: 'hidden', label: 'Hidden' },
+];
+
+export const ACROSS: { value: Prefs['barAcross']; label: string }[] = [
+  { value: 'auto', label: 'Automatic' },
+  { value: 'right', label: 'Left to right' },
+  { value: 'left', label: 'Right to left' },
+];
+
+export const UPRIGHT: { value: Prefs['barDown']; label: string }[] = [
+  { value: 'down', label: 'Top to bottom' },
+  { value: 'up', label: 'Bottom to top' },
+];

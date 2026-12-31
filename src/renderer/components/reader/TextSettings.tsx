@@ -1,3 +1,4 @@
+import BarChoices from './BarChoices';
 import { chapterKeys } from './ReaderSettings';
 import { SPACINGS, WIDTHS } from './options';
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
@@ -73,6 +74,7 @@ export default function TextSettings({
         }
         options={SCROLL_SPEEDS}
       />
+      <BarChoices />
     </Panel>
   );
 }

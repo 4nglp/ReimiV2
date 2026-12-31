@@ -1,3 +1,4 @@
+import BarChoices from './BarChoices';
 import { SIDES, VIEWS, asView, viewOf } from './options';
 import Panel, { Choice, Corner, Shortcut } from '../ui/Panel';
 import { useKeyNames } from '../../lib/keys';
@@ -100,6 +101,7 @@ export default function ReaderSettings({
           }
           options={SCROLL_SPEEDS}
         />
+        <BarChoices />
       </Panel>
     </>
   );

@@ -3,17 +3,27 @@ import KeysDialog from './KeysDialog';
 import Section from './Section';
 import Setting from './Setting';
 import change from './change';
-import { SIDES, VIEWS, asView, viewOf } from '../reader/options';
+import {
+  ACROSS,
+  BAR_PLACES,
+  SIDES,
+  UPRIGHT,
+  VIEWS,
+  asView,
+  viewOf,
+} from '../reader/options';
 import Dialog from '../ui/Dialog';
 import Segmented from '../ui/Segmented';
 import Switch from '../ui/Switch';
 import { useKeyNames } from '../../lib/keys';
+import { isUpright, placeOf } from '../../lib/readerBar';
 import { SCROLL_SPEEDS } from '../../lib/scrollSpeed';
 import { prefs, progress } from '../../lib/store';
 
 /** For manga, and what novels share with it */
 export default function Reader() {
   const settings = prefs.use();
+  const barAt = placeOf(settings);
   const history = Object.keys(progress.use()).length;
   const [clearing, setClearing] = useState(false);
   const [keys, setKeys] = useState(false);
@@ -76,6 +86,48 @@ export default function Reader() {
             options={SCROLL_SPEEDS}
           />
         </Setting>
+        <Setting
+          tour="reader-bar"
+          title="Progress bar"
+          hint={
+            barAt === 'hidden'
+              ? 'The page has all the room. Your place is beside the buttons at the bottom edge.'
+              : 'The edge it is at, in manga and novels. It never covers the page.'
+          }
+        >
+          <Segmented
+            label="Progress bar"
+            value={barAt}
+            onChange={(place) => change({ barAt: place })}
+            options={BAR_PLACES}
+          />
+        </Setting>
+        {barAt !== 'hidden' && (
+          <Setting
+            title="Progress bar fills"
+            hint={
+              isUpright(barAt)
+                ? 'Where a chapter begins on it.'
+                : 'Automatic goes the way the pages do.'
+            }
+          >
+            {isUpright(barAt) ? (
+              <Segmented
+                label="Progress bar fills"
+                value={settings.barDown}
+                onChange={(barDown) => change({ barDown })}
+                options={UPRIGHT}
+              />
+            ) : (
+              <Segmented
+                label="Progress bar fills"
+                value={settings.barAcross}
+                onChange={(barAcross) => change({ barAcross })}
+                options={ACROSS}
+              />
+            )}
+          </Setting>
+        )}
         <Setting
           tour="recap"
           title="Remind me where I was"

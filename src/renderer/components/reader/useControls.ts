@@ -1,5 +1,7 @@
 import { FocusEvent, MouseEvent, useState } from 'react';
 import { touring } from '../../lib/guide';
+import { placeOf } from '../../lib/readerBar';
+import { prefs } from '../../lib/store';
 import useIdleCursor from '../../lib/idleCursor';
 import { safeDecode } from '../../lib/text';
 import { ChapterLink, MangaDetails } from '../../types';
@@ -19,11 +21,20 @@ export type ReaderProps = {
   onDetails: () => void;
 };
 
-/** The edge of the screen the pointer is at, which is where controls show */
-type Edge = 'top' | 'bottom' | null;
+/**
+ * The edge of the screen the pointer is at, which is where controls show; at
+ * the `side` there is only the progress bar, if it was put there.
+ */
+type Edge = 'top' | 'bottom' | 'side' | null;
 
 /** Close to an edge opens it; it then stays until the pointer is well clear. */
-function edgeAt(y: number, open: Edge): Edge {
+function edgeAt(
+  { x, y }: { x: number; y: number },
+  open: Edge,
+  side: 'left' | 'right' | null,
+): Edge {
+  const across = side === 'left' ? x : window.innerWidth - x;
+  if (side && across < (open === 'side' ? 64 : 40)) return 'side';
   if (y < (open === 'top' ? 88 : 48)) return 'top';
   if (y > window.innerHeight - (open === 'bottom' ? 104 : 40)) return 'bottom';
   return null;
@@ -36,11 +47,16 @@ function edgeAt(y: number, open: Edge): Edge {
 export default function useControls(held: boolean, listing: boolean) {
   const [pointed, setPointed] = useState<Edge>(null);
   const [focused, setFocused] = useState<Edge>(null);
+  const at = placeOf(prefs.use());
+  const side = at === 'left' || at === 'right' ? at : null;
+  /** The edge that lights the progress bar */
+  const barEdge = side ? 'side' : (at as 'top' | 'bottom' | 'hidden');
   const cursor = useIdleCursor(held || listing);
 
   const onMouseMove = (e: MouseEvent) => {
     // Dragging a page or the bar past an edge changes nothing.
-    if (!e.buttons) setPointed(edgeAt(e.clientY, pointed));
+    if (!e.buttons)
+      setPointed(edgeAt({ x: e.clientX, y: e.clientY }, pointed, side));
   };
   /** Controls reached with the keyboard show themselves too */
   const reveal = (edge: Edge) => ({
@@ -52,7 +68,12 @@ export default function useControls(held: boolean, listing: boolean) {
   // The guide points at them.
   const shown = !!touring.use();
   const bottom = pointed === 'bottom' || focused === 'bottom' || held || shown;
+  const bar = pointed === barEdge || focused === barEdge || held || shown;
   return {
+    at,
+    bar,
+    /** Reached with the keyboard, the bar shows what is at its edge too */
+    revealBar: reveal(barEdge === 'hidden' ? null : barEdge),
     top,
     bottom,
     cursor,

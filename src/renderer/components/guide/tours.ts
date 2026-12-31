@@ -481,6 +481,22 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'reader-bar',
+    title: 'Move or hide the progress bar',
+    group: 'Read',
+    words: 'progress line top bottom left right side direction hidden place',
+    pages: ['reader', 'settings'],
+    when: canRead,
+    steps: [
+      {
+        to: '/settings?to=reader',
+        at: 'reader-bar',
+        title: 'Any edge, or none',
+        text: 'Choose where it is while you read. Below that is which way it fills. A right click in the reader has both too.',
+      },
+    ],
+  },
+  {
     id: 'spoilers',
     title: 'Hide spoilers',
     group: 'Watch',
@@ -980,7 +996,7 @@ export const pageTours: Partial<Record<PageKind, Step[]>> = {
     {
       at: 'bar-place',
       title: 'Where you are',
-      text: 'Click anywhere on it to jump there. Reimi remembers your place when you leave.',
+      text: 'Click anywhere on it to jump there. Its edge and direction can be changed in the settings.',
     },
     {
       at: '[data-settings]',

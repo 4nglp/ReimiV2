@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ChapterDrawer from '../../components/reader/ChapterDrawer';
 import ChapterEnd from '../../components/reader/ChapterEnd';
 import Scrambled from '../../components/reader/Scrambled';
-import { STRIP } from '../../components/reader/Scrubber';
+import PlaceStrip from '../../components/reader/PlaceStrip';
 import TextSettings from '../../components/reader/TextSettings';
 import TextView, {
   MAX_ZOOM,
@@ -35,6 +35,7 @@ import { load } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
 import { isScrambled } from '../../lib/novelText';
 import { usePosters } from '../../lib/posters';
+import { AREA, DIRECTION, flowOf, isUpright } from '../../lib/readerBar';
 import { isRead, prefs, progress } from '../../lib/store';
 import {
   chapterLabel,
@@ -66,7 +67,8 @@ export default function TextReader({
   onLeave,
   onDetails,
 }: ReaderProps & { text: string[] }) {
-  const { textZoom } = prefs.use();
+  const settings = prefs.use();
+  const { textZoom } = settings;
   const progressKey = `${source}/${manga}`;
   const saved = progress.use()[progressKey];
   const total = text.length;
@@ -82,8 +84,17 @@ export default function TextReader({
   const [drawer, setDrawer] = useState(false);
   const [settingsAt, setSettingsAt] = useState<Corner | null>(null);
   const closeSettings = useCallback(() => setSettingsAt(null), []);
-  const { top, bottom, cursor, reveal, onMouseMove, onMouseLeave } =
-    useControls(!!settingsAt, drawer);
+  const {
+    at,
+    bar,
+    revealBar,
+    top,
+    bottom,
+    cursor,
+    reveal,
+    onMouseMove,
+    onMouseLeave,
+  } = useControls(!!settingsAt, drawer);
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<TextHandle>(null);
 
@@ -217,6 +228,9 @@ export default function TextReader({
   const scrambled = useMemo(() => isScrambled(text), [text]);
   const label = chapterLabel(title);
   const read = percent(page, total);
+  // They are Arabic, so it goes from right to left unless it was changed.
+  const flow = flowOf(settings, 'left');
+  const upright = isUpright(at);
   const cover = usePosters()(
     details?.posterURL ?? saved?.posterURL,
     `/${source}/manga/${manga}`,
@@ -241,8 +255,8 @@ export default function TextReader({
       }}
       onClick={releaseFocus}
     >
-      {/* Ends above the line at the bottom, which never covers the text */}
-      <div className="absolute inset-x-0 bottom-6 top-0">
+      {/* Leaves room for the bar, which never covers the text */}
+      <div className={`absolute ${AREA[at]}`}>
         <TextView
           ref={view}
           text={text}
@@ -283,26 +297,25 @@ export default function TextReader({
             />
           }
         />
-      </div>
 
-      <div
-        data-bar
-        className={`top-0 z-20 gap-2 bg-gradient-to-b from-black via-black/85 to-transparent px-5 pb-14 pt-5 ${barClass(top)}`}
-        // eslint-disable-next-line react/jsx-props-no-spreading
-        {...reveal('top')}
-      >
-        <BarHeading
-          title={details?.title ?? safeDecode(manga)}
-          label={name ? `${label} - ${name}` : label}
-          onBack={onLeave}
-        />
-      </div>
-
-      {/* eslint-disable-next-line react/jsx-props-no-spreading */}
-      <div className="absolute inset-x-0 bottom-0 z-20" {...reveal('bottom')}>
         <div
           data-bar
-          className={`bottom-full gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${barClass(bottom)}`}
+          className={`top-0 z-20 gap-2 bg-gradient-to-b from-black via-black/85 to-transparent px-5 pb-14 pt-5 ${barClass(top)}`}
+          // eslint-disable-next-line react/jsx-props-no-spreading
+          {...reveal('top')}
+        >
+          <BarHeading
+            title={details?.title ?? safeDecode(manga)}
+            label={name ? `${label} - ${name}` : label}
+            onBack={onLeave}
+          />
+        </div>
+
+        <div
+          data-bar
+          className={`bottom-0 z-20 gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${barClass(bottom)}`}
+          // eslint-disable-next-line react/jsx-props-no-spreading
+          {...reveal('bottom')}
         >
           <BarButton
             label="Previous chapter"
@@ -323,6 +336,11 @@ export default function TextReader({
             Next
           </BarButton>
           <span className="!pointer-events-none flex-1" />
+          {at === 'hidden' && (
+            <span dir="ltr" className="px-3 text-sm tabular-nums">
+              {read}
+            </span>
+          )}
           <div
             role="group"
             data-tour="bar-zoom"
@@ -374,39 +392,37 @@ export default function TextReader({
             onClick={onFullscreen}
           />
         </div>
-        <div className={STRIP}>
-          <div
-            data-tour="bar-place"
-            className="relative flex h-full min-w-0 flex-1 items-center rounded focus-within:outline focus-within:outline-2 focus-within:outline-ink"
-          >
-            <div
-              aria-hidden
-              dir="rtl"
-              className={`motion-move h-1.5 w-full overflow-hidden rounded-[2px] bg-ink/25 transition-[transform,opacity] duration-150 ease-out ${bottom ? '' : 'scale-y-50 opacity-70'}`}
-            >
-              <span className="block h-full bg-ink" style={{ width: read }} />
-            </div>
-            <input
-              type="range"
-              dir="rtl"
-              aria-label="Place in the chapter"
-              aria-valuetext={read}
-              min={1}
-              max={total}
-              value={Math.min(page, total)}
-              onChange={(e) => setPage(Number(e.target.value))}
-              // The reader's own shortcuts handle keys; here they'd double up.
-              onKeyDown={(e) => e.preventDefault()}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            />
-          </div>
-          <span
-            className={`min-w-12 text-end text-xs tabular-nums transition-colors duration-150 ${bottom ? 'text-ink' : 'text-muted'}`}
-          >
-            {read}
-          </span>
-        </div>
       </div>
+
+      {/* eslint-disable-next-line react/jsx-props-no-spreading */}
+      <PlaceStrip at={at} active={bar} now={read} {...revealBar}>
+        <div
+          data-tour="bar-place"
+          className={`relative flex min-h-0 min-w-0 flex-1 items-center rounded ${upright ? 'w-full flex-col' : 'h-full'} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink`}
+        >
+          <div
+            aria-hidden
+            className={`motion-move flex overflow-hidden rounded-[2px] bg-ink/25 transition-[transform,opacity] duration-150 ease-out ${upright ? 'h-full w-1.5' : 'h-1.5 w-full'} ${DIRECTION[flow]} ${bar ? '' : `opacity-70 ${upright ? 'scale-x-50' : 'scale-y-50'}`}`}
+          >
+            <span className="shrink-0 bg-ink" style={{ flexBasis: read }} />
+          </div>
+          <input
+            type="range"
+            dir={flow === 'left' || flow === 'up' ? 'rtl' : 'ltr'}
+            aria-label="Place in the chapter"
+            aria-orientation={upright ? 'vertical' : 'horizontal'}
+            aria-valuetext={read}
+            min={1}
+            max={total}
+            value={Math.min(page, total)}
+            onChange={(e) => setPage(Number(e.target.value))}
+            // The reader's own shortcuts handle keys; here they'd double up.
+            onKeyDown={(e) => e.preventDefault()}
+            style={{ writingMode: upright ? 'vertical-lr' : undefined }}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </div>
+      </PlaceStrip>
 
       {settingsAt && <TextSettings at={settingsAt} onClose={closeSettings} />}
 

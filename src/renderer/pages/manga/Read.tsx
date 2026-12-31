@@ -5,7 +5,8 @@ import ChapterEnd from '../../components/reader/ChapterEnd';
 import ChapterLoading from '../../components/reader/ChapterLoading';
 import PagedView, { ViewHandle, Zoom } from '../../components/reader/PagedView';
 import ReaderSettings from '../../components/reader/ReaderSettings';
-import Scrubber, { STRIP } from '../../components/reader/Scrubber';
+import PlaceStrip from '../../components/reader/PlaceStrip';
+import Scrubber from '../../components/reader/Scrubber';
 import StripView from '../../components/reader/StripView';
 import useControls, {
   ReaderProps,
@@ -40,6 +41,7 @@ import { ActionId, actionAt, useKeyNames } from '../../lib/keys';
 import { load, useLoad } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
 import { usePosters } from '../../lib/posters';
+import { AREA, flowOf } from '../../lib/readerBar';
 import { useReaderView } from '../../lib/readerView';
 import useRecap from '../../lib/recap';
 import { isRead, prefs, progress, views } from '../../lib/store';
@@ -76,8 +78,17 @@ function Reader({
   const [drawer, setDrawer] = useState(false);
   const [settingsAt, setSettingsAt] = useState<Corner | null>(null);
   const closeSettings = useCallback(() => setSettingsAt(null), []);
-  const { top, bottom, cursor, reveal, onMouseMove, onMouseLeave } =
-    useControls(!!settingsAt, drawer);
+  const {
+    at,
+    bar,
+    revealBar,
+    top,
+    bottom,
+    cursor,
+    reveal,
+    onMouseMove,
+    onMouseLeave,
+  } = useControls(!!settingsAt, drawer);
   const [zoom, setZoom] = useState<Zoom>({ value: 1, min: 1, max: 1 });
   const [zoomed, setZoomed] = useState('');
   const lastZoom = useRef({ mode: '', value: 1 });
@@ -261,8 +272,8 @@ function Reader({
       }}
       onClick={releaseFocus}
     >
-      {/* Ends above the page bar, which never covers the page */}
-      <div className="absolute inset-x-0 bottom-6 top-0">
+      {/* Leaves room for the bar, which never covers the page */}
+      <div className={`absolute ${AREA[at]}`}>
         {settings.mode === 'paged' && (
           <PagedView
             ref={view}
@@ -285,24 +296,23 @@ function Reader({
             onZoom={onZoom}
           />
         )}
-      </div>
 
-      <div
-        data-bar
-        className={`top-0 z-20 gap-2 bg-gradient-to-b from-black via-black/85 to-transparent px-5 pb-14 pt-5 ${barClass(top)}`}
-        {...reveal('top')}
-      >
-        <BarHeading
-          title={details?.title ?? safeDecode(manga)}
-          label={about}
-          onBack={onLeave}
-        />
-      </div>
-
-      <div className="absolute inset-x-0 bottom-0 z-20" {...reveal('bottom')}>
         <div
           data-bar
-          className={`bottom-full gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${barClass(bottom)}`}
+          className={`top-0 z-20 gap-2 bg-gradient-to-b from-black via-black/85 to-transparent px-5 pb-14 pt-5 ${barClass(top)}`}
+          {...reveal('top')}
+        >
+          <BarHeading
+            title={details?.title ?? safeDecode(manga)}
+            label={about}
+            onBack={onLeave}
+          />
+        </div>
+
+        <div
+          data-bar
+          className={`bottom-0 z-20 gap-1 bg-gradient-to-t from-black via-black/85 to-transparent px-2.5 pb-2 pt-14 ${barClass(bottom)}`}
+          {...reveal('bottom')}
         >
           <BarButton
             label="Previous chapter"
@@ -323,6 +333,11 @@ function Reader({
             Next
           </BarButton>
           <span className="!pointer-events-none flex-1" />
+          {at === 'hidden' && (
+            <span dir="ltr" className="px-3 text-sm tabular-nums">
+              {`${shown} / ${total}`}
+            </span>
+          )}
           <div
             role="group"
             data-tour="bar-zoom"
@@ -374,22 +389,24 @@ function Reader({
             onClick={onFullscreen}
           />
         </div>
-        <div className={`relative ${STRIP}`}>
-          <Scrubber
-            pages={pages}
-            page={shown}
-            forward={settings.forward}
-            active={bottom}
-            onChange={setPage}
-          />
-          <span
-            dir="ltr"
-            className={`min-w-12 text-end text-xs tabular-nums transition-colors duration-150 ${bottom ? 'text-ink' : 'text-muted'}`}
-          >
-            {shown} / {total}
-          </span>
-        </div>
       </div>
+
+      <PlaceStrip
+        at={at}
+        active={bar}
+        now={`${shown}`}
+        of={`${total}`}
+        {...revealBar}
+      >
+        <Scrubber
+          pages={pages}
+          page={shown}
+          place={at}
+          flow={flowOf(prefs.get(), settings.forward)}
+          active={bar}
+          onChange={setPage}
+        />
+      </PlaceStrip>
 
       {zoomed && <Note text={zoomed} detail="Zoom" />}
       {settingsAt && (
