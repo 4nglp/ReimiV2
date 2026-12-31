@@ -49,6 +49,12 @@ test('only whole sites that the app knows are taken', () => {
   expect(readList('x')).toEqual({});
 });
 
+test('an old list does not bring back an address the app knows is gone', () => {
+  expect(readList({ anizone: 'https://anizone.to/' })).toEqual({});
+  addresses.set({ anizone: 'https://anizone.to' });
+  expect(originOf('anizone')).toBe(HOMES.anizone);
+});
+
 test('a site that moved is asked at its new address at once', async () => {
   expect(pageURL('x', 'movies')).toBe('https://jet.animerco.org/movies/x/');
   remember('latest:animerco/1', ['old']);

@@ -21,7 +21,10 @@ export const HOMES = {
 };
 export type Home = keyof typeof HOMES;
 
-/** Where they were before that; pictures were kept with these addresses. */
+/**
+ * Where they were before that. Pictures were kept with these addresses, and an
+ * old list may still have them.
+ */
 const FORMER: Partial<Record<Home, string[]>> = {
   anizone: ['https://anizone.to'],
 };
@@ -40,6 +43,8 @@ export function readList(value: unknown): Partial<Record<Home, string>> {
       const address = Object.hasOwn(all, id) ? all[id] : undefined;
       if (typeof address !== 'string') return [];
       const plain = address.trim().replace(/\/$/, '');
+      // A list from before the site moved, when the app knows better
+      if (FORMER[id as Home]?.includes(plain.toLowerCase())) return [];
       return /^https:\/\/(?:[a-z\d-]+\.)+[a-z]{2,}$/i.test(plain)
         ? [[id, plain.toLowerCase()]]
         : [];
