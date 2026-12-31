@@ -81,4 +81,6 @@ test('pictures from before are looked for at the new address too', () => {
   addresses.set({ '3asq': 'https://3asq.new' });
   expect(sourcesOf(cover)).toEqual(['https://3asq.new/a/b.jpg', cover]);
   expect(movedTo('https://3asq.online.evil.com/a.jpg')).toBeUndefined();
+  // From before the address in the app was changed
+  expect(movedTo('https://anizone.to/a.jpg')).toBe('https://anizone.st/a.jpg');
 });

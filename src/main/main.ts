@@ -217,7 +217,7 @@ app
       },
     );
 
-    keepAniZoneCookies('https://anizone.to');
+    keepAniZoneCookies('https://anizone.st');
     ipcMain.on('anizone-address', (_event, address) => {
       if (/^https:\/\/[a-z\d.-]+$/.test(String(address))) {
         keepAniZoneCookies(address);

@@ -98,7 +98,7 @@ const COVERS = [
   /^https:\/\/book-pic\.webnovel\.com\/bookcover\//,
   /^https:\/\/cdn\.wuxiaworld\.com\/images\//,
   // AniZone's pictures are at xin-cdn.
-  /^https:\/\/(?:[\w-]+\.)*(?:anizone\.to|xin-cdn\.xyz|shahiid-anime\.net|animerco\.org|atsu\.moe|despair-world\.com|3asq\.online|kolnovel\.com)\//,
+  /^https:\/\/(?:[\w-]+\.)*(?:anizone\.(?:to|st)|xin-cdn\.xyz|shahiid-anime\.net|animerco\.org|atsu\.moe|despair-world\.com|3asq\.online|kolnovel\.com)\//,
 ];
 
 /** The first address of it that is from one of these places */

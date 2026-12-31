@@ -9,7 +9,7 @@ import { addresses } from './store';
  * has the addresses of today, and the app reads it.
  */
 export const HOMES = {
-  anizone: 'https://anizone.to',
+  anizone: 'https://anizone.st',
   shahiid: 'https://shahiid-anime.net',
   animerco: 'https://jet.animerco.org',
   atsumaru: 'https://atsu.moe',
@@ -20,6 +20,11 @@ export const HOMES = {
   kolnovel: 'https://kolnovel.com',
 };
 export type Home = keyof typeof HOMES;
+
+/** Where they were before that; pictures were kept with these addresses. */
+const FORMER: Partial<Record<Home, string[]>> = {
+  anizone: ['https://anizone.to'],
+};
 
 const LIST = 'https://4nglp.github.io/ReimiV2/sources.json';
 const EVERY = 30 * 60_000;
@@ -54,9 +59,17 @@ export function originOf(id: Home): string {
 /** The same picture where the site is now, for one that was kept before */
 export function movedTo(url: string) {
   const ids = Object.keys(HOMES) as Home[];
-  const id = ids.find((one) => url.startsWith(`${HOMES[one]}/`));
-  if (!id || originOf(id) === HOMES[id]) return undefined;
-  return originOf(id) + url.slice(HOMES[id].length);
+  // eslint-disable-next-line no-restricted-syntax
+  for (const id of ids) {
+    const from = [HOMES[id], ...(FORMER[id] ?? [])].find((home) =>
+      url.startsWith(`${home}/`),
+    );
+    if (from) {
+      const now = originOf(id);
+      return now === from ? undefined : now + url.slice(from.length);
+    }
+  }
+  return undefined;
 }
 
 /** The sources whose lists came from there */
