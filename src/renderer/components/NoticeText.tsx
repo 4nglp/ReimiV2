@@ -9,9 +9,8 @@ export default function NoticeText({ notice }: { notice: Notice }) {
   const { kind, title, note, text, path, coverURL = '', username } = notice;
   const posterOf = usePosters();
   // Their own pictures are long, so they aren't kept with it.
-  const person = username
-    ? inCircle(circle.use()?.people, username)
-    : undefined;
+  const people = circle.use()?.people;
+  const person = username ? inCircle(people, username) : undefined;
   return (
     <>
       {username || kind === 'report' || kind === 'update' ? (

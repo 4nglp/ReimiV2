@@ -122,7 +122,11 @@ export default function OwnTitle() {
   const open = naming.use();
   const { pathname } = useLocation();
   const kind = pageKind(pathname);
-  const covered = !!welcome.use() || !!touring.use() || invited.use();
+  // Each has to be asked every time, whatever the others say.
+  const isWelcome = !!welcome.use();
+  const isTouring = !!touring.use();
+  const isInvited = invited.use();
+  const covered = isWelcome || isTouring || isInvited;
   const offered = isOffered(publicPage.use(), prefs.use());
   const user = cloudUser.use();
   const canSave = online.use() && !!user && !user.expired;
