@@ -8,7 +8,7 @@ import {
 import { Link } from 'react-router-dom';
 import Avatar from '../profile/Avatar';
 import { say } from '../ui/Toast';
-import { MoreIcon } from '../ui/icons';
+import { MoreIcon, ReplyIcon } from '../ui/icons';
 import {
   Group,
   Message,
@@ -18,6 +18,7 @@ import {
   daysOf,
   namedIn,
 } from '../../lib/chat';
+import { touring } from '../../lib/guide';
 
 const timeOf = (at: number) =>
   new Date(at).toLocaleTimeString('en-US', {
@@ -53,21 +54,37 @@ function Answered({
   );
 }
 
-type OnMenu = (e: MouseEvent, message: Message) => void;
+/** What each message can do; the same for all of them */
+type Actions = {
+  onMenu: (e: MouseEvent, message: Message) => void;
+  onFind: (id: number) => void;
+  /** Where one can answer; pressed again it is taken back */
+  onReply?: (message: Message) => void;
+  /** The one that is being answered */
+  answering?: number;
+  /** The one the guide points at, and whether it does so now */
+  example?: number;
+  guided: boolean;
+};
+
+const BUTTON =
+  'flex h-6 w-8 shrink-0 items-center justify-center rounded-md transition-[opacity,color,background-color] duration-150 hover:bg-ink hover:text-paper focus-visible:opacity-100 group-hover/message:opacity-100';
 
 function Words({
   message,
   side,
-  onMenu,
-  onFind,
+  actions,
 }: {
   message: Message;
   /** In a private one, whose it is; everyone's have no bubbles */
   side?: 'mine' | 'theirs';
-  onMenu: OnMenu;
-  onFind: (id: number) => void;
+  actions: Actions;
 }) {
+  const { onMenu, onFind, onReply, answering, example, guided } = actions;
   const isSent = message.id > 0;
+  const isAnswered = message.id === answering;
+  const isExample = message.id === example;
+  const hidden = isExample && guided ? '' : 'opacity-0';
   let look = '';
   if (side) look = 'w-fit max-w-[min(75%,560px)] rounded-2xl px-3.5 py-2';
   if (side === 'mine') look += ' bg-ink text-paper';
@@ -97,6 +114,19 @@ function Words({
           ),
         )}
       </p>
+      {isSent && onReply && (
+        <button
+          type="button"
+          data-reply
+          aria-label={isAnswered ? "Don't reply" : 'Reply'}
+          title={isAnswered ? "Don't reply (Esc)" : 'Reply'}
+          aria-pressed={isAnswered}
+          onClick={() => onReply(message)}
+          className={`${BUTTON} ms-1 ${isAnswered ? 'text-ink' : `text-muted ${hidden}`}`}
+        >
+          <ReplyIcon aria-hidden className="h-[18px] w-[18px]" />
+        </button>
+      )}
       {isSent && (
         <button
           type="button"
@@ -104,18 +134,28 @@ function Words({
           aria-label="More about this message"
           aria-haspopup="menu"
           onClick={(e) => onMenu(e, message)}
-          className="flex h-6 w-8 shrink-0 items-center justify-center rounded-md text-muted opacity-0 transition-[opacity,color,background-color] duration-150 hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 group-hover/message:opacity-100"
+          className={`${BUTTON} text-muted ${hidden}`}
         >
           <MoreIcon aria-hidden className="h-4 w-4" />
         </button>
       )}
     </div>
   );
+  // Everyone's go from one side to the other, so it has to be plain which one
+  // the buttons are for.
+  let row = '';
+  if (!side) {
+    row = '-mx-2.5 rounded-lg px-2.5';
+    if (message.forMe) row += ' my-0.5 py-1';
+    if (isAnswered) row += ' bg-ink/15';
+    else row += message.forMe ? ' bg-line/70' : ' hover:bg-line/50';
+  }
   return (
     <li
       data-message={message.id}
+      data-tour={isExample ? 'message' : undefined}
       onContextMenu={(e) => isSent && onMenu(e, message)}
-      className={`group/message ${message.forMe ? '-mx-2.5 my-0.5 rounded-lg bg-line/70 px-2.5 py-1' : ''} ${isSent ? '' : 'opacity-50'}`}
+      className={`group/message ${row} ${isSent ? '' : 'opacity-50'}`}
     >
       {message.reply && <Answered reply={message.reply} onFind={onFind} />}
       {line}
@@ -127,14 +167,12 @@ function Said({
   group,
   room,
   me,
-  onMenu,
-  onFind,
+  actions,
 }: {
   group: Group;
   room: Room;
   me: string;
-  onMenu: OnMenu;
-  onFind: (id: number) => void;
+  actions: Actions;
 }) {
   const { username, at, messages } = group;
   if (room.other) {
@@ -147,8 +185,7 @@ function Said({
               key={message.id}
               message={message}
               side={side}
-              onMenu={onMenu}
-              onFind={onFind}
+              actions={actions}
             />
           ))}
         </ul>
@@ -201,12 +238,7 @@ function Said({
         </p>
         <ul className="mt-0.5">
           {messages.map((message) => (
-            <Words
-              key={message.id}
-              message={message}
-              onMenu={onMenu}
-              onFind={onFind}
-            />
+            <Words key={message.id} message={message} actions={actions} />
           ))}
         </ul>
       </div>
@@ -224,7 +256,9 @@ export default function Messages({
   me,
   empty,
   target,
+  answering,
   onMenu,
+  onReply,
   onOlder,
 }: {
   room: Room;
@@ -233,7 +267,9 @@ export default function Messages({
   empty: string;
   /** The message that a notification was about */
   target?: number;
-  onMenu: OnMenu;
+  answering?: number;
+  onMenu: Actions['onMenu'];
+  onReply?: Actions['onReply'];
   onOlder: () => Promise<void>;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -246,6 +282,10 @@ export default function Messages({
   const all = [...room.messages, ...sending];
   const first = room.messages[0]?.id ?? 0;
   const last = room.messages[room.messages.length - 1];
+  const guided = !!touring.use();
+  const example =
+    onReply &&
+    [...room.messages].reverse().find(({ username }) => username !== me)?.id;
 
   const toEnd = () => {
     const el = box.current;
@@ -350,8 +390,14 @@ export default function Messages({
                       group={group}
                       room={room}
                       me={me}
-                      onMenu={onMenu}
-                      onFind={find}
+                      actions={{
+                        onMenu,
+                        onFind: find,
+                        onReply,
+                        answering,
+                        example,
+                        guided,
+                      }}
                     />
                   ))}
                 </ul>

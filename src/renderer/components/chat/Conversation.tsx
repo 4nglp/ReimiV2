@@ -254,6 +254,13 @@ export default function Conversation({ name }: { name: string }) {
         sending={sending}
         me={me}
         target={target}
+        answering={answering?.id}
+        onReply={
+          other || room.refusal
+            ? undefined
+            : (message) =>
+                setAnswering((now) => (now?.id === message.id ? null : message))
+        }
         empty={
           other
             ? 'Nothing yet. Only the two of you see what you write here.'

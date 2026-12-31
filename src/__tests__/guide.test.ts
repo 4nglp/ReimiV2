@@ -92,6 +92,7 @@ test('how-tos are found by other words too', () => {
   expect(ids('dub')).toEqual(['subtitles']);
   expect(ids('FOLDER')).toEqual(['category']);
   expect(ids('font size')).toEqual(['novel-text']);
+  expect(ids('answer')).toEqual(['reply']);
   expect(ids('hotkey')).toEqual(['player-keys', 'reader-keys']);
   expect(ids('zzz')).toEqual([]);
 });

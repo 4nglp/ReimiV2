@@ -179,54 +179,56 @@ export default function Composer({
           ))}
         </ul>
       )}
-      {answering && (
-        <div className="flex items-center gap-1.5 pb-2 ps-1 text-[13px] leading-5 text-muted">
-          <span className="shrink-0">
-            Reply to{' '}
-            <bdi className="font-medium text-ink">{answering.name}</bdi>
-          </span>
-          <bdi className="min-w-0 flex-1 truncate">{answering.words}</bdi>
+      <div className="rounded-xl border border-control/70 bg-paper transition-colors duration-150 focus-within:border-spot hover:border-control focus-within:hover:border-spot">
+        {answering && (
+          <div className="flex items-center gap-1.5 border-b border-line py-1.5 pe-1.5 ps-[18px] text-[13px] leading-5 text-muted">
+            <span className="shrink-0">
+              Reply to{' '}
+              <bdi className="font-medium text-ink">{answering.name}</bdi>
+            </span>
+            <bdi className="min-w-0 flex-1 truncate">{answering.words}</bdi>
+            <button
+              type="button"
+              aria-label="Don't reply"
+              title="Don't reply (Esc)"
+              onClick={onCancelAnswer}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-ink hover:text-paper"
+            >
+              <CloseIcon aria-hidden className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        <div className="flex items-end gap-2 p-1.5">
+          <textarea
+            ref={field}
+            rows={1}
+            dir="auto"
+            aria-label={label}
+            placeholder={label}
+            value={words}
+            aria-autocomplete={people.length ? 'list' : undefined}
+            aria-controls={names.length ? listId : undefined}
+            aria-activedescendant={
+              names.length ? `${listId}-${chosen}` : undefined
+            }
+            onChange={(e) => {
+              setWords(e.target.value);
+              setProblem('');
+              lookForName();
+            }}
+            onSelect={lookForName}
+            onBlur={() => setTyped(null)}
+            onKeyDown={onKeyDown}
+            className="max-h-40 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] leading-6 outline-none placeholder:text-muted"
+          />
           <button
-            type="button"
-            aria-label="Don't reply"
-            title="Don't reply (Esc)"
-            onClick={onCancelAnswer}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-ink hover:text-paper"
+            type="submit"
+            disabled={!words.trim() || left < 0}
+            className="btn btn-primary h-10"
           >
-            <CloseIcon aria-hidden className="h-3.5 w-3.5" />
+            Send
           </button>
         </div>
-      )}
-      <div className="flex items-end gap-2 rounded-xl border border-control/70 bg-paper p-1.5 transition-colors duration-150 focus-within:border-spot hover:border-control focus-within:hover:border-spot">
-        <textarea
-          ref={field}
-          rows={1}
-          dir="auto"
-          aria-label={label}
-          placeholder={label}
-          value={words}
-          aria-autocomplete={people.length ? 'list' : undefined}
-          aria-controls={names.length ? listId : undefined}
-          aria-activedescendant={
-            names.length ? `${listId}-${chosen}` : undefined
-          }
-          onChange={(e) => {
-            setWords(e.target.value);
-            setProblem('');
-            lookForName();
-          }}
-          onSelect={lookForName}
-          onBlur={() => setTyped(null)}
-          onKeyDown={onKeyDown}
-          className="max-h-40 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] leading-6 outline-none placeholder:text-muted"
-        />
-        <button
-          type="submit"
-          disabled={!words.trim() || left < 0}
-          className="btn btn-primary h-10"
-        >
-          Send
-        </button>
       </div>
       <div className="flex min-h-7 items-center justify-between gap-4 px-1 pt-1.5 text-[13px] text-muted">
         <p role="status" className={problem ? 'text-ink' : ''}>

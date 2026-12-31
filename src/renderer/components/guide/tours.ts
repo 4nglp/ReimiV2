@@ -72,6 +72,11 @@ const heart: Step = {
   title: 'Give it a heart',
   text: 'It then shows under Favorites, also when it isn’t in your library.',
 };
+const answer: Step = {
+  at: 'message',
+  title: 'Answer a message',
+  text: 'Point at it and press the arrow. They get a notification. The dots beside it have the rest, like copying or reporting.',
+};
 const poster: Step = {
   press: 'change-poster',
   at: 'dialog.sheet[open]',
@@ -752,15 +757,31 @@ export const howTos: HowTo[] = [
       {
         at: 'composer',
         title: 'Write here',
-        text: 'Enter sends it.',
+        text: 'Enter sends it. Shift and Enter starts a new line.',
+      },
+    ],
+  },
+  {
+    id: 'reply',
+    title: 'Reply to a message',
+    group: 'Friends and accounts',
+    words: 'answer quote respond chat talk everyone',
+    pages: ['chat'],
+    when: () => hasCloud && isLoggedIn(),
+    steps: [
+      { to: '/chat', ...answer },
+      {
+        at: 'composer',
+        title: 'Write your reply',
+        text: 'The message you answer is over the field while you write. Press Esc, or the arrow again, to leave it.',
       },
     ],
   },
   {
     id: 'mention',
-    title: 'Mention someone or reply',
+    title: 'Mention someone',
     group: 'Friends and accounts',
-    words: 'reply answer tag ping at chat notify everyone',
+    words: 'tag ping at chat notify everyone',
     pages: ['chat'],
     when: () => hasCloud && isLoggedIn(),
     steps: [
@@ -768,7 +789,7 @@ export const howTos: HowTo[] = [
         to: '/chat',
         at: 'composer',
         title: 'Type @ and a name',
-        text: 'Whoever you mention gets a notification. To reply to a message, right click it.',
+        text: 'Choose who you mean from the list that opens, up to five people. They get a notification.',
       },
     ],
   },
@@ -888,7 +909,12 @@ export const pageTours: Partial<Record<PageKind, Step[]>> = {
       title: 'Who you write to',
       text: 'Everyone is one room for all. Each of your friends has one that only the two of you see.',
     },
-    { at: 'composer', title: 'Write here', text: 'Enter sends it.' },
+    answer,
+    {
+      at: 'composer',
+      title: 'Write here',
+      text: 'Enter sends it, Shift and Enter starts a new line. In Everyone you can type @ and a name to mention someone.',
+    },
   ],
   profile: [
     {
