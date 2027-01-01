@@ -2148,6 +2148,14 @@ create table if not exists public.parties (
   change text,
   made_at timestamptz not null default now()
 );
+-- Who may do something for everyone: anyone, only the leader, or whoever gets
+-- more than half of those who are there to say yes
+alter table public.parties add column if not exists
+  rule text not null default 'all' check (rule in ('all', 'leader', 'vote'));
+-- Who began it, and after them whoever has been there longest
+alter table public.parties add column if not exists leader uuid;
+-- What is being voted on: who asks, what it would change, and who said what
+alter table public.parties add column if not exists vote jsonb;
 alter table public.parties enable row level security;
 revoke all on public.parties from public, anon, authenticated;
 
@@ -2227,9 +2235,29 @@ as $$
   end;
 $$;
 
+-- What a change would do, or nothing if it is so already
+create or replace function public.party_what(it public.parties, change jsonb)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when (change ->> 'same')::boolean <> it.same then 'same'
+    when change ? 'entry' then
+      case when change -> 'entry' ->> 'path' <> it.entry ->> 'path'
+        then 'entry' end
+    when (change ->> 'playing')::boolean <> it.playing
+      then case when (change ->> 'playing')::boolean then 'play' else 'pause' end
+    when (change ->> 'speed')::real <> it.speed then 'speed'
+    when change ? 'place' then 'place'
+  end;
+$$;
+
 -- Goes on once everyone who is there has it loaded, and stops while someone
 -- hasn't; but nobody is waited for longer than half a minute. Those who weren't
--- heard of for two minutes have left. Call it with the row locked.
+-- heard of for two minutes have left. Also sees who leads, and whether a vote
+-- is over. Call it with the row locked.
 create or replace function public.party_settle(wanted uuid)
 returns void
 language plpgsql
@@ -2239,11 +2267,53 @@ as $$
 declare
   it public.parties;
   goes boolean;
+  voters int;
+  yes int;
+  nos int;
 begin
   update public.party_people m set joined_at = null
   where m.party = wanted and m.joined_at is not null
     and m.seen_at < now() - interval '2 minutes';
+  update public.parties p
+  set leader = (
+    select m.person from public.party_people m
+    where m.party = wanted and m.joined_at is not null
+    order by m.joined_at, m.invited_at
+    limit 1
+  )
+  where p.id = wanted and not exists (
+    select 1 from public.party_people m
+    where m.party = wanted and m.person = p.leader and m.joined_at is not null
+  );
   select * into it from public.parties p where p.id = wanted;
+  if it.vote is not null then
+    -- Those who can't be asked right now don't count.
+    select count(*),
+      count(*) filter (where it.vote -> 'yes' ? m.person::text),
+      count(*) filter (where it.vote -> 'no' ? m.person::text)
+    into voters, yes, nos
+    from public.party_people m
+    where m.party = wanted and m.joined_at is not null
+      and m.seen_at > now() - interval '12 seconds';
+    if yes * 2 > voters then
+      update public.parties p set vote = null where p.id = wanted;
+      -- Comes back here
+      perform public.party_apply(
+        wanted, (it.vote ->> 'by')::uuid, it.vote -> 'change');
+      return;
+    end if;
+    if (voters - nos) * 2 <= voters
+      or (it.vote ->> 'at')::double precision
+        < extract(epoch from clock_timestamp()) - 20
+      or not exists (
+        select 1 from public.party_people m
+        where m.party = wanted and m.joined_at is not null
+          and m.person = (it.vote ->> 'by')::uuid
+      )
+    then
+      update public.parties p set vote = null where p.id = wanted;
+    end if;
+  end if;
   goes := it.kind = 'watching' and it.playing and not exists (
     select 1 from public.party_people m
     where m.party = wanted and m.joined_at is not null and not m.ready
@@ -2257,6 +2327,56 @@ begin
       running = goes
     where p.id = wanted;
   end if;
+end;
+$$;
+
+-- Does for everyone what someone may do, or what was voted for. What isn't in
+-- `change` stays as it is. Call it with the row locked.
+create or replace function public.party_apply(
+  wanted uuid, who uuid, change jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_variable
+declare
+  it public.parties;
+  what text;
+  is_other boolean;
+begin
+  select p.* into it from public.parties p where p.id = wanted;
+  what := public.party_what(it, change);
+  -- Two may go on to the next one at once.
+  if what is null then
+    return;
+  end if;
+  is_other := coalesce(
+    change -> 'entry' ->> 'path' <> it.entry ->> 'path', false);
+  update public.parties p
+  set entry = coalesce(change -> 'entry', p.entry),
+    place = case
+      when change ? 'place'
+      then least(greatest((change ->> 'place')::double precision, 0), 1000000)
+      when is_other then 0
+      else public.party_place(it)
+    end,
+    placed_at = clock_timestamp(),
+    running = it.running and not is_other,
+    playing = is_other
+      or coalesce((change ->> 'playing')::boolean, p.playing),
+    speed = least(greatest(
+      coalesce((change ->> 'speed')::real, p.speed), 0.25), 4),
+    same = coalesce((change ->> 'same')::boolean, p.same),
+    rev = p.rev + 1,
+    changed_by = who,
+    change = what
+  where p.id = wanted;
+  if is_other then
+    update public.party_people m set ready = false, waits_since = now()
+    where m.party = wanted and m.joined_at is not null;
+  end if;
+  perform public.party_settle(wanted);
 end;
 $$;
 
@@ -2310,6 +2430,27 @@ as $$
     'rev', p.rev,
     'by', (select u.username from public.people u where u.user_id = p.changed_by),
     'change', p.change,
+    'rule', p.rule,
+    'leader', (select u.username from public.people u where u.user_id = p.leader),
+    'vote', case when p.vote is not null then jsonb_build_object(
+      'id', p.vote ->> 'id',
+      'by', (
+        select u.username from public.people u
+        where u.user_id = (p.vote ->> 'by')::uuid
+      ),
+      'what', p.vote ->> 'what',
+      'change', p.vote -> 'change',
+      'yes', (
+        select coalesce(jsonb_agg(u.username), '[]') from public.people u
+        where p.vote -> 'yes' ? u.user_id::text
+      ),
+      'no', (
+        select coalesce(jsonb_agg(u.username), '[]') from public.people u
+        where p.vote -> 'no' ? u.user_id::text
+      ),
+      'left', greatest(0, 20 - (extract(epoch from clock_timestamp())
+        - (p.vote ->> 'at')::double precision))
+    ) end,
     'people', (
       select coalesce(jsonb_agg(
         public.chat_person(m.person) || jsonb_build_object(
@@ -2386,7 +2527,7 @@ begin
       and o.seen_at > now() - interval '10 minutes'
   );
   insert into public.parties
-    (kind, entry, place, placed_at, speed, playing, changed_by, change)
+    (kind, entry, place, placed_at, speed, playing, changed_by, change, leader)
   values (
     party_open.kind,
     public.party_entry(party_open.entry),
@@ -2395,7 +2536,8 @@ begin
     least(greatest(coalesce(party_open.speed, 1), 0.25), 4),
     coalesce(party_open.playing, true),
     me,
-    'open'
+    'open',
+    me
   )
   returning id into made;
   insert into public.party_people
@@ -2586,8 +2728,8 @@ begin
 end;
 $$;
 
--- Plays, pauses, goes to another place or opens something else, for everyone.
--- What isn't in `change` stays as it is.
+-- Plays, pauses, goes to another place or opens something else, for everyone,
+-- or asks the others whether to. Only the leader says who may (`rule`).
 create or replace function public.party_change(change jsonb)
 returns jsonb
 language plpgsql
@@ -2598,57 +2740,111 @@ as $$
 declare
   me uuid := auth.uid();
   it public.parties;
-  opened jsonb;
-  is_other boolean := false;
   what text;
+  wants jsonb;
 begin
   select p.* into it from public.parties p
   where p.id = public.party_of(me) for update;
   if it.id is null or jsonb_typeof(change) is distinct from 'object' then
     return null;
   end if;
-  if change ? 'entry' then
-    opened := public.party_entry(change -> 'entry');
-    -- Two may go on to the next one at once.
-    is_other := opened ->> 'path' <> it.entry ->> 'path';
-    if not is_other then
-      return public.party_state(it.id, me);
+  update public.party_people m set seen_at = now()
+  where m.party = it.id and m.person = me;
+  if change ? 'rule' then
+    if me = it.leader and change ->> 'rule' in ('all', 'leader', 'vote')
+      and change ->> 'rule' <> it.rule
+    then
+      update public.parties p
+      set rule = change ->> 'rule', vote = null, rev = p.rev + 1,
+        changed_by = me, change = 'rule'
+      where p.id = it.id;
     end if;
+    return public.party_state(it.id, me);
   end if;
-  what := case
-    when is_other then 'entry'
-    when change ? 'playing' and (change ->> 'playing')::boolean <> it.playing
-      then case when (change ->> 'playing')::boolean then 'play' else 'pause' end
-    when change ? 'speed' then 'speed'
-    when change ? 'same' then 'same'
-    else 'place'
-  end;
-  update public.parties p
-  set entry = coalesce(opened, p.entry),
-    place = case
-      when change ? 'place'
-      then least(greatest((change ->> 'place')::double precision, 0), 1000000)
-      when is_other then 0
-      else public.party_place(it)
-    end,
-    placed_at = clock_timestamp(),
-    running = it.running and not is_other,
-    playing = is_other
-      or coalesce((change ->> 'playing')::boolean, p.playing),
-    speed = least(greatest(
-      coalesce((change ->> 'speed')::real, p.speed), 0.25), 4),
-    same = coalesce((change ->> 'same')::boolean, p.same),
-    rev = p.rev + 1,
-    changed_by = me,
-    change = what
-  where p.id = it.id;
-  if is_other then
-    update public.party_people m set ready = false, waits_since = now()
-    where m.party = it.id and m.joined_at is not null;
+  wants := jsonb_strip_nulls(jsonb_build_object(
+    'playing', (change ->> 'playing')::boolean,
+    'place', (change ->> 'place')::double precision,
+    'speed', (change ->> 'speed')::real,
+    'same', (change ->> 'same')::boolean
+  ));
+  if change ? 'entry' then
+    wants := wants
+      || jsonb_build_object('entry', public.party_entry(change -> 'entry'));
+  end if;
+  what := public.party_what(it, wants);
+  if what is null or (it.rule = 'leader' and me <> it.leader) then
+    return public.party_state(it.id, me);
+  end if;
+  if it.rule <> 'vote' then
+    perform public.party_apply(it.id, me, wants);
+    return public.party_state(it.id, me);
+  end if;
+  if it.vote ->> 'what' = what and (
+    what in ('play', 'pause') or (what = 'entry'
+      and it.vote #>> '{change,entry,path}' = wants #>> '{entry,path}')
+  ) then
+    -- Wanting the same is a yes.
+    return public.party_vote((it.vote ->> 'id')::uuid, true);
+  end if;
+  -- One thing at a time; but who asks may ask for something else instead.
+  if it.vote is null or (it.vote ->> 'by')::uuid = me then
+    -- By the time they have answered it is somewhere else.
+    if what in ('play', 'pause') and abs(
+      (wants ->> 'place')::double precision - public.party_place(it)) < 3
+    then
+      wants := wants - 'place';
+    end if;
+    update public.parties p
+    set vote = jsonb_build_object(
+      'id', gen_random_uuid(),
+      'by', me,
+      'what', what,
+      'change', wants,
+      'at', extract(epoch from clock_timestamp()),
+      'yes', jsonb_build_array(me),
+      'no', jsonb_build_array()
+    )
+    where p.id = it.id;
+    perform public.party_settle(it.id);
+  end if;
+  return public.party_state(it.id, me);
+end;
+$$;
+
+-- Yes or no to what is being voted on. A no of whoever asked takes it back.
+create or replace function public.party_vote(wanted uuid, yes boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  it public.parties;
+  side text := case when party_vote.yes then 'yes' else 'no' end;
+  other text := case when party_vote.yes then 'no' else 'yes' end;
+begin
+  select p.* into it from public.parties p
+  where p.id = public.party_of(me) for update;
+  if it.id is null then
+    return null;
   end if;
   update public.party_people m set seen_at = now()
   where m.party = it.id and m.person = me;
-  perform public.party_settle(it.id);
+  if it.vote is not null and (it.vote ->> 'id')::uuid = wanted
+    and party_vote.yes is not null
+  then
+    update public.parties p
+    set vote = case
+      when side = 'no' and (it.vote ->> 'by')::uuid = me then null
+      else it.vote || jsonb_build_object(
+        side, (it.vote -> side) - me::text || jsonb_build_array(me),
+        other, (it.vote -> other) - me::text
+      )
+    end
+    where p.id = it.id;
+    perform public.party_settle(it.id);
+  end if;
   return public.party_state(it.id, me);
 end;
 $$;
@@ -2659,6 +2855,10 @@ revoke all on function public.party_entry(jsonb)
 revoke all on function public.party_place(public.parties)
   from public, anon, authenticated;
 revoke all on function public.party_settle(uuid)
+  from public, anon, authenticated;
+revoke all on function public.party_what(public.parties, jsonb)
+  from public, anon, authenticated;
+revoke all on function public.party_apply(uuid, uuid, jsonb)
   from public, anon, authenticated;
 revoke all on function public.party_part(uuid) from public, anon, authenticated;
 revoke all on function public.party_state(uuid, uuid)
@@ -2672,6 +2872,7 @@ revoke all on function public.party_decline(uuid) from public, anon;
 revoke all on function public.party_leave() from public, anon;
 revoke all on function public.party(text, boolean, jsonb) from public, anon;
 revoke all on function public.party_change(jsonb) from public, anon;
+revoke all on function public.party_vote(uuid, boolean) from public, anon;
 grant execute on function public.party_open(
   text, jsonb, double precision, real, boolean) to authenticated;
 grant execute on function public.party_invite(text) to authenticated;
@@ -2681,3 +2882,4 @@ grant execute on function public.party_decline(uuid) to authenticated;
 grant execute on function public.party_leave() to authenticated;
 grant execute on function public.party(text, boolean, jsonb) to authenticated;
 grant execute on function public.party_change(jsonb) to authenticated;
+grant execute on function public.party_vote(uuid, boolean) to authenticated;

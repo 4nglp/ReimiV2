@@ -5,6 +5,7 @@ import { Speaker, forgetRoom } from './chat';
 import { circle, isFriend } from './circle';
 import { CloudError, askCloud, hasCloud } from './cloud';
 import { entryAt } from './entryLink';
+import { mini } from './mini';
 import { dropNotices, notify } from './notices';
 import { online } from './online';
 import { coverFrom, facesOf, foundOf, problemOf } from './people';
@@ -55,6 +56,25 @@ export type Member = Pick<Speaker, 'username' | 'name' | 'picture'> & {
   doing?: Doing;
 };
 
+/** Who may do something for everyone; only the leader says so */
+export type Rule = 'all' | 'leader' | 'vote';
+
+/** What someone wants to do for everyone, if more than half say yes */
+export type Vote = {
+  id: string;
+  by: string;
+  what: string;
+  place: number;
+  speed: number;
+  same: boolean;
+  /** Of the episode or chapter it would open */
+  label: string;
+  yes: string[];
+  no: string[];
+  /** When it is over, in `performance.now()` */
+  until: number;
+};
+
 export type Party = {
   id: string;
   kind: Kind;
@@ -72,6 +92,10 @@ export type Party = {
   /** Whose change was the last, and what it was */
   by: string;
   change: string;
+  rule: Rule;
+  /** Nobody while the database doesn't know of it */
+  leader: string;
+  vote?: Vote;
   people: Member[];
   /** The last thing another one said */
   said?: {
@@ -151,6 +175,30 @@ function doingOf(value: unknown): Doing | undefined {
     : undefined;
 }
 
+const RULES: Rule[] = ['all', 'leader', 'vote'];
+
+function voteOf(value: unknown, heard: number): Vote | undefined {
+  const all = partsOf(value);
+  const wants = partsOf(all.change);
+  const id = textOf(all.id, 40);
+  const namesOf = (names: unknown) =>
+    listOf(names).flatMap((name) => textOf(name, 20) || []);
+  return id
+    ? {
+        id,
+        by: textOf(all.by, 20),
+        what: textOf(all.what, 10),
+        place: numberOf(wants.place),
+        speed: numberOf(wants.speed),
+        same: wants.same === true,
+        label: textOf(partsOf(wants.entry).label, 120),
+        yes: namesOf(all.yes),
+        no: namesOf(all.no),
+        until: heard + Math.min(60, numberOf(all.left)) * 1000,
+      }
+    : undefined;
+}
+
 type Marked = Member & { bio: string; face: string };
 type Answer = Omit<Party, 'people'> & { people: Marked[] };
 
@@ -174,6 +222,9 @@ export function readParty(value: unknown, heard = 0): Answer | null {
     rev: numberOf(all.rev),
     by: textOf(all.by, 20),
     change: textOf(all.change, 10),
+    rule: RULES.find((rule) => rule === all.rule) ?? 'all',
+    leader: textOf(all.leader, 20),
+    vote: voteOf(all.vote, heard),
     people: listOf(all.people).flatMap((row) => {
       const found = foundOf(row);
       if (!found.username) return [];
@@ -239,6 +290,24 @@ export function addressOf(kind: Kind, { path, series, movie }: Entry) {
   return `/${source}/read/${manga}/${encodeURIComponent(path)}`;
 }
 
+/** How the others are asked: "Odlan wants to …" */
+export function wishOf({ kind, place, people }: Party, vote: Vote) {
+  if (vote.what === 'pause') return 'pause';
+  if (vote.what === 'play') return 'play';
+  if (vote.what === 'speed') return `set the speed to ${vote.speed}x`;
+  if (vote.what === 'entry') return `open ${vote.label || 'another one'}`;
+  if (vote.what === 'same') {
+    return vote.same
+      ? 'turn the pages together'
+      : 'let everyone read at their own pace';
+  }
+  if (kind === 'watching') return `go to ${playTime(vote.place)}`;
+  const total = people.find((one) => one.username === vote.by)?.doing?.total;
+  if (total && vote.place > total) return 'finish the chapter';
+  // A novel's pages are its paragraphs, which nobody counts.
+  return `turn ${vote.place < place ? 'back ' : ''}to page ${vote.place}`;
+}
+
 /** What to say of it, when somebody else did something */
 export function newsOf(before: Party, now: Party, me: string) {
   const nameOf = (username: string) =>
@@ -253,12 +322,23 @@ export function newsOf(before: Party, now: Party, me: string) {
   const left = [...wasHere].filter((one) => one !== me && !isHere.has(one));
   if (came.length) return `${came.map(nameOf).join(', ')} joined`;
   if (left.length) {
-    return `${left
+    const gone = `${left
       .map((one) => before.people.find((p) => p.username === one)!.name)
       .join(', ')} left`;
+    if (now.rule === 'all' || now.leader === before.leader) return gone;
+    return `${gone}, ${now.leader === me ? 'you lead' : `${nameOf(now.leader)} leads`} now`;
+  }
+  if (before.vote && !now.vote && now.rev === before.rev) {
+    return "The vote didn't pass";
   }
   if (now.rev <= before.rev || !now.by || now.by === me) return '';
   const who = nameOf(now.by);
+  if (now.change === 'rule') {
+    if (now.rule === 'vote') return 'Everything is voted on now';
+    return now.rule === 'leader'
+      ? `Only ${who} is in control now`
+      : 'Everyone is in control now';
+  }
   if (now.change === 'pause') return `${who} paused`;
   if (now.change === 'play') return `${who} pressed play`;
   if (now.change === 'speed') return `${who} set the speed to ${now.speed}x`;
@@ -389,18 +469,101 @@ export function report(next: typeof mine) {
   if (isNew && party.get()) beat();
 }
 
+const isHere = ({ here, away }: Member) => here && !away;
+
+/** Whether what one does here is so for everyone at once */
+export function isFree(now: Party, me: string) {
+  if (now.rule === 'leader') return now.leader === me;
+  // Alone there is nobody to ask.
+  return now.rule === 'all' || now.people.filter(isHere).length < 2;
+}
+export const decides = () => {
+  const now = party.get();
+  return !now || isFree(now, myName());
+};
+/** Whether it isn't even for one to ask */
+export const isLed = () => {
+  const now = party.get();
+  return !!now && now.rule === 'leader' && now.leader !== myName();
+};
+/** What one asked the others for, if they haven't answered */
+export const myWish = () => {
+  const vote = party.get()?.vote;
+  return vote?.by === myName() ? vote : undefined;
+};
+
 type Change = {
   playing?: boolean;
   place?: number;
   speed?: number;
   same?: boolean;
   entry?: Entry;
+  rule?: Rule;
 };
 
-/** For everyone. Here it is so at once. */
+/** What is on its way to the others to be voted on */
+let asking: Change | undefined;
+/** Where one wants to go, if they haven't answered yet */
+export function wishedPlace() {
+  if (asking?.place !== undefined) return asking.place;
+  const wish = myWish();
+  return wish?.what === 'place' ? wish.place : undefined;
+}
+
+/** Says that the leader has to do it, for what someone pressed */
+function sayWhoLeads({ leader, people }: Party) {
+  const name = people.find(({ username }) => username === leader)?.name;
+  tell(`Only ${name ?? leader} is in control`);
+}
+
+/** Asks the database for something and takes its answer, without guessing it */
+async function ask(name: string, args: Record<string, unknown>) {
+  changes += 1;
+  const turn = changes;
+  sending += 1;
+  try {
+    const askedAt = performance.now();
+    const next = await take(await rpc(name, args), askedAt);
+    if (turn !== changes) return;
+    if (next) set(next);
+    else end('It is over');
+  } catch (error) {
+    console.error(error);
+  } finally {
+    sending -= 1;
+  }
+}
+
+/** Yes or no to what is being voted on; a no to one's own takes it back */
+export async function castVote(yes: boolean) {
+  const now = party.get();
+  if (now?.vote) await ask('party_vote', { wanted: now.vote.id, yes });
+}
+
+export const setRule = (rule: Rule) =>
+  ask('party_change', { change: { rule } });
+
+/**
+ * For everyone. Here it is so at once, unless the others have to say yes to it
+ * first, or only the leader may.
+ */
 export async function change(by: Change) {
   const now = party.get();
   if (!now) return;
+  if (!isFree(now, myName())) {
+    if (now.rule === 'leader') sayWhoLeads(now);
+    else {
+      const other = now.vote?.by !== myName() && now.vote;
+      asking = by;
+      await ask('party_change', { change: by });
+      if (asking === by) asking = undefined;
+      const after = party.get()?.vote;
+      if (other && after?.id === other.id && !after.yes.includes(myName())) {
+        tell('One vote at a time');
+      }
+    }
+    return;
+  }
   changes += 1;
   const turn = changes;
   const opens = !!by.entry && by.entry.path !== now.entry.path;
@@ -588,6 +751,21 @@ export function useTogether() {
     invites.set([]);
     told.current.clear();
   }, [id]);
+
+  // The mini player has no room to ask in.
+  const voteId = now?.vote?.id;
+  useEffect(() => {
+    const state = party.get();
+    const asked = state?.vote;
+    if (!state || !asked || asked.by === myName() || !mini.get()) return;
+    const who = state.people.find(({ username }) => username === asked.by);
+    say(`${who?.name ?? asked.by} wants to ${wishOf(state, asked)}`, {
+      label: 'Yes',
+      run: () => {
+        if (party.get()?.vote?.id === voteId) castVote(true);
+      },
+    });
+  }, [voteId]);
 
   const kind = now?.kind;
   const open = now?.id;
@@ -780,6 +958,8 @@ export function useWatchTogether({
 /** What one turns to for the others isn't sent back to them. */
 const ECHO = 1_200;
 const SETTLES = 200;
+/** Nobody is asked about every page that one only passes. */
+const ASKS_AFTER = 600;
 
 /** Says where one reads, and turns the pages with the others if they want to */
 export function useReadTogether({
@@ -828,18 +1008,49 @@ export function useReadTogether({
 
   useEffect(() => {
     if (!same) return undefined;
-    const timer = setTimeout(() => {
-      const state = party.get();
-      if (
-        state &&
-        Date.now() > quietUntil.current &&
-        Math.round(state.place) !== page
-      ) {
-        change({ place: page });
-      }
-    }, SETTLES);
+    // One may look around, and is brought along when the leader turns a page.
+    if (isLed()) return undefined;
+    const timer = setTimeout(
+      async () => {
+        const state = party.get();
+        if (!state || Date.now() <= quietUntil.current) return;
+        const wish = myWish();
+        if (Math.round(state.place) === page) {
+          // Turned back before they answered
+          if (wish?.what === 'place') castVote(false);
+          return;
+        }
+        if (wish?.what === 'place' && wish.place === page) return;
+        await change({ place: page });
+        // Something else is being voted on.
+        const after = party.get();
+        if (after && !decides() && !myWish() && after.place !== page) {
+          quietUntil.current = Date.now() + ECHO;
+          turn.current(Math.max(1, Math.round(after.place)));
+        }
+      },
+      decides() ? SETTLES : ASKS_AFTER,
+    );
     return () => clearTimeout(timer);
   }, [same, page]);
+
+  // Whoever asked is there already, and goes back if the others don't want to.
+  const wished = useRef(0);
+  const voteId = now?.vote?.id;
+  useEffect(() => {
+    const state = party.get();
+    const wish = myWish();
+    if (!same || !state) wished.current = 0;
+    else if (wish) wished.current = wish.what === 'place' ? state.rev : 0;
+    else {
+      const to = Math.max(1, Math.round(state.place));
+      if (wished.current === state.rev && to !== at.current) {
+        quietUntil.current = Date.now() + ECHO;
+        turn.current(to);
+      }
+      wished.current = 0;
+    }
+  }, [same, voteId]);
   return now;
 }
 

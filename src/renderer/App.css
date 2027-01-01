@@ -527,6 +527,18 @@
   }
 }
 
+/* The time that is left to vote */
+.vote-left {
+  transform-origin: left;
+  animation: vote-left linear forwards;
+}
+
+@keyframes vote-left {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;

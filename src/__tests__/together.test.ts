@@ -1,6 +1,7 @@
 import {
   Party,
   addressOf,
+  isFree,
   newsOf,
   paceTo,
   placeNow,
@@ -8,6 +9,7 @@ import {
   readInvites,
   readParty,
   waitedFor,
+  wishOf,
 } from '../renderer/lib/together';
 import { saidOf } from '../renderer/lib/systemNotices';
 
@@ -141,6 +143,72 @@ describe('What is said of the others', () => {
     const alone = party({ people: [person('me')] });
     expect(newsOf(alone, party(), 'me')).toBe('ODLAN joined');
     expect(newsOf(party(), alone, 'me')).toBe('ODLAN left');
+  });
+});
+
+describe('Who is in control', () => {
+  const asked = (what: string, more: object = {}, over: object = {}) => {
+    const now = party({
+      rule: 'vote',
+      leader: 'me',
+      vote: {
+        id: 'v',
+        by: 'odlan',
+        what,
+        change: more,
+        yes: ['odlan'],
+        left: 9,
+      },
+      ...over,
+    });
+    return wishOf(now, now.vote!);
+  };
+
+  it('is everyone, as long as nothing else is known', () => {
+    expect(party({ rule: 'x' }).rule).toBe('all');
+    expect(isFree(party(), 'odlan')).toBe(true);
+  });
+
+  it('is only the leader, if they want it so', () => {
+    const now = party({ rule: 'leader', leader: 'me' });
+    expect(isFree(now, 'me')).toBe(true);
+    expect(isFree(now, 'odlan')).toBe(false);
+  });
+
+  it('is nobody alone in a vote, unless there is nobody to ask', () => {
+    const now = party({ rule: 'vote', leader: 'me' });
+    expect(isFree(now, 'me')).toBe(false);
+    const people = [person('me'), person('odlan', { away: true })];
+    expect(isFree(party({ rule: 'vote', people }), 'me')).toBe(true);
+  });
+
+  it('asks in words', () => {
+    expect(asked('pause')).toBe('pause');
+    expect(asked('place', { place: 754 })).toBe('go to 12:34');
+    expect(asked('entry', { entry: chapter })).toBe('open Chapter 12');
+    const reading = { kind: 'reading', entry: chapter, place: 5 };
+    expect(asked('place', { place: 6 }, reading)).toBe('turn to page 6');
+    expect(asked('place', { place: 4 }, reading)).toBe('turn back to page 4');
+  });
+
+  it('says how it went', () => {
+    const vote = { id: 'v', by: 'me', what: 'pause', yes: ['me'] };
+    const before = party({ rule: 'vote', vote });
+    expect(newsOf(before, party({ rule: 'vote' }), 'me')).toBe(
+      "The vote didn't pass",
+    );
+    const after = party({ rule: 'vote', rev: 5, by: 'me', change: 'pause' });
+    expect(newsOf(before, after, 'me')).toBe('');
+  });
+
+  it('is passed on when the leader leaves', () => {
+    const before = party({ rule: 'leader', leader: 'odlan' });
+    const after = party({
+      rule: 'leader',
+      leader: 'me',
+      people: [person('me')],
+    });
+    expect(newsOf(before, after, 'me')).toBe('ODLAN left, you lead now');
   });
 });
 

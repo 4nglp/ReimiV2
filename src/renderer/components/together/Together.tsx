@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Conversation from '../chat/Conversation';
 import Avatar from '../profile/Avatar';
 import { BarButton, Note } from '../ui/Bar';
+import Segmented from '../ui/Segmented';
 import Switch from '../ui/Switch';
 import { CloseIcon } from '../ui/icons';
 import { TOGETHER } from '../../lib/chat';
@@ -15,15 +16,21 @@ import {
   Entry,
   Kind,
   Member,
+  Party,
+  Rule,
   change,
   happened,
   invite,
   isForAll,
+  isFree,
   leave,
   panelOpen,
   party,
+  setRule,
   start,
+  castVote,
   waitedFor,
+  wishOf,
 } from '../../lib/together';
 import { percent } from '../../lib/text';
 
@@ -38,7 +45,7 @@ export type Here = {
 const WORDS: Record<Kind, { title: string; ask: string }> = {
   watching: {
     title: 'Watch together',
-    ask: 'It plays at the same moment for everyone. Whoever pauses or jumps does so for all.',
+    ask: 'It plays at the same moment for everyone. You choose who may pause and jump: all of you, only you, or by vote.',
   },
   reading: {
     title: 'Read together',
@@ -74,11 +81,13 @@ const placeOf = ({ page, total }: Doing, isText: boolean) =>
 function Person({
   member,
   isMe,
+  leads,
   isText,
   onGo,
 }: {
   member: Member;
   isMe: boolean;
+  leads: boolean;
   isText: boolean;
   /** To where they read */
   onGo?: (doing: Doing) => void;
@@ -102,6 +111,9 @@ function Person({
           {state}
         </bdi>
       </span>
+      {leads && here && (
+        <span className="shrink-0 text-[13px] text-muted">Leader</span>
+      )}
       {onGo && doing && here && !isMe && (
         <button
           type="button"
@@ -190,6 +202,45 @@ function Friends({
         {problem}
       </p>
     </>
+  );
+}
+
+const CONTROLS: { value: Rule; label: string }[] = [
+  { value: 'all', label: 'Everyone' },
+  { value: 'leader', label: 'Leader' },
+  { value: 'vote', label: 'Vote' },
+];
+
+/** Who may do something for everyone. Only the leader chooses it. */
+function Control({ now, me }: { now: Party; me: string }) {
+  const leads = now.leader === me;
+  const name =
+    now.people.find(({ username }) => username === now.leader)?.name ??
+    now.leader;
+  const what = now.kind === 'watching' ? 'pause or jump' : 'turn the page';
+  let note = `Anyone can ${what} for all`;
+  if (now.rule === 'leader') note = `Only ${leads ? 'you' : name} can ${what}`;
+  if (now.rule === 'vote') note = 'It happens once more than half say yes';
+  return (
+    <div className="mt-2 py-1.5">
+      <p className="text-[15px] leading-5">In control</p>
+      <p className="mb-2 text-[13px] leading-5 text-muted">
+        <bdi>{note}</bdi>
+        {!leads && (
+          <>
+            . <bdi>{name}</bdi> chooses this
+          </>
+        )}
+      </p>
+      {leads && (
+        <Segmented
+          label="In control"
+          value={now.rule}
+          options={CONTROLS}
+          onChange={setRule}
+        />
+      )}
+    </div>
   );
 }
 
@@ -284,6 +335,7 @@ function Panel({
                     key={one.username}
                     member={one}
                     isMe={one.username === me}
+                    leads={one.username === now.leader}
                     isText={isText}
                     onGo={now.same ? undefined : onGo}
                   />
@@ -304,26 +356,32 @@ function Panel({
               <span className="min-w-0 flex-1 leading-5">
                 <span className="block text-[15px]">Turn pages together</span>
                 <span className="block text-[13px] text-muted">
-                  Whoever turns one does so for everyone
+                  Everyone sees the same page
                 </span>
               </span>
-              <Switch
-                label="Turn pages together"
-                on={now.same}
-                onChange={(same) =>
-                  change({
-                    same,
-                    ...(same && {
-                      place: page,
-                      ...(here.entry.path !== now.entry.path && {
-                        entry: here.entry,
+              {(now.rule !== 'leader' || isFree(now, me)) && (
+                <Switch
+                  label="Turn pages together"
+                  on={now.same}
+                  onChange={(same) =>
+                    change({
+                      same,
+                      ...(same && {
+                        place: page,
+                        ...(here.entry.path !== now.entry.path && {
+                          entry: here.entry,
+                        }),
                       }),
-                    }),
-                  })
-                }
-              />
+                    })
+                  }
+                />
+              )}
             </div>
           )}
+          {now?.leader &&
+            (kind === 'watching' || now.same || now.rule !== 'all') && (
+              <Control now={now} me={me} />
+            )}
           {now && (
             <div className="mt-2 flex gap-2">
               <button
@@ -466,6 +524,91 @@ function Sign({ kind, quiet }: { kind: Kind; quiet: boolean }) {
   );
 }
 
+/** How long there still is to answer */
+function TimeLeft({ until }: { until: number }) {
+  const [ms] = useState(() => Math.max(0, until - performance.now()));
+  return (
+    <span
+      aria-hidden
+      className="vote-left absolute inset-x-0 bottom-0 h-0.5 bg-ink/60"
+      style={{ animationDuration: `${ms}ms` }}
+    />
+  );
+}
+
+/** What someone wants to do for everyone, and yes or no to it */
+function Ballot() {
+  const now = party.use()!;
+  const open = panelOpen.use();
+  const me = publicPage.use()?.username ?? '';
+  const asked = now.vote;
+  if (!asked) return null;
+  const isMine = asked.by === me;
+  const name = now.people.find(({ username }) => username === asked.by)?.name;
+  const wish = wishOf(now, asked);
+  const voters = now.people.filter(({ here, away }) => here && !away).length;
+  const said = [
+    asked.yes.includes(me) && 'You said yes',
+    asked.no.includes(me) && 'You said no',
+  ].find(Boolean);
+  const answer = (yes: boolean) => (
+    <button
+      type="button"
+      onClick={() => castVote(yes)}
+      className={`${SMALL} ${yes ? 'btn-primary' : 'btn-quiet'}`}
+    >
+      {yes ? 'Yes' : 'No'}
+    </button>
+  );
+  return (
+    <div
+      data-together
+      className={`pointer-events-none absolute left-4 top-16 z-40 flex justify-center ${open ? 'right-[400px]' : 'right-4'}`}
+    >
+      <div
+        key={asked.id}
+        role="group"
+        aria-label="Vote"
+        className="rise-in float pointer-events-auto relative flex max-w-full items-center gap-4 overflow-hidden rounded-2xl py-3 pe-3 ps-4"
+      >
+        <div role="status" className="min-w-0 leading-5">
+          <p className="line-clamp-2 text-[15px] font-medium">
+            {isMine ? (
+              'You want to '
+            ) : (
+              <>
+                <bdi>{name ?? asked.by}</bdi> wants to{' '}
+              </>
+            )}
+            <bdi>{wish}</bdi>
+          </p>
+          <p className="text-[13px] tabular-nums text-muted">
+            {!isMine && said ? `${said}, ` : ''}
+            {asked.yes.length} of {voters} said yes
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          {isMine ? (
+            <button
+              type="button"
+              onClick={() => castVote(false)}
+              className={`${SMALL} btn-quiet`}
+            >
+              Cancel
+            </button>
+          ) : (
+            <>
+              {!asked.no.includes(me) && answer(false)}
+              {!asked.yes.includes(me) && answer(true)}
+            </>
+          )}
+        </div>
+        <TimeLeft until={asked.until} />
+      </div>
+    </div>
+  );
+}
+
 /** Over the player and the readers. In the corner there is no room for it. */
 export default function Together({
   kind,
@@ -490,6 +633,7 @@ export default function Together({
   return (
     <>
       {now && <Sign key={now.id} kind={kind} quiet={quiet} />}
+      {now && <Ballot />}
       {open && here && isOnline && (
         <Panel
           kind={kind}

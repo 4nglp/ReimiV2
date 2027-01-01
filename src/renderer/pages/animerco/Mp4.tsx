@@ -52,12 +52,14 @@ import { getSkips } from '../../lib/skipTimes';
 import {
   Entry,
   change,
+  decides,
   isForPanel,
   openingOf,
   panelOpen,
   party,
   placeNow,
   useWatchTogether,
+  wishedPlace,
 } from '../../lib/together';
 import { useStill } from '../../lib/stills';
 import { prefs, watching } from '../../lib/store';
@@ -577,8 +579,14 @@ export default function Mp4({
     };
   }, [isShown]);
 
+  /** Whether it is there now */
   const seek = (to: number) => {
-    if (!vid.current) return;
+    if (!vid.current) return false;
+    if (!decides()) {
+      // Only once the others said yes, if at all
+      change({ place: to });
+      return false;
+    }
     // Whoever goes into an intro wants to see it.
     skips
       .filter(({ start, end }) => to >= start && to < end)
@@ -589,15 +597,15 @@ export default function Mp4({
     setTime(to);
     setEnded(false);
     if (together.now) change({ place: to });
+    return true;
   };
 
   const jump = (seconds: number) => {
     if (!vid.current || !duration) return;
-    const to = Math.max(
-      0,
-      Math.min(duration - 0.5, vid.current.currentTime + seconds),
-    );
-    seek(to);
+    // Pressed again while the others are asked, it is further from there.
+    const from = wishedPlace() ?? vid.current.currentTime;
+    const to = Math.max(0, Math.min(duration - 0.5, from + seconds));
+    if (!seek(to)) return;
     const { total, at } = jumped.current;
     const going = Date.now() - at < 800 && Math.sign(total) === seconds / 5;
     jumped.current = {
@@ -674,7 +682,7 @@ export default function Mp4({
   const canPass =
     !film && !skips.length && duration > FULL_EPISODE && time < INTRO_BY;
   const pass = () => {
-    seek(time + INTRO);
+    if (!seek(time + INTRO)) return;
     flash('+1:25', `${playTime(time + INTRO)} / ${playTime(duration)}`);
   };
   const skipAhead = () => {
@@ -779,8 +787,8 @@ export default function Mp4({
       if (!pressed && tenth && vid.current && duration && !embedded) {
         e.preventDefault();
         const to = (duration * tenth) / 10;
-        seek(to);
-        flash(`${tenth}0%`, `${playTime(to)} / ${playTime(duration)}`);
+        if (seek(to))
+          flash(`${tenth}0%`, `${playTime(to)} / ${playTime(duration)}`);
         return;
       }
       const action = pressed && actions[pressed];

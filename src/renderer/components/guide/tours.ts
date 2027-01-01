@@ -760,7 +760,8 @@ export const howTos: HowTo[] = [
     id: 'together',
     title: 'Watch or read together',
     group: 'Friends and accounts',
-    words: 'party sync same time friend invite group room with',
+    words:
+      'party sync same time friend invite group room with vote leader control',
     pages: ['anime', 'manga', 'player', 'reader', 'people'],
     when: () => hasCloud && hasFriends() && canBrowse(),
     steps: [
@@ -773,7 +774,7 @@ export const howTos: HowTo[] = [
       {
         at: 'bell',
         title: 'They get a notification',
-        text: 'It brings them to where you are. You are asked the same way.',
+        text: 'It brings them to where you are. Then choose under Together who is in control: everyone, only you, or by vote.',
       },
     ],
   },
@@ -1044,7 +1045,7 @@ export const pageTours: Partial<Record<PageKind, Step[]>> = {
     {
       at: 'bar-together',
       title: 'With friends',
-      text: 'Invite them here. It plays at the same moment for everyone, and you can talk beside it.',
+      text: 'Invite them here. It plays at the same moment for everyone, and you choose who is in control.',
     },
     {
       at: 'bar-mini',
