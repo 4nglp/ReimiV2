@@ -135,10 +135,35 @@ export function screenAt(
     : browsing(`Browsing ${source}`, label);
 }
 
+/** Those one watches or reads with */
+export type Company = {
+  id: string;
+  kind: Presence['kind'];
+  names: string[];
+  /** How many could be there at most */
+  most: number;
+};
+/** `useTogether` says so */
+export const company = createSignal<Company | null>(null);
+
+/** "with Odlan, Zine and 2 more" */
+function withWhom(names: string[]) {
+  const shown = names.slice(0, names.length > 3 ? 2 : 3);
+  const more = names.length - shown.length;
+  const all = more ? [...shown, `${more} more`] : shown;
+  return all.length > 1
+    ? `with ${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`
+    : `with ${all[0]}`;
+}
+
 export function toActivity(
   { kind, title, label, coverURL = '', path = '', clock }: Presence,
   since: number,
+  others?: Company | null,
 ) {
+  const state = [label, others && withWhom(others.names)]
+    .filter(Boolean)
+    .join(', ');
   // What follows a `#` is for this app only.
   const image = coverURL.split('#')[0];
   const hasCover = image.startsWith('https://') && image.length <= MAX_URL;
@@ -158,7 +183,14 @@ export function toActivity(
     // The list of members shows the title of a series, or else the app's name.
     status_display_type: kind === 'browsing' ? 0 : 2,
     details: fit(title),
-    state: label && fit(label),
+    state: state ? fit(state) : undefined,
+    // "2 of 6", beside it
+    party: others
+      ? {
+          id: `reimi-${others.id}`,
+          size: [others.names.length + 1, others.most],
+        }
+      : undefined,
     buttons: link && [{ label: 'Open in Reimi', url: link }],
     timestamps,
     assets: hasCover
@@ -179,6 +211,8 @@ export function useDiscordStatus() {
   const series = library.use();
   const own = reported.use();
   const presence = own ?? screenAt(pathname, search, series);
+  const there = company.use();
+  const others = there?.kind === presence?.kind ? there : null;
   const reading = useRef({ title: '', since: 0 });
   const key = JSON.stringify(own ? null : presence);
 
@@ -200,8 +234,8 @@ export function useDiscordStatus() {
     } else if (!/\/read\//.test(pathname)) {
       reading.current.title = '';
     }
-    send(toActivity(presence, since));
+    send(toActivity(presence, since, others));
     // `own` is a new object each time it changes, the other one every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [discord, own, key]);
+  }, [discord, own, key, others]);
 }

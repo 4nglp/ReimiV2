@@ -4,6 +4,7 @@ import { say } from '../components/ui/Toast';
 import { Speaker, forgetRoom } from './chat';
 import { circle, isFriend } from './circle';
 import { CloudError, askCloud, hasCloud } from './cloud';
+import { Company, company } from './discord';
 import { entryAt } from './entryLink';
 import { mini } from './mini';
 import { dropNotices, notify } from './notices';
@@ -306,6 +307,16 @@ export function wishOf({ kind, place, people }: Party, vote: Vote) {
   if (total && vote.place > total) return 'finish the chapter';
   // A novel's pages are its paragraphs, which nobody counts.
   return `turn ${vote.place < place ? 'back ' : ''}to page ${vote.place}`;
+}
+
+/** Those who are there too, for Discord; nobody sees the whole number there */
+export function companyOf(now: Party | null, me: string): Company | null {
+  const names = (now?.people ?? [])
+    .filter(({ here, username }) => here && username !== me)
+    .map(({ name }) => name);
+  return now && names.length
+    ? { id: now.id.slice(0, 8), kind: now.kind, names, most: MOST_HERE }
+    : null;
 }
 
 /** What to say of it, when somebody else did something */
@@ -766,6 +777,9 @@ export function useTogether() {
       },
     });
   }, [voteId]);
+
+  const there = JSON.stringify(companyOf(now, myName()));
+  useEffect(() => company.set(JSON.parse(there)), [there]);
 
   const kind = now?.kind;
   const open = now?.id;

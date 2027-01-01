@@ -1,4 +1,14 @@
-import { screenAt, toActivity } from '../renderer/lib/discord';
+import { act, renderHook } from '@testing-library/react';
+import { createElement, ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import {
+  company,
+  reported,
+  screenAt,
+  toActivity,
+  useDiscordStatus,
+} from '../renderer/lib/discord';
+import { Party, companyOf } from '../renderer/lib/together';
 import {
   chatPresence,
   personPresence,
@@ -87,5 +97,73 @@ test('the chat says whether it is with everyone or a friend', () => {
     details: 'Talking to Odlan',
     state: '@odlan',
     assets: { large_image: 'https://a/f' },
+  });
+});
+
+describe('Watching and reading together', () => {
+  const person = (username: string, here = true) => ({
+    username,
+    name: username.toUpperCase(),
+    here,
+    away: false,
+    waited: false,
+  });
+  const together = (...names: string[]) =>
+    ({
+      id: '12345678-9abc',
+      kind: 'watching',
+      people: [person('me'), ...names.map((name) => person(name))],
+    }) as Party;
+  const episode = {
+    kind: 'watching' as const,
+    title: 'Frieren',
+    label: 'Episode 7',
+  };
+  const stateWith = (...names: string[]) =>
+    toActivity(episode, 0, companyOf(together(...names), 'me')).state;
+
+  it('says with whom', () => {
+    expect(stateWith('odlan')).toBe('Episode 7, with ODLAN');
+    expect(stateWith('odlan', 'zine')).toBe('Episode 7, with ODLAN and ZINE');
+    expect(stateWith('a', 'b', 'c')).toBe('Episode 7, with A, B and C');
+    expect(stateWith('a', 'b', 'c', 'd')).toBe(
+      'Episode 7, with A, B and 2 more',
+    );
+  });
+
+  it('counts only those who came, and never gives the invitation away', () => {
+    const now = together('odlan');
+    now.people.push(person('zine', false));
+    const activity = toActivity(episode, 0, companyOf(now, 'me'));
+    expect(activity.party).toEqual({ id: 'reimi-12345678', size: [2, 6] });
+    expect(JSON.stringify(activity)).not.toContain(now.id);
+    expect(JSON.stringify(activity)).not.toContain('ZINE');
+  });
+
+  it('says nothing of it alone, or while something else is open', () => {
+    expect(stateWith()).toBe('Episode 7');
+    expect(companyOf(null, 'me')).toBeNull();
+  });
+
+  it('is sent when someone comes and goes', () => {
+    const sendMessage = jest.fn();
+    Object.assign(window, { electron: { ipcRenderer: { sendMessage } } });
+    const last = () =>
+      sendMessage.mock.calls[sendMessage.mock.calls.length - 1];
+    reported.set(episode);
+    renderHook(() => useDiscordStatus(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(MemoryRouter, null, children),
+    });
+    expect(last()[1].state).toBe('Episode 7');
+    act(() => company.set(companyOf(together('odlan'), 'me')));
+    expect(last()[1].state).toContain('ODLAN');
+    act(() => reported.set({ ...episode, kind: 'reading' }));
+    expect(last()[1].state).toBe('Episode 7');
+    act(() => reported.set(episode));
+    expect(last()[1].party.size).toEqual([2, 6]);
+    act(() => company.set(null));
+    expect(last()[1].state).toBe('Episode 7');
+    act(() => reported.set(null));
   });
 });
