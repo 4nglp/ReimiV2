@@ -29,13 +29,16 @@ const timeOf = (at: number) =>
 /** What a message answers, over it */
 function Answered({
   reply,
+  isMine,
   onFind,
 }: {
   reply: Reply;
+  /** In a private one, over what is on the right */
+  isMine: boolean;
   onFind: (id: number) => void;
 }) {
   const { id, username, name, words } = reply;
-  const look = 'flex max-w-full gap-1.5 pt-1 text-[13px] leading-5 text-muted';
+  const look = `flex max-w-full gap-1.5 pt-1 text-[13px] leading-5 text-muted ${isMine ? 'ms-auto px-1' : ''}`;
   if (!username) {
     return <p className={look}>Reply to a message that is gone</p>;
   }
@@ -89,6 +92,7 @@ function Words({
   if (side) look = 'w-fit max-w-[min(75%,560px)] rounded-2xl px-3.5 py-2';
   if (side === 'mine') look += ' bg-ink text-paper';
   if (side === 'theirs') look += ' bg-surface';
+  if (side && isAnswered) look += ' ring-2 ring-ink/50';
   const line = (
     <div
       className={`flex items-center gap-1 ${side === 'mine' ? 'flex-row-reverse' : ''}`}
@@ -122,7 +126,7 @@ function Words({
           title={isAnswered ? "Don't reply (Esc)" : 'Reply'}
           aria-pressed={isAnswered}
           onClick={() => onReply(message)}
-          className={`${BUTTON} ms-1 ${isAnswered ? 'text-ink' : `text-muted ${hidden}`}`}
+          className={`${BUTTON} ${side === 'mine' ? 'me-1' : 'ms-1'} ${isAnswered ? 'text-ink' : `text-muted ${hidden}`}`}
         >
           <ReplyIcon aria-hidden className="h-[18px] w-[18px]" />
         </button>
@@ -157,7 +161,13 @@ function Words({
       onContextMenu={(e) => isSent && onMenu(e, message)}
       className={`group/message ${row} ${isSent ? '' : 'opacity-50'}`}
     >
-      {message.reply && <Answered reply={message.reply} onFind={onFind} />}
+      {message.reply && (
+        <Answered
+          reply={message.reply}
+          isMine={side === 'mine'}
+          onFind={onFind}
+        />
+      )}
       {line}
     </li>
   );

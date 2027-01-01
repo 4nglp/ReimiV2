@@ -39,8 +39,8 @@ export type Message = {
   username: string;
   words: string;
   at: number;
-  /* Only in the room of everyone */
   reply?: Reply;
+  /* Only in the room of everyone */
   /** The usernames of those who are named with @ */
   mentions?: string[];
   /** Names or answers whoever looks */

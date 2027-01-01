@@ -170,7 +170,7 @@ export default function Conversation({ name }: { name: string }) {
   const itemsFor = (message: Message): MenuItem[] => {
     const { username } = message;
     const isMine = username === me;
-    const reply = other
+    const reply = room.refusal
       ? []
       : [{ label: 'Reply', onSelect: () => setAnswering(message) }];
     const copy = {
@@ -187,9 +187,9 @@ export default function Conversation({ name }: { name: string }) {
       hold: true,
       onSelect: () => remove(message),
     };
-    if (isMine) return [...(room.refusal ? [] : reply), copy, del];
+    if (isMine) return [...reply, copy, del];
     const items: MenuItem[] = [
-      ...(room.refusal ? [] : reply),
+      ...reply,
       copy,
       {
         label: 'Open profile',
@@ -256,7 +256,7 @@ export default function Conversation({ name }: { name: string }) {
         target={target}
         answering={answering?.id}
         onReply={
-          other || room.refusal
+          room.refusal
             ? undefined
             : (message) =>
                 setAnswering((now) => (now?.id === message.id ? null : message))

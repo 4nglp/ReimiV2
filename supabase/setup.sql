@@ -1271,7 +1271,7 @@ create index if not exists messages_gone on public.messages (sent_at)
 alter table public.messages enable row level security;
 revoke all on public.messages from public, anon, authenticated;
 
--- In the room of everyone: which message one answers. It may be gone.
+-- Which message of the same room one answers. It may be gone.
 alter table public.messages
   add column if not exists reply_to bigint;
 
@@ -1520,7 +1520,7 @@ begin
           'username', k.username,
           'words', k.words,
           'at', round(extract(epoch from k.sent_at) * 1000)
-        ) || case when other is not null then '{}' else jsonb_build_object(
+        ) || jsonb_build_object(
           'reply', case when k.reply_to is not null then coalesce(
             (
               select jsonb_build_object(
@@ -1531,7 +1531,8 @@ begin
               )
               from public.messages t
               join public.people p on p.user_id = t.sender
-              where t.id = k.reply_to and t.room = '' and t.gone is null
+              where t.id = k.reply_to and t.room = this_room
+                and t.gone is null
                 and (
                   t.sender = me or (
                     p.listed and not p.hidden
@@ -1540,7 +1541,8 @@ begin
                 )
             ),
             jsonb_build_object('id', k.reply_to)
-          ) end,
+          ) end
+        ) || case when other is not null then '{}' else jsonb_build_object(
           'mentions', (
             select coalesce(jsonb_agg(p.username), '[]')
             from public.mentions n
@@ -1588,8 +1590,7 @@ begin
 end;
 $$;
 
--- Says something there, in the room of everyone also as an answer to another
--- message. What it returns is the number of the message.
+-- Says something there, also as an answer to another message. What it returns is the number of the message.
 drop function if exists public.chat_send(text, text);
 create or replace function public.chat_send(
   with_whom text, words text, answers bigint default null)
@@ -1676,9 +1677,9 @@ begin
 
   this_room := public.room_of(me, other);
   perform public.lock_room(this_room);
-  if other is null and answers is not null then
+  if answers is not null then
     select m.* into answered from public.messages m
-    where m.id = answers and m.room = '' and m.gone is null
+    where m.id = answers and m.room = this_room and m.gone is null
       and not public.apart(m.sender, me);
   end if;
   insert into public.messages (room, sender, receiver, words, reply_to)
