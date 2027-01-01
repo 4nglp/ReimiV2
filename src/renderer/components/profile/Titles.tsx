@@ -7,10 +7,14 @@ const REASONS: Record<string, string> = {
   Tester: 'Tries new things before everyone else',
 };
 
-const reasonOf = (title: string) =>
-  /^\d+\w\w member$/.test(title)
+/** The first ten have their number by themselves, others only by hand */
+const reasonOf = (title: string) => {
+  const place = /^(\d+)\w\w member$/.exec(title)?.[1];
+  if (!place) return REASONS[title];
+  return Number(place) <= 10
     ? 'One of the first ten accounts'
-    : REASONS[title];
+    : `Account number ${place}`;
+};
 
 const SHAPE = 'rounded-md px-2.5 py-1 text-sm font-semibold leading-5';
 /** Only an outline, so that it isn't taken for one that was given */

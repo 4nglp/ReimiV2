@@ -56,7 +56,12 @@ away. At most six, of up to 24 letters each. They stay when the username changes
 The first ten accounts have "1st member" to "10th member" and "Day One" before
 those by themselves, by when they were made. Nobody after them gets either: the
 places are kept in the table `first_members`, and one whose account is deleted
-stays taken.
+stays taken. Someone later can still be given both by hand, which also lets them
+make a title of their own:
+
+```sql
+select give_titles('someone', array['14th member', 'Day One']);
+```
 
 Everyone with "Day One" can also make one title of their own in the app, which
 offers it once. `name_title` refuses those that say who someone is here, such as
