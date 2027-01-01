@@ -68,6 +68,8 @@ type Actions = {
   /** The one the guide points at, and whether it does so now */
   example?: number;
   guided: boolean;
+  /** Without links, where they would lead away from a video or a chapter */
+  isStill: boolean;
 };
 
 const BUTTON =
@@ -83,7 +85,8 @@ function Words({
   side?: 'mine' | 'theirs';
   actions: Actions;
 }) {
-  const { onMenu, onFind, onReply, answering, example, guided } = actions;
+  const { onMenu, onFind, onReply, answering, example, guided, isStill } =
+    actions;
   const isSent = message.id > 0;
   const isAnswered = message.id === answering;
   const isExample = message.id === example;
@@ -104,7 +107,7 @@ function Words({
         className={`min-w-0 select-text overflow-clip whitespace-pre-wrap text-[15px] leading-6 [overflow-wrap:anywhere] ${look}`}
       >
         {namedIn(message).map(({ text, username }, i) =>
-          username ? (
+          username && !isStill ? (
             <Link
               // eslint-disable-next-line react/no-array-index-key
               key={i}
@@ -215,29 +218,40 @@ function Said({
     mod,
   } = room.people[username] ?? {};
   const page = username === me ? '/profile' : `/people/${username}`;
+  const face = (
+    <Avatar
+      src={picture}
+      name={name}
+      className={`!rounded-lg !bg-surface [&_bdi]:text-base ${actions.isStill ? 'h-8 w-8' : 'h-10 w-10'}`}
+    />
+  );
   return (
     <li className="mt-5 flex gap-3">
-      <Link to={page} tabIndex={-1} aria-hidden className="h-fit shrink-0">
-        <Avatar
-          src={picture}
-          name={name}
-          className="h-10 w-10 !rounded-lg !bg-surface [&_bdi]:text-base"
-        />
-      </Link>
+      {actions.isStill ? (
+        <div className="h-fit shrink-0">{face}</div>
+      ) : (
+        <Link to={page} tabIndex={-1} aria-hidden className="h-fit shrink-0">
+          {face}
+        </Link>
+      )}
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-2 leading-5">
-          <Link
-            to={page}
-            className="min-w-0 truncate font-semibold underline-offset-4 hover:underline"
-          >
-            <bdi>{name}</bdi>
-          </Link>
-          {mod && (
+          {actions.isStill ? (
+            <bdi className="min-w-0 truncate font-semibold">{name}</bdi>
+          ) : (
+            <Link
+              to={page}
+              className="min-w-0 truncate font-semibold underline-offset-4 hover:underline"
+            >
+              <bdi>{name}</bdi>
+            </Link>
+          )}
+          {mod && !actions.isStill && (
             <span className="shrink-0 rounded-md bg-ink px-1.5 text-[11px] font-semibold leading-[18px] text-paper">
               Moderator
             </span>
           )}
-          {title && (
+          {title && !actions.isStill && (
             <span
               className={`shrink-0 rounded-md px-1.5 text-[11px] font-medium leading-[18px] ${ownTitle ? 'ring-1 ring-inset ring-ink/40' : 'bg-ink/10'}`}
             >
@@ -265,6 +279,7 @@ export default function Messages({
   sending,
   me,
   empty,
+  isStill,
   target,
   answering,
   onMenu,
@@ -275,6 +290,7 @@ export default function Messages({
   sending: Message[];
   me: string;
   empty: string;
+  isStill: boolean;
   /** The message that a notification was about */
   target?: number;
   answering?: number;
@@ -372,7 +388,7 @@ export default function Messages({
           if (atEnd.current) setIsNew(false);
           if (el.scrollTop < 200) loadOlder();
         }}
-        className="flex h-full flex-col overflow-y-auto overscroll-contain px-8 -outline-offset-2 [overflow-anchor:none]"
+        className="flex h-full flex-col overflow-y-auto overscroll-contain px-[var(--side,32px)] -outline-offset-2 [overflow-anchor:none]"
       >
         {/* Few of them are at the bottom. */}
         <div className="mt-auto pb-4">
@@ -407,6 +423,7 @@ export default function Messages({
                         answering,
                         example,
                         guided,
+                        isStill,
                       }}
                     />
                   ))}

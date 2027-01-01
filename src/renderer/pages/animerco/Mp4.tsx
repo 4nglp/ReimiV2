@@ -25,6 +25,7 @@ import {
   SettingsButton,
   releaseFocus,
 } from '../../components/ui/Bar';
+import Together, { TogetherButton } from '../../components/together/Together';
 import Cover from '../../components/ui/Cover';
 import { Corner, cornerOf } from '../../components/ui/Panel';
 import { Message } from '../../components/ui/States';
@@ -48,6 +49,16 @@ import { watchedIn } from '../../lib/marks';
 import { Playing, mini } from '../../lib/mini';
 import { seasonPage, usePosters } from '../../lib/posters';
 import { getSkips } from '../../lib/skipTimes';
+import {
+  Entry,
+  change,
+  isForPanel,
+  openingOf,
+  panelOpen,
+  party,
+  placeNow,
+  useWatchTogether,
+} from '../../lib/together';
 import { useStill } from '../../lib/stills';
 import { prefs, watching } from '../../lib/store';
 import { Track, languageOf, pickTrack } from '../../lib/subtitles';
@@ -117,7 +128,7 @@ export default function Mp4({
   const kind = movie ? 'movies' : 'episodes';
   const navigate = useNavigate();
   const goToSeries = useGoToSeries();
-  const { volume, speed, ...chosen } = prefs.use();
+  const { volume, speed: ownSpeed, ...chosen } = prefs.use();
   const progress = watching.use();
   const posterOf = usePosters();
 
@@ -175,6 +186,24 @@ export default function Mp4({
   const playingNow = useRef<About | null>(null);
   const position = useRef({ time: 0, duration: 0, savedAt: 0 });
   const coverNow = useRef('');
+  const embedded = copies.some((copy) => copy.embed && copy.label === server);
+  const together = useWatchTogether({
+    t,
+    video: vid,
+    embedded,
+    onEntry: (entry: Entry) => {
+      const state = openingOf(entry);
+      if (small)
+        mini.set({ t: entry.path, movie: entry.movie, opening: state });
+      else {
+        navigate(watchPath(entry.movie ? 'movies/' : '', entry.path), {
+          replace: true,
+          state,
+        });
+      }
+    },
+  });
+  const speed = together.now?.speed ?? ownSpeed;
   const latest = useRef(t);
   latest.current = t;
 
@@ -272,8 +301,20 @@ export default function Mp4({
   // the screen the player was opened from.
   const open = (path: string) => {
     setListing(false);
-    setSettings(null);
     const opened = season?.eps.find((entry) => safeDecode(entry.path) === path);
+    if (together.now) {
+      // For everyone, and then here as for them
+      const named = season?.names?.[numberOf(opened?.title)];
+      change({
+        entry: {
+          ...together.now.entry,
+          path,
+          label: [episodeOf(path), named].filter(Boolean).join(' - '),
+        },
+      });
+      return;
+    }
+    setSettings(null);
     const state: Opening = {
       title: shownTitle ?? '',
       coverURL: ownCover,
@@ -409,7 +450,12 @@ export default function Mp4({
     request.current += 1;
     const id = request.current;
     tried.current.clear();
-    resumeAt.current = resumeTime(t);
+    // Where the others are, if there are any
+    const at = party.get();
+    resumeAt.current =
+      at?.kind === 'watching' && at.entry.path === t
+        ? placeNow(at)
+        : resumeTime(t);
     try {
       const list = await getCopies(t, kind);
       if (id !== request.current) return;
@@ -515,7 +561,8 @@ export default function Mp4({
   const togglePlay = () => {
     const el = vid.current;
     if (!el) return;
-    if (el.paused) el.play().catch(() => {});
+    if (together.now) together.toggle();
+    else if (el.paused) el.play().catch(() => {});
     else el.pause();
   };
 
@@ -523,7 +570,7 @@ export default function Mp4({
   const isShown = !!touring.use();
   useEffect(() => {
     const el = vid.current;
-    if (!isShown || !el || el.paused) return undefined;
+    if (!isShown || !el || el.paused || party.get()) return undefined;
     el.pause();
     return () => {
       el.play().catch(() => {});
@@ -541,6 +588,7 @@ export default function Mp4({
     position.current.time = to;
     setTime(to);
     setEnded(false);
+    if (together.now) change({ place: to });
   };
 
   const jump = (seconds: number) => {
@@ -577,8 +625,10 @@ export default function Mp4({
     );
   };
 
-  const setSpeed = (value: number) =>
-    prefs.update((all) => ({ ...all, speed: value }));
+  const setSpeed = (value: number) => {
+    if (together.now) change({ speed: value });
+    else prefs.update((all) => ({ ...all, speed: value }));
+  };
 
   useEffect(() => {
     if (!vid.current) return;
@@ -633,8 +683,9 @@ export default function Mp4({
     else if (canPass) pass();
   };
 
-  // Once each: going back to it shows it.
+  // Once each: going back to it shows it. With others one decides by hand.
   const passing =
+    !together.now &&
     ready &&
     playing &&
     !!skip &&
@@ -648,8 +699,6 @@ export default function Mp4({
     seek(Math.min(skip.end, duration - 0.3));
     flash(credits ? 'Credits' : 'Intro', 'Skipped', 1500);
   }, [passing]);
-
-  const embedded = copies.some((copy) => copy.embed && copy.label === server);
 
   const pausedNow = ready && !playing && !ended && !embedded;
   useDiscord(
@@ -701,7 +750,7 @@ export default function Mp4({
   });
   handlers.current = {
     key: (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || isForPanel(e)) return;
       if (small) {
         // The page has all the others.
         const isTaken =
@@ -717,6 +766,7 @@ export default function Mp4({
         e.preventDefault();
         if (settings) setSettings(null);
         else if (listing) setListing(false);
+        else if (panelOpen.get()) panelOpen.set(false);
         else leave();
         return;
       }
@@ -774,8 +824,9 @@ export default function Mp4({
     setSettings(settings ? null : cornerOf(container, embedded));
 
   const paused = ready && !playing;
+  const chatting = panelOpen.use();
   const busy = !!settings || listing;
-  const cursor = useIdleCursor(busy || failed);
+  const cursor = useIdleCursor(busy || failed || chatting);
   // The guide points at them.
   const held = paused || busy || isShown;
   const showTop = held || (edge === 'top' && !idle);
@@ -882,6 +933,7 @@ export default function Mp4({
               </BarButton>
             )}
             {listButton}
+            <TogetherButton />
             {settingsButton}
             <BarButton
               icon={fullscreen ? ExitFullscreenIcon : FullscreenIcon}
@@ -1202,6 +1254,7 @@ export default function Mp4({
                 </BarButton>
               )}
               {listButton}
+              <TogetherButton />
               <BarButton
                 tour="bar-mini"
                 label="Mini player"
@@ -1261,6 +1314,29 @@ export default function Mp4({
           onNext={offerNext ? () => open(next) : undefined}
           onOpen={fromCorner}
           onClose={() => mini.set(null)}
+        />
+      )}
+      {!small && (
+        <Together
+          kind="watching"
+          quiet={!showTop && !showBottom}
+          here={
+            shownTitle && !failed
+              ? {
+                  entry: {
+                    path: t,
+                    series: opening?.series ?? (about ? pageOf(about.key) : ''),
+                    title: shownTitle,
+                    label,
+                    cover: ownCover,
+                    movie,
+                  },
+                  place: time,
+                  speed,
+                  playing: playing || !ready,
+                }
+              : null
+          }
         />
       )}
       {note && <Note text={note.text} detail={note.detail} />}

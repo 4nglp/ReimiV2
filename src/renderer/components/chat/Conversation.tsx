@@ -13,6 +13,7 @@ import {
   MUTES,
   Message,
   Room,
+  TOGETHER,
   chats,
   markRead,
   mute,
@@ -60,11 +61,15 @@ function Refused({ room }: { room: Room }) {
   );
 }
 
-/** One room. `name` is who it is with; that of everyone has none. */
+/**
+ * One room. `name` is who it is with; that of everyone has none. That of those
+ * one watches or reads with is in a panel, where no link may lead elsewhere.
+ */
 export default function Conversation({ name }: { name: string }) {
   const { room, status, sending, older, send, remove, retry } = useRoom(name);
   const navigate = useNavigate();
   const { search } = useLocation();
+  const isPanel = name === TOGETHER;
   const target = Number(new URLSearchParams(search).get('at')) || undefined;
   const around = circle.use()?.people ?? [];
   const mentions = chats.use()?.mentions;
@@ -85,7 +90,7 @@ export default function Conversation({ name }: { name: string }) {
   const theirs = room?.messages.filter(({ username }) => username === name);
   const last = theirs?.[theirs.length - 1]?.id ?? 0;
   useEffect(() => {
-    if (!name || !last) return undefined;
+    if (!name || isPanel || !last) return undefined;
     let done = false;
     const read = () => {
       if (done || document.hidden || !document.hasFocus()) return;
@@ -96,7 +101,7 @@ export default function Conversation({ name }: { name: string }) {
     window.addEventListener('focus', read);
     return () => window.removeEventListener('focus', read);
     // Also when it was counted after it was read
-  }, [name, last, unread]);
+  }, [name, isPanel, last, unread]);
 
   useEffect(() => {
     if (name || !room) return undefined;
@@ -118,7 +123,7 @@ export default function Conversation({ name }: { name: string }) {
   if (!room) {
     if (status === 'loading') {
       return (
-        <div aria-hidden className="flex-1 px-8 pt-3">
+        <div aria-hidden className="flex-1 px-[var(--side,32px)] pt-3">
           <div className="skeleton h-6 w-40" />
           {[56, 72, 40, 64].map((width) => (
             <div key={width} className="mt-8 flex gap-3">
@@ -148,7 +153,7 @@ export default function Conversation({ name }: { name: string }) {
     };
     const [title, text] = texts[status === 'there' ? 'error' : status];
     return (
-      <div className="flex-1 px-8">
+      <div className="flex-1 px-[var(--side,32px)]">
         <Notice
           title={title}
           action={
@@ -166,6 +171,18 @@ export default function Conversation({ name }: { name: string }) {
   }
 
   const { other } = room;
+  let called = 'Chat of everyone';
+  let field = 'Message everyone';
+  let empty = 'Nobody said anything this week. Say hello.';
+  if (other) {
+    called = `Chat with ${other.name}`;
+    field = `Message ${other.name}`;
+    empty = 'Nothing yet. Only the two of you see what you write here.';
+  } else if (isPanel) {
+    called = 'Chat';
+    field = 'Message';
+    empty = 'Say something. It is gone when everyone has left.';
+  }
   const nameOf = (username: string) => room.people[username]?.name ?? username;
   const itemsFor = (message: Message): MenuItem[] => {
     const { username } = message;
@@ -191,13 +208,17 @@ export default function Conversation({ name }: { name: string }) {
     const items: MenuItem[] = [
       ...reply,
       copy,
-      {
-        label: 'Open profile',
-        onSelect: () => navigate(`/people/${username}`),
-      },
+      ...(isPanel
+        ? []
+        : [
+            {
+              label: 'Open profile',
+              onSelect: () => navigate(`/people/${username}`),
+            },
+          ]),
       { label: 'Report', onSelect: () => setReporting(message) },
     ];
-    if (room.mod && !other) {
+    if (room.mod && !name) {
       items.push({ ...del, separated: true });
       if (!room.people[username]?.mod) {
         items.push(
@@ -216,10 +237,13 @@ export default function Conversation({ name }: { name: string }) {
 
   return (
     <section
-      aria-label={other ? `Chat with ${other.name}` : 'Chat of everyone'}
-      className="flex min-w-0 flex-1 flex-col"
+      aria-label={called}
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line/70 px-8 pb-3">
+      <header
+        hidden={isPanel}
+        className="flex min-h-14 shrink-0 items-center gap-3 border-b border-line/70 px-8 pb-3 [&[hidden]]:hidden"
+      >
         {other ? (
           <Link
             to={`/people/${other.username}`}
@@ -261,11 +285,8 @@ export default function Conversation({ name }: { name: string }) {
             : (message) =>
                 setAnswering((now) => (now?.id === message.id ? null : message))
         }
-        empty={
-          other
-            ? 'Nothing yet. Only the two of you see what you write here.'
-            : 'Nobody said anything this week. Say hello.'
-        }
+        isStill={isPanel}
+        empty={empty}
         onMenu={(e, message) => {
           e.preventDefault();
           const box = e.currentTarget.getBoundingClientRect();
@@ -277,15 +298,15 @@ export default function Conversation({ name }: { name: string }) {
         }}
         onOlder={older}
       />
-      <div className="shrink-0 px-8">
+      <div className="shrink-0 px-[var(--side,32px)]">
         {room.refusal ? (
           <Refused room={room} />
         ) : (
           <Composer
             room={name}
-            label={other ? `Message ${other.name}` : 'Message everyone'}
+            label={field}
             me={me}
-            people={other ? [] : [...Object.values(room.people), ...around]}
+            people={name ? [] : [...Object.values(room.people), ...around]}
             answering={
               answering && {
                 id: answering.id,
@@ -321,7 +342,7 @@ export default function Conversation({ name }: { name: string }) {
       )}
       <ReportMessage
         message={reporting}
-        isPrivate={!!other}
+        isPrivate={!!name}
         onClose={() => setReporting(null)}
       />
     </section>

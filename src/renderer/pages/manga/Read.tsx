@@ -13,6 +13,7 @@ import useControls, {
   barClass,
   neighbours,
 } from '../../components/reader/useControls';
+import Together, { TogetherButton } from '../../components/together/Together';
 import {
   BAR_BUTTON,
   BarButton,
@@ -45,6 +46,16 @@ import { AREA, flowOf } from '../../lib/readerBar';
 import { useReaderView } from '../../lib/readerView';
 import useRecap from '../../lib/recap';
 import { isRead, prefs, progress, views } from '../../lib/store';
+import {
+  isForPanel,
+  Entry,
+  change,
+  openingOf,
+  panelOpen,
+  party,
+  useChapterTogether,
+  useReadTogether,
+} from '../../lib/together';
 import { chapterLabel, safeDecode, splitChapterTitle } from '../../lib/text';
 import { mangaSources } from '../../sources/manga';
 import { ChapterLink, Opening } from '../../types';
@@ -88,7 +99,7 @@ function Reader({
     reveal,
     onMouseMove,
     onMouseLeave,
-  } = useControls(!!settingsAt, drawer);
+  } = useControls(!!settingsAt, drawer || panelOpen.use());
   const [zoom, setZoom] = useState<Zoom>({ value: 1, min: 1, max: 1 });
   const [zoomed, setZoomed] = useState('');
   const lastZoom = useRef({ mode: '', value: 1 });
@@ -140,6 +151,14 @@ function Reader({
     });
   }, [details, next, onFinish, page, path, progressKey, title, total]);
 
+  useReadTogether({
+    path,
+    label: chapterLabel(title),
+    page,
+    total,
+    onPage: setPage,
+  });
+
   useEffect(() => {
     if (details) syncChapters(progressKey, details);
   }, [details, progressKey, path]);
@@ -186,10 +205,11 @@ function Reader({
   const keyFor = useKeyNames('reader');
   const onKey = useRef<(e: KeyboardEvent) => void>();
   onKey.current = (e) => {
-    if (e.altKey || e.metaKey) return;
+    if (e.altKey || e.metaKey || isForPanel(e)) return;
     if (e.code === 'Escape') {
       if (settingsAt) closeSettings();
       else if (drawer) setDrawer(false);
+      else if (panelOpen.get()) panelOpen.set(false);
       else onLeave();
       return;
     }
@@ -376,6 +396,7 @@ function Reader({
           >
             Chapters
           </BarButton>
+          <TogetherButton />
           <SettingsButton
             open={!!settingsAt}
             onClick={() =>
@@ -407,6 +428,26 @@ function Reader({
           onChange={setPage}
         />
       </PlaceStrip>
+
+      <Together
+        kind="reading"
+        quiet={!top && !bottom}
+        page={page}
+        here={{
+          entry: {
+            path,
+            series: `/${source}/manga/${encodeURIComponent(manga)}`,
+            title: details?.title ?? saved?.title ?? safeDecode(manga),
+            label: chapterLabel(title),
+            cover: details?.posterURL ?? saved?.posterURL ?? '',
+            movie: false,
+          },
+          place: page,
+        }}
+        onGo={(doing) =>
+          doing.path === path ? setPage(doing.page) : onOpen(doing.path)
+        }
+      />
 
       {zoomed && <Note text={zoomed} detail="Zoom" />}
       {settingsAt && (
@@ -470,11 +511,27 @@ export default function Read() {
 
   // Chapters replace each other in history, so leaving always goes back to
   // the screen the reader was opened from.
-  const open = (path: string) =>
+  const go = (path: string, state = opening) =>
     navigate(
       `/${s}/read/${encodeURIComponent(m)}/${encodeURIComponent(path)}`,
-      { replace: true, state: opening },
+      { replace: true, state },
     );
+  useChapterTogether({
+    series: `/${s}/manga/${encodeURIComponent(m)}`,
+    path: n,
+    onEntry: (entry: Entry) => go(entry.path, openingOf(entry)),
+  });
+  const open = (path: string) => {
+    const now = party.get();
+    const listed = details.data?.chapters.find(
+      (one) => safeDecode(one.path) === path,
+    );
+    // For everyone, if the pages are turned together; then here as for them
+    if (now?.kind === 'reading' && now.same) {
+      const label = chapterLabel(listed?.title ?? path);
+      change({ entry: { ...now.entry, path, label }, place: 1 });
+    } else go(path);
+  };
 
   useEffect(() => {
     const onChange = () => {

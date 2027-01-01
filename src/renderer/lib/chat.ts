@@ -329,6 +329,11 @@ blockChanges.subscribe(() => rooms.clear());
 /** The one on the screen */
 const open = createSignal<string | null>(null);
 
+/** The room of those one watches or reads with (`lib/together.ts`) */
+export const TOGETHER = '+';
+/** Each has its own. */
+export const forgetRoom = () => rooms.delete(TOGETHER);
+
 /** So many of a room are kept while another is open. */
 const KEPT = 100;
 
@@ -403,7 +408,12 @@ export function useRoom(name: string) {
         }
         if (answer.messages.length) heardAt = Date.now();
         // The list beside it shows the last message too.
-        if (name && known && (answer.messages.length || answer.gone.length)) {
+        if (
+          name &&
+          name !== TOGETHER &&
+          known &&
+          (answer.messages.length || answer.gone.length)
+        ) {
           // eslint-disable-next-line no-use-before-define
           lookForChats();
         }
@@ -485,7 +495,7 @@ export function useRoom(name: string) {
         });
         await look.current();
         // eslint-disable-next-line no-use-before-define
-        if (name) talkedAt = Date.now();
+        if (name && name !== TOGETHER) talkedAt = Date.now();
       } catch (error) {
         if (!(error instanceof CloudError)) console.error(error);
         wrong = problemWith(error);

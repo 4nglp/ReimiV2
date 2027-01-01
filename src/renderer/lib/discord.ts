@@ -114,6 +114,7 @@ export function screenAt(
   if (first === 'profile') return browsing('On the profile');
   // Someone's profile says whose it is once it is there.
   if (first === 'people') return browsing('Finding people');
+  if (first === 'together') return browsing('Joining a friend');
   if (first === 'chat') {
     // One with a friend says who it is once it is there.
     return second

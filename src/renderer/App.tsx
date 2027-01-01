@@ -18,6 +18,7 @@ import Chat from './pages/Chat';
 import People from './pages/People';
 import YearPage from './pages/Year';
 import Person from './pages/Person';
+import TogetherPage from './pages/Together';
 import Profile from './pages/Profile';
 import AnimeHome from './pages/animerco/AnimeRco';
 import CategoryDialogs from './components/categories/CategoryDialogs';
@@ -51,6 +52,7 @@ import { useReleases } from './lib/releases';
 import { usePresence } from './lib/presence';
 import { useSync } from './lib/sync';
 import { firstAddresses, useAddresses } from './lib/addresses';
+import { useTogether } from './lib/together';
 import { useTracking } from './lib/tracking';
 import { useUpdates } from './lib/updates';
 import { YEAR_PATH, useYear } from './lib/year';
@@ -119,6 +121,7 @@ function AppRoutes() {
   useSystemNotices();
   useNews();
   useChats();
+  useTogether();
   useReleases();
   useCatchingUp();
   useEntryLinks();
@@ -177,6 +180,7 @@ function AppRoutes() {
                 <Route path="/chat" element={<Chat />} />
                 <Route path="/chat/-/reports" element={<Chat reports />} />
                 <Route path="/chat/:username" element={<Chat />} />
+                <Route path="/together/:id" element={<TogetherPage />} />
                 <Route path="/search" element={<Everywhere />} />
                 <Route path="/testing" element={<Testing />} />
                 {/* Animerco */}

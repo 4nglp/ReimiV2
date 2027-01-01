@@ -757,6 +757,27 @@ export const howTos: HowTo[] = [
     ],
   },
   {
+    id: 'together',
+    title: 'Watch or read together',
+    group: 'Friends and accounts',
+    words: 'party sync same time friend invite group room with',
+    pages: ['anime', 'manga', 'player', 'reader', 'people'],
+    when: () => hasCloud && hasFriends() && canBrowse(),
+    steps: [
+      {
+        open: 'new',
+        at: 'chapters',
+        title: 'Open an episode or a chapter',
+        text: 'Together is at the bottom edge there. Press it, and then Invite beside a friend.',
+      },
+      {
+        at: 'bell',
+        title: 'They get a notification',
+        text: 'It brings them to where you are. You are asked the same way.',
+      },
+    ],
+  },
+  {
     id: 'chat',
     title: 'Write to someone',
     group: 'Friends and accounts',
@@ -999,6 +1020,11 @@ export const pageTours: Partial<Record<PageKind, Step[]>> = {
       text: 'Click anywhere on it to jump there. Its edge and direction can be changed in the settings.',
     },
     {
+      at: 'bar-together',
+      title: 'With friends',
+      text: 'Invite them here to see where they are, turn the pages together and talk.',
+    },
+    {
       at: '[data-settings]',
       title: 'How it looks, and the shortcuts',
       text: 'A right click anywhere opens this as well.',
@@ -1014,6 +1040,11 @@ export const pageTours: Partial<Record<PageKind, Step[]>> = {
       at: 'bar-episodes',
       title: 'Another episode',
       text: 'All of them are in this list, with how far you are.',
+    },
+    {
+      at: 'bar-together',
+      title: 'With friends',
+      text: 'Invite them here. It plays at the same moment for everyone, and you can talk beside it.',
     },
     {
       at: 'bar-mini',

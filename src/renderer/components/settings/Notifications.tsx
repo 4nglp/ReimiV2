@@ -51,6 +51,16 @@ export default function Notifications() {
         />
       </Setting>
       <Setting
+        title="Watching and reading together"
+        hint="When a friend asks you to join them."
+      >
+        <Switch
+          label="Watching and reading together"
+          on={settings.notifyTogether}
+          onChange={(notifyTogether) => change({ notifyTogether })}
+        />
+      </Setting>
+      <Setting
         tour="notify-windows"
         title="Windows notifications"
         hint="While you are in another app, Windows shows them instead. Reimi has to be open."

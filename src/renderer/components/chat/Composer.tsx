@@ -9,7 +9,13 @@ import {
 } from 'react';
 import Avatar from '../profile/Avatar';
 import { CloseIcon } from '../ui/icons';
-import { MOST_WORDS, lengthOf, suggestNames, typedName } from '../../lib/chat';
+import {
+  MOST_WORDS,
+  TOGETHER,
+  lengthOf,
+  suggestNames,
+  typedName,
+} from '../../lib/chat';
 
 /** From here on it says how many letters are left. */
 const SOON = 100;
@@ -58,9 +64,11 @@ export default function Composer({
   const answeringId = answering?.id;
   // After the menu it was chosen in has given it back
   useEffect(() => {
+    // Beside a video the keys are the player's until one clicks here.
+    if (room === TOGETHER && !answeringId) return undefined;
     const timer = setTimeout(() => field.current?.focus(), 0);
     return () => clearTimeout(timer);
-  }, [answeringId]);
+  }, [room, answeringId]);
   useLayoutEffect(() => {
     const el = field.current;
     if (!el) return;

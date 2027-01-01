@@ -17,6 +17,9 @@ export function saidOf({ kind, title, note = '', text }: Notice) {
   if (kind === 'mention') {
     return { title: `${title} ${note.toLowerCase()}`, text };
   }
+  if (kind === 'together') {
+    return { title: `${title} asks you to ${note.toLowerCase()}`, text };
+  }
   // "3 messages", of which only the last is shown
   const several = kind === 'message' && /^\d/.test(note);
   return { title: several ? `${title}, ${note}` : title, text };
@@ -24,7 +27,7 @@ export function saidOf({ kind, title, note = '', text }: Notice) {
 
 /** Only what a person wrote makes a sound. */
 export const isQuiet = ({ kind }: Notice) =>
-  kind !== 'message' && kind !== 'mention';
+  kind !== 'message' && kind !== 'mention' && kind !== 'together';
 
 async function draw(url: string) {
   const response = await fetch(url);

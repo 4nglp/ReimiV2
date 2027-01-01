@@ -560,6 +560,7 @@ begin
   set words = '', gone = 'sender', rev = nextval('public.message_rev')
   where m.sender = auth.uid() and m.room = ''
     and m.gone is distinct from 'mod' and m.gone is distinct from 'sender';
+  perform public.party_part(auth.uid());
   return public.my_page();
 end;
 $$;
@@ -970,6 +971,9 @@ begin
   delete from public.tips t
   where (t.sender = me and t.receiver = other)
     or (t.sender = other and t.receiver = me);
+  if public.party_of(me) = public.party_of(other) then
+    perform public.party_part(me);
+  end if;
 end;
 $$;
 
@@ -1455,9 +1459,10 @@ as $$
   where r.settled_at < now() - interval '30 days';
 $$;
 
--- A room, the one of everyone without a name: its newest 50 messages, those
--- before one of them, or with `after` what changed since that `rev`. Nothing if
--- there is nobody of that name.
+-- A room, the one of everyone without a name and the one of those who watch or
+-- read together with one as '+': its newest 50 messages, those before one of
+-- them, or with `after` what changed since that `rev`. Nothing if there is
+-- nobody of that name.
 create or replace function public.chat(
   with_whom text, after bigint, before bigint)
 returns jsonb
@@ -1479,7 +1484,12 @@ begin
   if me is null then
     raise exception 'Not logged in' using errcode = '42501';
   end if;
-  if with_whom is not null then
+  if with_whom = '+' then
+    this_room := 'party ' || public.party_of(me);
+    if this_room is null then
+      return null;
+    end if;
+  elsif with_whom is not null then
     select p.user_id into other from public.people p
     where p.username = lower(with_whom) and p.user_id <> me
       and p.listed and not p.hidden and not public.apart(p.user_id, me);
@@ -1487,7 +1497,7 @@ begin
       return null;
     end if;
   end if;
-  this_room := public.room_of(me, other);
+  this_room := coalesce(this_room, public.room_of(me, other));
   select coalesce(max(m.rev), 0) into newest
   from public.messages m where m.room = this_room;
 
@@ -1500,7 +1510,7 @@ begin
         m.sender = me
         or (p.listed and not p.hidden and not public.apart(p.user_id, me))
       )
-      and (other is not null or m.sent_at > now() - interval '7 days')
+      and (this_room <> '' or m.sent_at > now() - interval '7 days')
       and case
         when after > 0 then m.rev > after
         else m.gone is null and (coalesce(before, 0) = 0 or m.id < before)
@@ -1542,7 +1552,7 @@ begin
             ),
             jsonb_build_object('id', k.reply_to)
           ) end
-        ) || case when other is not null then '{}' else jsonb_build_object(
+        ) || case when this_room <> '' then '{}' else jsonb_build_object(
           'mentions', (
             select coalesce(jsonb_agg(p.username), '[]')
             from public.mentions n
@@ -1578,12 +1588,15 @@ begin
     end,
     'more', case when after > 0 then null else amount = 50 end,
     'with', case when other is not null then public.chat_person(other) end,
-    'refusal', public.chat_refusal(me, other),
+    'refusal', case
+      when with_whom = '+' then null
+      else public.chat_refusal(me, other)
+    end,
     'until', (
       select round(extract(epoch from
         least(m.until, now() + interval '10 years')) * 1000)
       from public.mutes m
-      where other is null and m.user_id = me and m.until > now()
+      where this_room = '' and m.user_id = me and m.until > now()
     ),
     'mod', public.is_mod(me)
   );
@@ -1630,7 +1643,12 @@ begin
   then
     raise exception 'chat:empty' using errcode = '22023';
   end if;
-  if with_whom is not null then
+  if with_whom = '+' then
+    this_room := 'party ' || public.party_of(me);
+    if this_room is null then
+      raise exception 'chat:over' using errcode = '22023';
+    end if;
+  elsif with_whom is not null then
     select p.user_id into other from public.people p
     where p.username = lower(with_whom) and p.user_id <> me
       and not public.apart(p.user_id, me);
@@ -1638,14 +1656,18 @@ begin
       raise exception 'chat:friends' using errcode = '22023';
     end if;
   end if;
-  why := public.chat_refusal(me, other);
+  this_room := coalesce(this_room, public.room_of(me, other));
+  why := case
+    when with_whom = '+' then null
+    else public.chat_refusal(me, other)
+  end;
   if why is not null then
     raise exception 'chat:%', why using errcode = '22023';
   end if;
 
   -- One at a time, or many at once would all be within the limits
   perform pg_advisory_xact_lock(hashtext('public.chat_send'), hashtext(me::text));
-  if other is null and (
+  if this_room = '' and (
     (
       select count(*) from public.messages m
       where m.sender = me and m.room = ''
@@ -1667,7 +1689,7 @@ begin
   then
     raise exception 'chat:fast' using errcode = '54000';
   end if;
-  if other is null and exists (
+  if this_room = '' and exists (
     select 1 from public.messages m
     where m.sender = me and m.room = '' and m.words = said
       and m.sent_at > now() - interval '1 minute'
@@ -1675,7 +1697,6 @@ begin
     raise exception 'chat:same' using errcode = '22023';
   end if;
 
-  this_room := public.room_of(me, other);
   perform public.lock_room(this_room);
   if answers is not null then
     select m.* into answered from public.messages m
@@ -1685,7 +1706,7 @@ begin
   insert into public.messages (room, sender, receiver, words, reply_to)
   values (this_room, me, other, said, answered.id)
   returning id into made;
-  if other is null then
+  if this_room = '' then
     -- At most five of those named with @, the first ones
     insert into public.mentions (message, person)
     select made, p.user_id
@@ -1714,7 +1735,7 @@ begin
       select o.id from public.messages o
       where o.room = this_room
       order by o.id desc
-      offset case when other is null then 4999 else 999 end
+      offset case when this_room = '' then 4999 else 999 end
       limit 1
     );
     perform public.chat_tidy();
@@ -1907,7 +1928,9 @@ begin
   end if;
   select * into it from public.messages m
   where m.id = message and m.gone is null and m.sender <> me
-    and (m.room = '' or m.receiver = me);
+    and (
+      m.room in ('', 'party ' || public.party_of(me)) or m.receiver = me
+    );
   if it.id is null then
     return;
   end if;
@@ -2077,3 +2100,561 @@ grant execute on function public.chat_report(bigint, text) to authenticated;
 grant execute on function public.chat_reports() to authenticated;
 grant execute on function public.chat_settle(bigint) to authenticated;
 grant execute on function public.chat_mute(text, int) to authenticated;
+
+-- Watching and reading together: up to six friends who are at the same title.
+-- One is in at most one at a time, and everything goes through the functions
+-- below. The app asks `party` every second or two while it is in one.
+create table if not exists public.parties (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('watching', 'reading')),
+  -- What is open: `path` is that of the episode or chapter, `series` its page
+  entry jsonb not null,
+  -- Whether it was last played or paused, and whether it goes on now: not
+  -- while it loads for someone
+  playing boolean not null default true,
+  running boolean not null default false,
+  -- Seconds, or the page, and when it was there
+  place double precision not null default 0,
+  placed_at timestamptz not null default now(),
+  speed real not null default 1,
+  -- Of a chapter: whether everyone turns the pages for all
+  same boolean not null default false,
+  -- Another one with every change, and who made the last and what it was
+  rev bigint not null default 1,
+  changed_by uuid,
+  change text,
+  made_at timestamptz not null default now()
+);
+alter table public.parties enable row level security;
+revoke all on public.parties from public, anon, authenticated;
+
+create table if not exists public.party_people (
+  party uuid not null references public.parties (id) on delete cascade,
+  person uuid not null references public.people (user_id) on delete cascade,
+  invited_by uuid references public.people (user_id) on delete set null,
+  invited_at timestamptz not null default now(),
+  -- Only invited until then
+  joined_at timestamptz,
+  seen_at timestamptz,
+  -- Whether it has loaded there, and since when it hasn't
+  ready boolean not null default false,
+  waits_since timestamptz not null default now(),
+  -- Where they are when each reads at their own pace
+  doing jsonb,
+  primary key (party, person)
+);
+create unique index if not exists party_people_one
+  on public.party_people (person) where joined_at is not null;
+create index if not exists party_people_person
+  on public.party_people (person, invited_at);
+create index if not exists party_people_inviter
+  on public.party_people (invited_by);
+alter table public.party_people enable row level security;
+revoke all on public.party_people from public, anon, authenticated;
+
+-- The one that someone is in
+create or replace function public.party_of(who uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.party from public.party_people m
+  where m.person = who and m.joined_at is not null;
+$$;
+
+-- What is open, as far as the app sent it in the way it should be
+create or replace function public.party_entry(entry jsonb)
+returns jsonb
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if jsonb_typeof(entry) is distinct from 'object'
+    or octet_length(entry::text) > 4000
+    or coalesce(entry ->> 'path', '') = ''
+    or coalesce(entry ->> 'title', '') = ''
+  then
+    raise exception 'party:entry' using errcode = '22023';
+  end if;
+  return jsonb_build_object(
+    'path', left(entry ->> 'path', 400),
+    'series', left(entry ->> 'series', 400),
+    'title', left(entry ->> 'title', 200),
+    'label', left(entry ->> 'label', 120),
+    'cover', left(entry ->> 'cover', 600),
+    'movie', coalesce(entry -> 'movie' = 'true', false)
+  );
+end;
+$$;
+
+-- Where it is by now
+create or replace function public.party_place(it public.parties)
+returns double precision
+language sql
+volatile
+set search_path = ''
+as $$
+  select case
+    when it.running then it.place + it.speed * greatest(
+      0, extract(epoch from clock_timestamp() - it.placed_at))
+    else it.place
+  end;
+$$;
+
+-- Goes on once everyone who is there has it loaded, and stops while someone
+-- hasn't; but nobody is waited for longer than half a minute. Those who weren't
+-- heard of for two minutes have left. Call it with the row locked.
+create or replace function public.party_settle(wanted uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  it public.parties;
+  goes boolean;
+begin
+  update public.party_people m set joined_at = null
+  where m.party = wanted and m.joined_at is not null
+    and m.seen_at < now() - interval '2 minutes';
+  select * into it from public.parties p where p.id = wanted;
+  goes := it.kind = 'watching' and it.playing and not exists (
+    select 1 from public.party_people m
+    where m.party = wanted and m.joined_at is not null and not m.ready
+      and m.seen_at > now() - interval '12 seconds'
+      and m.waits_since > now() - interval '30 seconds'
+  );
+  if goes <> it.running then
+    update public.parties p
+    set place = public.party_place(it),
+      placed_at = clock_timestamp(),
+      running = goes
+    where p.id = wanted;
+  end if;
+end;
+$$;
+
+-- Takes someone out of the one they are in. They can come back while others
+-- are still there; without anyone it is deleted, with what was said in it.
+create or replace function public.party_part(who uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  it uuid := public.party_of(who);
+begin
+  if it is null then
+    return;
+  end if;
+  perform 1 from public.parties p where p.id = it for update;
+  update public.party_people m set joined_at = null
+  where m.party = it and m.person = who;
+  if exists (
+    select 1 from public.party_people m
+    where m.party = it and m.joined_at is not null
+      and m.seen_at > now() - interval '2 minutes'
+  ) then
+    perform public.party_settle(it);
+  else
+    delete from public.messages m where m.room = 'party ' || it;
+    delete from public.parties p where p.id = it;
+  end if;
+end;
+$$;
+
+-- All that one is told of the one one is in
+create or replace function public.party_state(wanted uuid, who uuid)
+returns jsonb
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'id', p.id,
+    'kind', p.kind,
+    'entry', p.entry,
+    'playing', p.playing,
+    'running', p.running,
+    'place', public.party_place(p),
+    'speed', p.speed,
+    'same', p.same,
+    'rev', p.rev,
+    'by', (select u.username from public.people u where u.user_id = p.changed_by),
+    'change', p.change,
+    'people', (
+      select coalesce(jsonb_agg(
+        public.chat_person(m.person) || jsonb_build_object(
+          'here', m.joined_at is not null,
+          'away', m.seen_at < now() - interval '12 seconds',
+          'ready', m.ready,
+          'waited', m.joined_at is not null and not m.ready
+            and m.seen_at > now() - interval '12 seconds'
+            and m.waits_since > now() - interval '30 seconds',
+          'doing', m.doing
+        ) order by m.joined_at nulls last, m.invited_at
+      ), '[]')
+      from public.party_people m
+      where m.party = p.id and (
+        m.joined_at is not null or m.invited_at > now() - interval '3 hours'
+      )
+    ),
+    -- What was said last, for those who don't have the chat open
+    'said', (
+      select jsonb_build_object(
+        'id', m.id,
+        'rev', (
+          select max(o.rev) from public.messages o
+          where o.room = 'party ' || p.id
+        ),
+        'username', u.username,
+        'name', u.name,
+        'words', left(m.words, 200)
+      )
+      from public.messages m
+      join public.people u on u.user_id = m.sender
+      where m.room = 'party ' || p.id and m.gone is null and m.sender <> who
+      order by m.id desc
+      limit 1
+    )
+  )
+  from public.parties p
+  where p.id = wanted;
+$$;
+
+-- Begins one with what one has open
+create or replace function public.party_open(
+  kind text, entry jsonb, place double precision, speed real, playing boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  made uuid;
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  if public.chat_refusal(me, null) = 'private' then
+    raise exception 'party:private' using errcode = '22023';
+  end if;
+  -- One at a time, or two could be begun at once
+  perform pg_advisory_xact_lock(hashtext('public.parties'), hashtext(me::text));
+  perform public.party_part(me);
+  -- Those that were left without a word
+  delete from public.messages m using public.parties p
+  where m.room = 'party ' || p.id and p.made_at < now() - interval '1 day'
+    and not exists (
+      select 1 from public.party_people o
+      where o.party = p.id and o.joined_at is not null
+        and o.seen_at > now() - interval '10 minutes'
+    );
+  delete from public.parties p
+  where p.made_at < now() - interval '1 day' and not exists (
+    select 1 from public.party_people o
+    where o.party = p.id and o.joined_at is not null
+      and o.seen_at > now() - interval '10 minutes'
+  );
+  insert into public.parties
+    (kind, entry, place, placed_at, speed, playing, changed_by, change)
+  values (
+    party_open.kind,
+    public.party_entry(party_open.entry),
+    least(greatest(coalesce(party_open.place, 0), 0), 1000000),
+    clock_timestamp(),
+    least(greatest(coalesce(party_open.speed, 1), 0.25), 4),
+    coalesce(party_open.playing, true),
+    me,
+    'open'
+  )
+  returning id into made;
+  insert into public.party_people
+    (party, person, joined_at, seen_at, ready)
+  values (made, me, now(), now(), true);
+  perform public.party_settle(made);
+  return public.party_state(made, me);
+end;
+$$;
+
+-- Asks a friend to come too
+create or replace function public.party_invite(wanted text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  it uuid := public.party_of(me);
+  other uuid;
+begin
+  if it is null then
+    return null;
+  end if;
+  perform 1 from public.parties p where p.id = it for update;
+  select p.user_id into other from public.people p
+  where p.username = lower(wanted);
+  if other is null or not public.are_friends(me, other) then
+    raise exception 'party:friends' using errcode = '22023';
+  end if;
+  if (
+    select count(*) from public.party_people m
+    where m.party = it and m.person <> other and (
+      m.joined_at is not null or m.invited_at > now() - interval '3 hours'
+    )
+  ) >= 6 then
+    raise exception 'party:full' using errcode = '22023';
+  end if;
+  -- Again after a while, for those who missed it
+  insert into public.party_people as m (party, person, invited_by)
+  values (it, other, me)
+  on conflict (party, person) do update
+  set invited_at = now(), invited_by = excluded.invited_by
+  where m.joined_at is null and m.invited_at < now() - interval '20 seconds';
+  return public.party_state(it, me);
+end;
+$$;
+
+-- What one was asked to come to, and can still
+create or replace function public.party_invites()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(
+    public.chat_person(m.invited_by) || jsonb_build_object(
+      'id', p.id,
+      'kind', p.kind,
+      'entry', p.entry,
+      'at', round(extract(epoch from m.invited_at) * 1000)
+    ) order by m.invited_at desc
+  ), '[]')
+  from public.party_people m
+  join public.parties p on p.id = m.party
+  join public.people u on u.user_id = m.invited_by
+  where m.person = (select auth.uid()) and m.joined_at is null
+    and m.invited_at > now() - interval '3 hours'
+    and public.are_friends(m.person, m.invited_by)
+    and exists (
+      select 1 from public.party_people o
+      where o.party = p.id and o.joined_at is not null
+        and o.seen_at > now() - interval '2 minutes'
+    );
+$$;
+
+-- Comes too, and leaves the one that one was in. Nothing if it is over.
+create or replace function public.party_join(wanted uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then
+    raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  if public.chat_refusal(me, null) = 'private' then
+    raise exception 'party:private' using errcode = '22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('public.parties'), hashtext(me::text));
+  if public.party_of(me) is distinct from wanted then
+    perform public.party_part(me);
+  end if;
+  perform 1 from public.parties p where p.id = wanted for update;
+  if not found or not exists (
+    select 1 from public.party_people m
+    where m.party = wanted and m.person = me
+      and m.invited_at > now() - interval '12 hours'
+  ) or not exists (
+    select 1 from public.party_people m
+    where m.party = wanted and m.person <> me and m.joined_at is not null
+      and m.seen_at > now() - interval '2 minutes'
+  ) or exists (
+    -- Not with someone who blocked one, or the other way around
+    select 1 from public.party_people m
+    where m.party = wanted and m.joined_at is not null
+      and public.apart(m.person, me)
+  ) then
+    return null;
+  end if;
+  update public.party_people m
+  set joined_at = now(), seen_at = now(), ready = false, waits_since = now(),
+    doing = null
+  where m.party = wanted and m.person = me;
+  perform public.party_settle(wanted);
+  return public.party_state(wanted, me);
+end;
+$$;
+
+-- Doesn't want to, and isn't shown it any more
+create or replace function public.party_decline(wanted uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from public.party_people m
+  where m.party = wanted and m.person = (select auth.uid())
+    and m.joined_at is null;
+$$;
+
+create or replace function public.party_leave()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null then
+    perform public.party_part(auth.uid());
+  end if;
+end;
+$$;
+
+-- Says that one is there, whether what is at `path` has loaded and where one
+-- reads, and is told how it stands. Nothing once one isn't in any.
+create or replace function public.party(path text, ready boolean, doing jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := auth.uid();
+  it uuid := public.party_of(me);
+  open text;
+begin
+  if it is null then
+    return null;
+  end if;
+  select p.entry ->> 'path' into open
+  from public.parties p where p.id = it for update;
+  update public.party_people m
+  set seen_at = now(),
+    ready = coalesce(party.ready, false) and party.path = open,
+    waits_since = case
+      when m.ready and not (coalesce(party.ready, false) and party.path = open)
+      then now() else m.waits_since
+    end,
+    doing = case
+      when jsonb_typeof(party.doing) = 'object'
+        and octet_length(party.doing::text) <= 1500
+      then jsonb_build_object(
+        'path', party.doing -> 'path',
+        'label', party.doing -> 'label',
+        'page', party.doing -> 'page',
+        'total', party.doing -> 'total'
+      )
+    end
+  where m.party = it and m.person = me;
+  perform public.party_settle(it);
+  return public.party_state(it, me);
+end;
+$$;
+
+-- Plays, pauses, goes to another place or opens something else, for everyone.
+-- What isn't in `change` stays as it is.
+create or replace function public.party_change(change jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_variable
+declare
+  me uuid := auth.uid();
+  it public.parties;
+  opened jsonb;
+  is_other boolean := false;
+  what text;
+begin
+  select p.* into it from public.parties p
+  where p.id = public.party_of(me) for update;
+  if it.id is null or jsonb_typeof(change) is distinct from 'object' then
+    return null;
+  end if;
+  if change ? 'entry' then
+    opened := public.party_entry(change -> 'entry');
+    -- Two may go on to the next one at once.
+    is_other := opened ->> 'path' <> it.entry ->> 'path';
+    if not is_other then
+      return public.party_state(it.id, me);
+    end if;
+  end if;
+  what := case
+    when is_other then 'entry'
+    when change ? 'playing' and (change ->> 'playing')::boolean <> it.playing
+      then case when (change ->> 'playing')::boolean then 'play' else 'pause' end
+    when change ? 'speed' then 'speed'
+    when change ? 'same' then 'same'
+    else 'place'
+  end;
+  update public.parties p
+  set entry = coalesce(opened, p.entry),
+    place = case
+      when change ? 'place'
+      then least(greatest((change ->> 'place')::double precision, 0), 1000000)
+      when is_other then 0
+      else public.party_place(it)
+    end,
+    placed_at = clock_timestamp(),
+    running = it.running and not is_other,
+    playing = is_other
+      or coalesce((change ->> 'playing')::boolean, p.playing),
+    speed = least(greatest(
+      coalesce((change ->> 'speed')::real, p.speed), 0.25), 4),
+    same = coalesce((change ->> 'same')::boolean, p.same),
+    rev = p.rev + 1,
+    changed_by = me,
+    change = what
+  where p.id = it.id;
+  if is_other then
+    update public.party_people m set ready = false, waits_since = now()
+    where m.party = it.id and m.joined_at is not null;
+  end if;
+  update public.party_people m set seen_at = now()
+  where m.party = it.id and m.person = me;
+  perform public.party_settle(it.id);
+  return public.party_state(it.id, me);
+end;
+$$;
+
+revoke all on function public.party_of(uuid) from public, anon, authenticated;
+revoke all on function public.party_entry(jsonb)
+  from public, anon, authenticated;
+revoke all on function public.party_place(public.parties)
+  from public, anon, authenticated;
+revoke all on function public.party_settle(uuid)
+  from public, anon, authenticated;
+revoke all on function public.party_part(uuid) from public, anon, authenticated;
+revoke all on function public.party_state(uuid, uuid)
+  from public, anon, authenticated;
+revoke all on function public.party_open(
+  text, jsonb, double precision, real, boolean) from public, anon;
+revoke all on function public.party_invite(text) from public, anon;
+revoke all on function public.party_invites() from public, anon;
+revoke all on function public.party_join(uuid) from public, anon;
+revoke all on function public.party_decline(uuid) from public, anon;
+revoke all on function public.party_leave() from public, anon;
+revoke all on function public.party(text, boolean, jsonb) from public, anon;
+revoke all on function public.party_change(jsonb) from public, anon;
+grant execute on function public.party_open(
+  text, jsonb, double precision, real, boolean) to authenticated;
+grant execute on function public.party_invite(text) to authenticated;
+grant execute on function public.party_invites() to authenticated;
+grant execute on function public.party_join(uuid) to authenticated;
+grant execute on function public.party_decline(uuid) to authenticated;
+grant execute on function public.party_leave() to authenticated;
+grant execute on function public.party(text, boolean, jsonb) to authenticated;
+grant execute on function public.party_change(jsonb) to authenticated;

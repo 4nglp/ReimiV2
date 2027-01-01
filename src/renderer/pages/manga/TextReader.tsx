@@ -14,6 +14,7 @@ import useControls, {
   barClass,
   neighbours,
 } from '../../components/reader/useControls';
+import Together, { TogetherButton } from '../../components/together/Together';
 import {
   BAR_BUTTON,
   BarButton,
@@ -37,6 +38,7 @@ import { isScrambled } from '../../lib/novelText';
 import { usePosters } from '../../lib/posters';
 import { AREA, DIRECTION, flowOf, isUpright } from '../../lib/readerBar';
 import { isRead, prefs, progress } from '../../lib/store';
+import { isForPanel, panelOpen, useReadTogether } from '../../lib/together';
 import {
   chapterLabel,
   percent,
@@ -94,7 +96,7 @@ export default function TextReader({
     reveal,
     onMouseMove,
     onMouseLeave,
-  } = useControls(!!settingsAt, drawer);
+  } = useControls(!!settingsAt, drawer || panelOpen.use());
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<TextHandle>(null);
 
@@ -155,6 +157,14 @@ export default function TextReader({
     [],
   );
 
+  useReadTogether({
+    path,
+    label: chapterLabel(title),
+    page,
+    total,
+    onPage: setPage,
+  });
+
   useEffect(() => {
     if (details) syncChapters(progressKey, details);
   }, [details, progressKey, path]);
@@ -170,10 +180,11 @@ export default function TextReader({
   const keyFor = useKeyNames('reader');
   const onKey = useRef<(e: KeyboardEvent) => void>();
   onKey.current = (e) => {
-    if (e.altKey || e.metaKey) return;
+    if (e.altKey || e.metaKey || isForPanel(e)) return;
     if (e.code === 'Escape') {
       if (settingsAt) closeSettings();
       else if (drawer) setDrawer(false);
+      else if (panelOpen.get()) panelOpen.set(false);
       else onLeave();
       return;
     }
@@ -379,6 +390,7 @@ export default function TextReader({
           >
             Chapters
           </BarButton>
+          <TogetherButton />
           <SettingsButton
             open={!!settingsAt}
             onClick={() =>
@@ -423,6 +435,27 @@ export default function TextReader({
           />
         </div>
       </PlaceStrip>
+
+      <Together
+        kind="reading"
+        isText
+        quiet={!top && !bottom}
+        page={page}
+        here={{
+          entry: {
+            path,
+            series: `/${source}/manga/${encodeURIComponent(manga)}`,
+            title: details?.title ?? saved?.title ?? safeDecode(manga),
+            label: chapterLabel(title),
+            cover: details?.posterURL ?? saved?.posterURL ?? '',
+            movie: false,
+          },
+          place: page,
+        }}
+        onGo={(doing) =>
+          doing.path === path ? setPage(doing.page) : onOpen(doing.path)
+        }
+      />
 
       {settingsAt && <TextSettings at={settingsAt} onClose={closeSettings} />}
 

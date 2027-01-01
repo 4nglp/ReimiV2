@@ -349,6 +349,8 @@ export type Prefs = {
   notifyMessages: boolean;
   /** Whether it is said when someone means one in the chat of everyone */
   notifyMentions: boolean;
+  /** When a friend asks one to watch or read with them */
+  notifyTogether: boolean;
   /** Whether the library is checked for new chapters and episodes */
   notifyReleases: boolean;
   /** Whether Windows shows them while another app is in front */
@@ -396,6 +398,7 @@ export const defaultPrefs: Prefs = {
   notifyOnline: true,
   notifyMessages: true,
   notifyMentions: true,
+  notifyTogether: true,
   notifyReleases: true,
   notifySystem: true,
   titleOffered: false,
@@ -428,6 +431,7 @@ export type Notice = {
     | 'release'
     | 'message'
     | 'mention'
+    | 'together'
     | 'report'
     | 'update'
     | 'year';
