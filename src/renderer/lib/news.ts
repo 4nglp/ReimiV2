@@ -99,7 +99,9 @@ export function useNews() {
         id: key,
         kind: 'tip',
         title: offer.title,
-        text: `${offer.name} recommends it to you`,
+        text: offer.note
+          ? `${offer.name}: ${offer.note}`
+          : `${offer.name} recommends it to you`,
         path: offer.path,
         coverURL: offer.coverURL,
         user: id,

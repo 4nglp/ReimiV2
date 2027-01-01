@@ -190,6 +190,8 @@ create table if not exists public.tips (
   unique (sender, receiver, path)
 );
 create index if not exists tips_receiver on public.tips (receiver);
+-- What they wrote with it, if anything
+alter table public.tips add column if not exists note text;
 alter table public.tips enable row level security;
 revoke all on public.tips from public, anon, authenticated;
 
@@ -994,9 +996,11 @@ as $$
   where b.blocker = (select auth.uid());
 $$;
 
--- Recommends a title to a friend: each one once, and at most 50 a day
+-- Recommends a title to a friend: each one once, and at most 50 a day. A few
+-- words can go with it, also later if there were none.
+drop function if exists public.recommend(text, text, text, text);
 create or replace function public.recommend(
-  wanted text, title text, path text, cover text)
+  wanted text, title text, path text, cover text, note text default null)
 returns void
 language plpgsql
 security definer
@@ -1005,9 +1009,22 @@ as $$
 declare
   me uuid := auth.uid();
   friend uuid;
+  said text := left(coalesce(note, ''), 2000);
 begin
   if me is null then
     raise exception 'Not logged in' using errcode = '42501';
+  end if;
+  -- On one line, without what isn't seen or turns the text of others around
+  said := regexp_replace(
+    said,
+    E'[\u0001-\u0008\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]',
+    '', 'g');
+  said := btrim(left(btrim(regexp_replace(said, E'\\s+', ' ', 'g')), 200));
+  if regexp_replace(
+    said, E'[\\s\u00ad\u115f\u1160\u200b-\u200f\u2060-\u2064\u3164\ufeff\uffa0]',
+    '', 'g') = ''
+  then
+    said := null;
   end if;
   if length(btrim(coalesce(title, ''))) not between 1 and 300
     or coalesce(path, '') !~ '^/[a-z0-9-]{1,40}/(manga|animes|seasons|movies)/[^/?#[:space:]]+$'
@@ -1032,15 +1049,18 @@ begin
   ) >= 50 then
     raise exception 'Too many' using errcode = '54000';
   end if;
-  insert into public.tips (sender, receiver, title, path, cover)
+  insert into public.tips as t (sender, receiver, title, path, cover, note)
   values (
     me, friend, btrim(recommend.title), recommend.path,
     case
       when recommend.cover like 'https://%' and length(recommend.cover) <= 600
       then recommend.cover
-    end
+    end,
+    said
   )
-  on conflict do nothing;
+  on conflict on constraint tips_sender_receiver_path_key
+  do update set note = excluded.note
+  where t.note is null and not t.dropped;
 end;
 $$;
 
@@ -1058,6 +1078,7 @@ as $$
       'title', n.title,
       'path', n.path,
       'coverURL', n.cover,
+      'note', n.note,
       'username', n.username,
       'name', n.name,
       'new', n.is_new
@@ -1209,7 +1230,8 @@ revoke all on function public.apart(uuid, uuid)
   from public, anon, authenticated;
 revoke all on function public.block(text, boolean) from public, anon;
 revoke all on function public.my_blocks() from public, anon;
-revoke all on function public.recommend(text, text, text, text) from public, anon;
+revoke all on function public.recommend(text, text, text, text, text)
+  from public, anon;
 revoke all on function public.my_tips() from public, anon;
 revoke all on function public.drop_tip(bigint, boolean) from public, anon;
 revoke all on function public.news_seen() from public, anon;
@@ -1231,7 +1253,8 @@ grant execute on function public.circle_of(text, text) to authenticated;
 grant execute on function public.my_circle() to authenticated;
 grant execute on function public.block(text, boolean) to authenticated;
 grant execute on function public.my_blocks() to authenticated;
-grant execute on function public.recommend(text, text, text, text) to authenticated;
+grant execute on function public.recommend(text, text, text, text, text)
+  to authenticated;
 grant execute on function public.my_tips() to authenticated;
 grant execute on function public.drop_tip(bigint, boolean) to authenticated;
 grant execute on function public.news_seen() to authenticated;

@@ -56,7 +56,14 @@ test('recommendations can have anything in them', () => {
   };
   const all = readTips([
     good,
-    { ...good, id: 4, username: 'mika', name: 'Mika', new: false },
+    {
+      ...good,
+      id: 4,
+      username: 'mika',
+      name: 'Mika',
+      new: false,
+      note: 'You will cry',
+    },
     { ...good, path: 'https://my.own/' },
     { ...good, path: '/settings' },
     { ...good, username: '../x' },
@@ -66,12 +73,19 @@ test('recommendations can have anything in them', () => {
   expect(all).toHaveLength(2);
   // Whoever sent it isn't told who looks.
   expect(all[0].coverURL).toBe('');
+  // Most come without a message, and none is longer than that.
+  expect(all.map(({ note }) => note)).toEqual(['', 'You will cry']);
+  expect(readTips([{ ...good, note: 'a'.repeat(999) }])[0].note).toHaveLength(
+    200,
+  );
+  expect(readTips([{ ...good, note: { a: 1 } }])[0].note).toBe('');
   expect(offersOf(all)).toEqual([
     {
       title: 'Frieren',
       path: '/anizone/seasons/f1',
       coverURL: '',
       fresh: true,
+      note: 'You will cry',
       ids: [3, 4],
       names: ['Odlan', 'Mika'],
     },

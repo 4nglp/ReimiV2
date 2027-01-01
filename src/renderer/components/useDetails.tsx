@@ -9,6 +9,7 @@ import {
 import { Link } from 'react-router-dom';
 import Position from './continue/Position';
 import { FanList } from './profile/Fans';
+import TipNotes from './profile/TipNotes';
 import Cover from './ui/Cover';
 import Dialog from './ui/Dialog';
 import { Fan, useFans } from '../lib/circle';
@@ -416,6 +417,7 @@ function Details({ asked, onClose }: { asked: Asked; onClose: () => void }) {
         </div>
       </div>
 
+      {page && <TipNotes path={page} className="mt-6" />}
       <Known fans={fans} />
 
       {going?.position && (

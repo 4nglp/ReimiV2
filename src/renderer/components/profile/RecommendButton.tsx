@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Avatar from './Avatar';
 import Dialog from '../ui/Dialog';
 import { Known, circle, isFriend } from '../../lib/circle';
 import { online } from '../../lib/online';
+import { MOST_NOTE } from '../../lib/people';
 import { SeriesItem } from '../../lib/store';
 import { recommend } from '../../lib/tips';
 
@@ -49,6 +50,8 @@ export default function RecommendButton({ item }: { item: SeriesItem }) {
   const [open, setOpen] = useState(false);
   const [states, setStates] = useState<Record<string, State | undefined>>({});
   const [problem, setProblem] = useState('');
+  const [note, setNote] = useState('');
+  const noteId = useId();
   if (!isOnline || (!friends.length && !open)) return null;
 
   const send = async (friend: Known) => {
@@ -56,7 +59,7 @@ export default function RecommendButton({ item }: { item: SeriesItem }) {
       setStates((all) => ({ ...all, [friend.username]: state }));
     setProblem('');
     set('busy');
-    const wrong = await recommend(friend, item);
+    const wrong = await recommend(friend, item, note);
     setProblem(wrong);
     set(wrong ? undefined : 'sent');
   };
@@ -83,6 +86,19 @@ export default function RecommendButton({ item }: { item: SeriesItem }) {
           They see <bdi className="text-ink">{item.title}</bdi> in their
           library, and that it is from you.
         </p>
+        <label htmlFor={noteId} className="mb-1.5 block text-sm font-medium">
+          Message, if you like
+        </label>
+        <textarea
+          id={noteId}
+          dir="auto"
+          rows={2}
+          value={note}
+          maxLength={MOST_NOTE}
+          placeholder="Why they should try it"
+          onChange={(e) => setNote(e.target.value)}
+          className="field mb-3 !h-auto w-full resize-none py-2.5 leading-6"
+        />
         <ul className="-mx-2 max-h-80 overflow-y-auto overscroll-contain px-2">
           {friends.map((friend) => (
             <Friend

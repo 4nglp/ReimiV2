@@ -4,6 +4,7 @@ import About from './About';
 import RelatedWorks from './RelatedWorks';
 import { FanList } from './profile/Fans';
 import RecommendButton from './profile/RecommendButton';
+import TipNotes from './profile/TipNotes';
 import HeartButton from './HeartButton';
 import { changePoster } from './PosterDialog';
 import { pickCategories } from './categories/dialogs';
@@ -267,6 +268,7 @@ export default function TitlePage({
                 </a>
               )}
             </div>
+            <TipNotes path={item.path} className="mt-6" />
             {fans.length > 0 && (
               <div className="mt-6">
                 <FanList fans={fans} />

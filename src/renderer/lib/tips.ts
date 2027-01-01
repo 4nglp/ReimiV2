@@ -17,6 +17,8 @@ export type Tip = {
   username: string;
   name: string;
   fresh: boolean;
+  /** What they wrote with it, if anything */
+  note: string;
 };
 
 /** Asked for while the app is open, never kept on the computer */
@@ -69,18 +71,20 @@ export type Offer = Omit<Tip, 'id' | 'username' | 'name'> & {
 /** One that several friends recommend is there once. */
 export function offersOf(all: Tip[]) {
   const byPath = new Map<string, Offer>();
-  all.forEach(({ id, name, fresh, title, path, coverURL }) => {
+  all.forEach(({ id, name, fresh, note, title, path, coverURL }) => {
     const known = byPath.get(path);
     if (known) {
       known.ids.push(id);
       if (!known.names.includes(name)) known.names.push(name);
       known.fresh ||= fresh;
+      known.note ||= note;
     } else {
       byPath.set(path, {
         title,
         path,
         coverURL,
         fresh,
+        note,
         ids: [id],
         names: [name],
       });
@@ -110,9 +114,10 @@ export function putAway({ ids }: Offer) {
   });
 }
 
-/** What went wrong, or nothing */
-export async function recommend(friend: Found, item: SeriesItem) {
+/** With a few words, if there are any. What went wrong, or nothing */
+export async function recommend(friend: Found, item: SeriesItem, note = '') {
   const path = entryAt(item.path);
+  const words = note.trim();
   if (!path) return "This title can't be recommended.";
   try {
     if (!(await forAll([{ path }])).length) {
@@ -123,12 +128,17 @@ export async function recommend(friend: Found, item: SeriesItem) {
       title: item.title.slice(0, 200),
       path,
       cover: coverFrom(item.posterURL) ?? null,
+      ...(words && { note: words }),
     });
     return '';
   } catch (error) {
     console.error(error);
     if (error instanceof CloudError && error.message.includes('54000')) {
       return 'You recommended 50 titles today, which is the most.';
+    }
+    // The database may not know of messages yet.
+    if (words && problemOf(error) === 'missing') {
+      return "Messages can't be sent yet. It works without one.";
     }
     return "That didn't work. Try again in a minute.";
   }

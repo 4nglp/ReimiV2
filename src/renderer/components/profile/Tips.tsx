@@ -31,6 +31,13 @@ export default function Tips() {
               path={offer.path}
               coverURL={posterOf(offer.coverURL, offer.path)}
               note={`From ${offer.names.join(', ')}`}
+              below={
+                offer.note && (
+                  <bdi className="mt-1 line-clamp-2 text-sm leading-5 text-muted [overflow-wrap:anywhere]">
+                    “{offer.note}”
+                  </bdi>
+                )
+              }
               onAsk={(e) =>
                 ask(e, { title: offer, putAway: () => putAway(offer) })
               }

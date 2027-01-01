@@ -306,6 +306,9 @@ export const readCircle = (rows: unknown) =>
     };
   });
 
+/** Letters that can go with a recommendation; `setup.sql` has the same */
+export const MOST_NOTE = 200;
+
 /** What friends recommend, as they sent it */
 export const readTips = (rows: unknown) =>
   (Array.isArray(rows) ? rows : []).flatMap((row) => {
@@ -321,6 +324,7 @@ export const readTips = (rows: unknown) =>
           username,
           name,
           fresh: all.new === true,
+          note: textOf(all.note, MOST_NOTE),
         }
       : [];
   });

@@ -744,7 +744,7 @@ export const howTos: HowTo[] = [
     id: 'recommend',
     title: 'Recommend a title',
     group: 'Friends and accounts',
-    words: 'share send suggest friend',
+    words: 'share send suggest friend message note',
     pages: ['anime', 'manga', 'chat'],
     when: () => hasCloud && hasFriends() && canBrowse(),
     steps: [
@@ -752,7 +752,7 @@ export const howTos: HowTo[] = [
         open: 'new',
         at: 'recommend',
         title: 'Recommend',
-        text: 'Choose who it is for. They see it in their library and get a notification.',
+        text: 'Choose who it is for, and add a message if you like. They see it in their library and get a notification.',
       },
     ],
   },
