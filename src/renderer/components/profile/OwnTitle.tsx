@@ -1,9 +1,7 @@
-import { FormEvent, useEffect, useId, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { FormEvent, useId, useState } from 'react';
 import Titles from './Titles';
 import Dialog from '../ui/Dialog';
 import { say } from '../ui/Toast';
-import { pageKind, touring } from '../../lib/guide';
 import {
   MAX_TITLE,
   isOffered,
@@ -15,8 +13,8 @@ import {
 } from '../../lib/ownTitle';
 import { online } from '../../lib/online';
 import { nameTitle, titlesOf } from '../../lib/people';
-import { cloudUser, invited, prefs, publicPage } from '../../lib/store';
-import { welcome } from '../../lib/welcome';
+import useQuietMoment from '../../lib/quietMoment';
+import { cloudUser, prefs, publicPage } from '../../lib/store';
 
 function Form({ onDone }: { onDone: () => void }) {
   const id = useId();
@@ -114,35 +112,13 @@ function Form({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Soon after the app has opened, not in the middle of it */
-const WAIT = 1200;
-
 /** Mounted once: offers it when the app is opened, and is the window for it */
 export default function OwnTitle() {
   const open = naming.use();
-  const { pathname } = useLocation();
-  const kind = pageKind(pathname);
-  // Each has to be asked every time, whatever the others say.
-  const isWelcome = !!welcome.use();
-  const isTouring = !!touring.use();
-  const isInvited = invited.use();
-  const covered = isWelcome || isTouring || isInvited;
   const offered = isOffered(publicPage.use(), prefs.use());
   const user = cloudUser.use();
   const canSave = online.use() && !!user && !user.expired;
-  const isFree =
-    canSave && !covered && !['reader', 'player', 'none'].includes(kind);
-
-  useEffect(() => {
-    if (!offered || !isFree) return undefined;
-    const timer = setInterval(() => {
-      // A window that is open already goes first, and so does the opening.
-      if (document.querySelector('#splash, dialog[open], [role=menu]')) return;
-      naming.set('offer');
-      clearInterval(timer);
-    }, WAIT);
-    return () => clearInterval(timer);
-  }, [offered, isFree]);
+  useQuietMoment(offered && canSave, () => naming.set('offer'));
 
   const close = () => {
     if (

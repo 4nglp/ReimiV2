@@ -38,6 +38,7 @@ import Invite from './components/guide/Invite';
 import Tour from './components/guide/Tour';
 import SideBar from './components/SideBar';
 import Toast from './components/ui/Toast';
+import WhatsNew from './components/WhatsNew';
 import Welcome from './components/welcome/Welcome';
 import { useDiscordStatus } from './lib/discord';
 import { resumeDownloads } from './lib/downloads';
@@ -262,6 +263,7 @@ function AppRoutes() {
       <PosterDialog />
       <MoveDialog />
       <BringIn />
+      <WhatsNew />
       <OwnTitle />
       <Toast />
       <Alerts />
