@@ -15,6 +15,7 @@ const lists: [string, () => Promise<unknown>][] = [
   ['latest:despair/1', () => mangaSources.despair.latest(1)],
   ['latest:despair-novels/1', () => mangaSources['despair-novels'].latest(1)],
   ['latest:kolnovel/1', () => mangaSources.kolnovel.latest(1)],
+  ['latest:novelphoenix/1', () => mangaSources.novelphoenix.latest(1)],
   ['latest:3asq/1', () => mangaSources['3asq'].latest(1)],
   ['latest:anizone/1', () => getLatest('anizone', 1)],
   ['latest:shahiid/1', () => getLatest('shahiid', 1)],
@@ -29,8 +30,9 @@ const banners: [string, () => Promise<unknown>][] = [
   ['featured:anizone', getAniZoneFeatured],
   ['featured:shahiid', getShahiidFeatured],
   ['featured:animerco', getFeatured],
-  // Looks up all of its titles by name, which leaves the least for others.
+  // These look up all of their titles by name, which leaves the least for others.
   ['pinned:kolnovel', mangaSources.kolnovel.pinned],
+  ['pinned:novelphoenix', mangaSources.novelphoenix.pinned],
 ];
 
 /** One request each. Those for anime search the site, so they wait. */

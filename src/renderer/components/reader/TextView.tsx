@@ -5,9 +5,10 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
 } from 'react';
-import { PAUSE, directionOf } from '../../lib/novelText';
+import { PAUSE, directionIn, directionOfAll } from '../../lib/novelText';
 import useScrollSpeed, { scrollFactor } from '../../lib/scrollSpeed';
 import { prefs } from '../../lib/store';
 
@@ -29,7 +30,14 @@ const ABOVE = 40;
 /** What stays in sight from one screen to the next */
 const OVERLAP = 72;
 
-const Paragraphs = memo(function Paragraphs({ text }: { text: string[] }) {
+const Paragraphs = memo(function Paragraphs({
+  text,
+  direction,
+}: {
+  text: string[];
+  direction: 'ltr' | 'rtl';
+}) {
+  const side = direction === 'ltr' ? 'text-left' : 'text-right';
   return (
     <>
       {text.map((paragraph, i) =>
@@ -48,8 +56,8 @@ const Paragraphs = memo(function Paragraphs({ text }: { text: string[] }) {
             // eslint-disable-next-line react/no-array-index-key
             key={i}
             data-paragraph
-            dir={directionOf(paragraph)}
-            className="mb-[1.1em] text-right [overflow-wrap:anywhere]"
+            dir={directionIn(direction, paragraph)}
+            className={`mb-[1.1em] [overflow-wrap:anywhere] ${side}`}
           >
             {paragraph}
           </p>
@@ -73,6 +81,7 @@ const TextView = forwardRef<TextHandle, TextViewProps>(function TextView(
   { heading, text, page, end, onPage },
   ref,
 ) {
+  const reads = useMemo(() => directionOfAll(text), [text]);
   const scroller = useRef<HTMLDivElement>(null);
   useScrollSpeed(scroller);
   const article = useRef<HTMLElement>(null);
@@ -205,7 +214,7 @@ const TextView = forwardRef<TextHandle, TextViewProps>(function TextView(
     >
       <article
         ref={article}
-        dir="rtl"
+        dir={reads}
         className="mx-auto box-content max-w-[calc(100%-64px)] pb-16 pt-24 text-ink/90"
         style={{
           width: textWidth,
@@ -214,7 +223,7 @@ const TextView = forwardRef<TextHandle, TextViewProps>(function TextView(
         }}
       >
         {heading}
-        <Paragraphs text={text} />
+        <Paragraphs text={text} direction={reads} />
       </article>
       <div ref={closing} dir="ltr">
         {end}

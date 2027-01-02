@@ -1,6 +1,8 @@
 import {
   PAUSE,
+  directionIn,
   directionOf,
+  directionOfAll,
   isScrambled,
   readable,
 } from '../renderer/lib/novelText';
@@ -83,6 +85,10 @@ describe('the text of a novel', () => {
     expect(directionOf('قال John')).toBe('rtl');
     expect(directionOf('“…”')).toBe('rtl');
     expect(directionOf('Level up!')).toBe('ltr');
+    expect(directionOfAll([...story, 'Level up!', '…'])).toBe('rtl');
+    expect(directionOfAll(['Level up!', '…', '* * *', '“?”'])).toBe('ltr');
+    expect(directionIn('ltr', '“…”')).toBe('ltr');
+    expect(directionIn('rtl', 'Level up!')).toBe('ltr');
   });
 });
 

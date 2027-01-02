@@ -6,6 +6,7 @@ import { circle, isFriend } from './circle';
 import { CloudError, askCloud, hasCloud } from './cloud';
 import { Company, company } from './discord';
 import { entryAt } from './entryLink';
+import areForAll from './forAll';
 import { mini } from './mini';
 import { dropNotices, notify } from './notices';
 import { online } from './online';
@@ -14,7 +15,6 @@ import createSignal from './signal';
 import { cloudUser, notices, prefs, publicPage } from './store';
 import { safeDecode } from './text';
 import { playTime, watchPath } from './watching';
-import { suitable } from '../ext/atsumaru';
 import { Opening } from '../types';
 
 /*
@@ -628,10 +628,9 @@ export async function start(
   }
 }
 
-/** Atsumaru's titles for adults aren't sent to anyone, nor taken. */
+/** Titles for adults aren't sent to anyone, nor taken. */
 export async function isForAll({ series }: Entry) {
-  const id = series.match(/^\/atsumaru\/manga\/(.+)$/)?.[1];
-  return !id || (await suitable([id])).has(id);
+  return (await areForAll([series])).has(series);
 }
 
 export async function invite(username: string) {

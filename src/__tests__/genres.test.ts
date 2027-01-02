@@ -35,6 +35,7 @@ test.each([
   '3asq',
   'despair-novels',
   'kolnovel',
+  'novelphoenix',
 ])('each genre of %s is there once', (source) => {
   const ids = genresOf(source).flatMap((name) => siteGenre(source, name));
   expect(ids.length).toBeGreaterThan(5);

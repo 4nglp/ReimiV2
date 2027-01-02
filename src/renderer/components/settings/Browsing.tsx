@@ -61,7 +61,7 @@ export default function Browsing() {
       </Setting>
       <Setting
         title="Hide 18+ titles"
-        hint="Leaves them out of Atsumaru's lists and search. Your library keeps what is in it."
+        hint="Leaves them out of Atsumaru's and Novel Phoenix's lists. A search on Novel Phoenix only knows them by name. Your library keeps what is in it."
       >
         <Switch
           label="Hide 18+ titles"

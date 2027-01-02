@@ -2,12 +2,11 @@ import { useEffect } from 'react';
 import { askCloud, hasCloud } from './cloud';
 import { Presence, reported } from './discord';
 import { entryAt } from './entryLink';
-import { load } from './load';
+import areForAll from './forAll';
 import { online } from './online';
 import { problemOf } from './people';
 import createSignal from './signal';
 import { cloudUser, publicPage } from './store';
-import { suitable } from '../ext/atsumaru';
 
 /** What someone watches or reads right now */
 export type Doing = {
@@ -72,11 +71,9 @@ export function doingOf(presence: Presence | null): Doing | null {
 
 /** Whoever looks may be young, whatever this account's own settings are. */
 async function forAll(doing: Doing | null) {
-  const id = doing?.path.match(/^\/atsumaru\/manga\/(.+)$/)?.[1];
-  if (!id) return doing;
+  if (!doing) return null;
   try {
-    const fine = await load(`suitable:${id}`, () => suitable([id]));
-    return fine.has(id) ? doing : null;
+    return (await areForAll([doing.path])).has(doing.path) ? doing : null;
   } catch {
     return null;
   }

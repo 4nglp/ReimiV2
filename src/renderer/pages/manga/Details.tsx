@@ -139,10 +139,18 @@ export default function Details() {
   const { m = '', s = '' } = useParams();
   const source = mangaSources[s];
   const move = useMoveFrom(`/${s}/manga/${m}`);
-  const { data, error, retry } = useLoad(
+  const { data, error, retry, refresh } = useLoad(
     source ? `details:${s}/${m}` : null,
     () => source.details(m),
   );
+  // The names of its chapters, where they come after the list
+  useEffect(() => {
+    const named = source?.named;
+    return named?.subscribe(() => {
+      if (named.get()?.path === m) refresh();
+    });
+  }, [source, m, refresh]);
+
   // Thousands of chapters take a while; the rest needn't wait for them.
   const about = useLoad(source?.about && !data ? `about:${s}/${m}` : null, () =>
     source.about!(m),

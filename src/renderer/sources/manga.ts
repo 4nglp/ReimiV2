@@ -4,6 +4,7 @@ import * as atsumaru from '../ext/atsumaru';
 import * as despair from '../ext/despair-manga';
 import * as kolnovel from '../ext/kolnovel';
 import * as lekmanga from '../ext/lekmanga';
+import * as novelphoenix from '../ext/novelphoenix';
 import {
   anilistPage,
   anilistTitle,
@@ -43,6 +44,11 @@ export type MangaSource = {
    * newest here, and becomes `about` in `mangaSources`.
    */
   chapters?: (manga: string) => Promise<ChapterLink[]>;
+  /** Says of which the names of all chapters came, where they come later */
+  named?: {
+    subscribe: (listener: () => void) => () => void;
+    get: () => { path: string } | null;
+  };
   /** All but its chapters, to show while those load; as `about:<id>/<manga>` */
   about?: (manga: string) => Promise<MangaDetails>;
   chapter: (manga: string, chapter: string) => Promise<ChapterPages>;
@@ -124,6 +130,20 @@ const sites: Record<string, MangaSource> = {
     chapters: kolnovel.getChapters,
     chapter: kolnovel.getChapter,
     search: kolnovel.search,
+  },
+  novelphoenix: {
+    name: 'Novel Phoenix',
+    novel: true,
+    pinned: novelphoenix.getPopular,
+    latest: novelphoenix.getLatest,
+    trending: novelphoenix.getTrending,
+    popular: novelphoenix.getMostRead,
+    genre: ([name], page) => novelphoenix.getGenre(name, page),
+    details: novelphoenix.getDetails,
+    chapters: novelphoenix.getChapters,
+    named: novelphoenix.named,
+    chapter: novelphoenix.getChapter,
+    search: novelphoenix.search,
   },
   lekmanga: {
     name: 'Lek Manga',
@@ -276,7 +296,9 @@ const inTwoSteps = (id: string, site: MangaSource): MangaSource => ({
       site.chapters!(manga),
     ]);
     const result = { ...about, chapters };
-    return isIncomplete(about) ? markIncomplete(result) : result;
+    return isIncomplete(about) || isIncomplete(chapters)
+      ? markIncomplete(result)
+      : result;
   },
 });
 

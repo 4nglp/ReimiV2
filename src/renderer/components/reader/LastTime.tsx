@@ -1,5 +1,5 @@
 import { ReactNode, useCallback } from 'react';
-import { directionOf } from '../../lib/novelText';
+import { directionIn, directionOfAll } from '../../lib/novelText';
 import { PAGES, Recap } from '../../lib/recap';
 
 const toTheEnd = (box: HTMLDivElement | null) => {
@@ -55,14 +55,16 @@ export default function LastTime({
     </div>
   );
   if (text) {
+    const direction = directionOfAll(text);
+    const side = direction === 'ltr' ? 'text-left' : 'text-right';
     shown = (
       <div ref={toTheEnd} className={`${column} max-w-[760px] pe-3`}>
         {text.map((paragraph, i) => (
           <p
             // eslint-disable-next-line react/no-array-index-key
             key={i}
-            dir={directionOf(paragraph)}
-            className="mb-4 text-right text-lg leading-[2] text-ink/85 [overflow-wrap:anywhere] last:mb-0"
+            dir={directionIn(direction, paragraph)}
+            className={`mb-4 text-lg leading-[2] text-ink/85 [overflow-wrap:anywhere] last:mb-0 ${side}`}
           >
             {paragraph}
           </p>

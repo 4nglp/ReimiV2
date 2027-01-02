@@ -34,7 +34,7 @@ import useDiscord from '../../lib/discord';
 import { useDeleteRead } from '../../lib/downloads';
 import { load } from '../../lib/load';
 import { readUpTo, syncChapters } from '../../lib/marks';
-import { isScrambled } from '../../lib/novelText';
+import { directionOfAll, isScrambled } from '../../lib/novelText';
 import { usePosters } from '../../lib/posters';
 import { AREA, DIRECTION, flowOf, isUpright } from '../../lib/readerBar';
 import { isRead, prefs, progress } from '../../lib/store';
@@ -239,8 +239,11 @@ export default function TextReader({
   const scrambled = useMemo(() => isScrambled(text), [text]);
   const label = chapterLabel(title);
   const read = percent(page, total);
-  // They are Arabic, so it goes from right to left unless it was changed.
-  const flow = flowOf(settings, 'left');
+  // It goes the way the text is read, unless it was changed.
+  const flow = flowOf(
+    settings,
+    useMemo(() => (directionOfAll(text) === 'ltr' ? 'right' : 'left'), [text]),
+  );
   const upright = isUpright(at);
   const cover = usePosters()(
     details?.posterURL ?? saved?.posterURL,

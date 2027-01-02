@@ -1,12 +1,11 @@
 import { say, sayUndo } from '../components/ui/Toast';
 import { CloudError, askCloud, hasCloud } from './cloud';
 import { entryAt } from './entryLink';
-import { load } from './load';
+import areForAll from './forAll';
 import { online } from './online';
 import { Found, coverFrom, problemOf, readTips } from './people';
 import createSignal from './signal';
 import { SeriesItem, cloudUser } from './store';
-import { suitable } from '../ext/atsumaru';
 
 /** Something a friend recommends */
 export type Tip = {
@@ -24,22 +23,13 @@ export type Tip = {
 /** Asked for while the app is open, never kept on the computer */
 export const tips = createSignal<Tip[]>([]);
 
-const atsumaruId = (path: string) =>
-  path.match(/^\/atsumaru\/manga\/(.+)$/)?.[1];
-
 /** Those for everyone: whoever is sent one may be young. */
 async function forAll<T extends { path: string }>(all: T[]) {
-  const ids = [
-    ...new Set(all.flatMap(({ path }) => atsumaruId(path) ?? [])),
-  ].sort();
-  if (!ids.length) return all;
-  const fine = await load(`suitable:${ids}`, () => suitable(ids)).catch(
-    () => new Set<string>(),
+  const fine = await areForAll(
+    all.map(({ path }) => path),
+    true,
   );
-  return all.filter(({ path }) => {
-    const id = atsumaruId(path);
-    return !id || fine.has(id);
-  });
+  return all.filter(({ path }) => fine.has(path));
 }
 
 /** Raised with every change here, as an answer from before it is out of date */

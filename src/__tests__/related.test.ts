@@ -50,7 +50,11 @@ test('where to look', () => {
   expect(placesFor('3asq', manga)).toEqual(['3asq']);
   expect(placesFor('shahiid', manga)).toEqual(['atsumaru']);
   expect(placesFor('kolnovel', novel)).toEqual(['kolnovel']);
-  expect(placesFor('anizone', novel)).toEqual(['despair-novels', 'kolnovel']);
+  expect(placesFor('anizone', novel)).toEqual([
+    'despair-novels',
+    'kolnovel',
+    'novelphoenix',
+  ]);
   expect(placesFor('atsumaru', anime)[0]).toBe('anizone');
   expect(placesFor('3asq', anime)).toEqual(['shahiid', 'animerco', 'anizone']);
   prefs.update((all) => ({ ...all, sourcesOff: ['shahiid'] }));

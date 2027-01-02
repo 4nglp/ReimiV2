@@ -3,7 +3,8 @@ import { picturesOf } from './art';
 import { CloudError, askCloud, faceURL, hasCloud } from './cloud';
 import { goingNow } from './continue';
 import { entryAt } from './entryLink';
-import { forget, load, peek, useLoad } from './load';
+import areForAll from './forAll';
+import { forget, peek, useLoad } from './load';
 import { MAX_BIO, MAX_NAME, MOST, embed } from './me';
 import { online } from './online';
 import { getNumbers } from './profile';
@@ -22,7 +23,6 @@ import {
   watching,
 } from './store';
 import { syncing } from './sync';
-import { suitable } from '../ext/atsumaru';
 
 /** `setup.sql` has the same rule. */
 const USERNAME = /^[a-z0-9_]{3,20}$/;
@@ -98,7 +98,7 @@ const COVERS = [
   /^https:\/\/book-pic\.webnovel\.com\/bookcover\//,
   /^https:\/\/cdn\.wuxiaworld\.com\/images\//,
   // AniZone's pictures are at xin-cdn.
-  /^https:\/\/(?:[\w-]+\.)*(?:anizone\.(?:to|st)|xin-cdn\.xyz|shahiid-anime\.net|animerco\.org|atsu\.moe|despair-world\.com|3asq\.online|kolnovel\.com)\//,
+  /^https:\/\/(?:[\w-]+\.)*(?:anizone\.(?:to|st)|xin-cdn\.xyz|shahiid-anime\.net|animerco\.org|atsu\.moe|despair-world\.com|3asq\.online|kolnovel\.com|novelphoenix\.com)\//,
 ];
 
 /** The first address of it that is from one of these places */
@@ -493,13 +493,8 @@ export async function pageOf(username: string, shows: Part[]) {
   const read = shows.includes('last') ? going(reading) : [];
 
   // Whoever looks may be young, whatever this account's own settings are.
-  const ATSUMARU = /^\/atsumaru\/manga\//;
-  const idOf = ({ path }: Entry) => path.replace(ATSUMARU, '');
-  const asked = [...hearts, ...read].filter(({ path }) => ATSUMARU.test(path));
-  const ids = [...new Set(asked.map(idOf))].sort();
-  const fine = await load(`suitable:${ids}`, () => suitable(ids));
-  const forAll = (all: Entry[]) =>
-    all.filter((one) => !ATSUMARU.test(one.path) || fine.has(idOf(one)));
+  const fine = await areForAll([...hearts, ...read].map(({ path }) => path));
+  const forAll = (all: Entry[]) => all.filter(({ path }) => fine.has(path));
 
   const opened = new Map(
     [...seen, ...reading].map((one) => [safeDecode(one.about), one.updatedAt]),

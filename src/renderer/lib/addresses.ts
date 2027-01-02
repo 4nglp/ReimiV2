@@ -18,6 +18,7 @@ export const HOMES = {
   despair: 'https://despair-world.com',
   '3asq': 'https://3asq.online',
   kolnovel: 'https://kolnovel.com',
+  novelphoenix: 'https://novelphoenix.com',
 };
 export type Home = keyof typeof HOMES;
 

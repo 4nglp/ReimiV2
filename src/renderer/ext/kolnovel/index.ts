@@ -6,7 +6,8 @@ import {
 } from '../../types';
 import { anilistPage } from '../../lib/anilist';
 import { load } from '../../lib/load';
-import { readable } from '../../lib/novelText';
+import keepPages from '../../lib/longLists';
+import { linesOf, readable } from '../../lib/novelText';
 import { ChapterRow, chapterLists } from '../../lib/store';
 import { dateOf, safeDecode } from '../../lib/text';
 import { novelCalled } from '../despair-manga/novels';
@@ -252,28 +253,6 @@ const AT_ONCE = 6;
 const KEEP = 7 * 24 * 60 * 60 * 1000;
 /** Shorter lists are quick to ask for again */
 const LONG = 4;
-const MAX_KEPT = 10;
-/** In all, so there is room left for everything else that is saved */
-const MAX_ROWS = 12000;
-
-function keep(path: string, at: number, pages: ChapterRow[][]) {
-  let rows = 0;
-  const all = Object.entries(chapterLists.get()).filter(
-    ([other]) => other !== path,
-  );
-  const next = [[path, { at, pages }] as const, ...all]
-    .slice(0, MAX_KEPT)
-    .filter(([, kept]) => {
-      rows += kept.pages.flat().length;
-      return rows <= MAX_ROWS;
-    });
-  try {
-    chapterLists.set(Object.fromEntries(next));
-  } catch (error) {
-    // No room; they are asked for again next time.
-    console.error(error);
-  }
-}
 
 /**
  * The site lists 24 chapters a page, and some novels have thousands. They are
@@ -310,7 +289,7 @@ async function allRows(path: string, fromKept = true): Promise<ChapterRow[]> {
   // One was added or taken away in the middle, which moved the others.
   if (kept && rows.length !== first.total) return allRows(path, false);
   if (first.pages > LONG) {
-    keep(path, kept?.at ?? Date.now(), pages.slice(0, first.pages - 1));
+    keepPages(path, kept?.at ?? Date.now(), pages.slice(0, first.pages - 1));
   }
   return rows;
 }
@@ -368,27 +347,8 @@ export async function getPopular(): Promise<MangaEntry[]> {
 
 /* Text */
 
-const BLOCKS = 'p, div, h1, h2, h3, h4, h5, h6, li, tr, blockquote, hr';
 /** Under this much, the pictures are the chapter: a page of artwork */
 const FEW_LETTERS = 600;
-
-/** A line for each paragraph, however it was written */
-function linesOf(content: Element) {
-  content
-    .querySelectorAll('script, style, iframe, template, .dlpdf')
-    .forEach((el) => el.remove());
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const { currentNode: node } = walker;
-    node.nodeValue = (node.nodeValue ?? '').replace(/\s+/g, ' ');
-  }
-  content.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
-  content.querySelectorAll(BLOCKS).forEach((el) => {
-    el.before('\n');
-    el.after('\n');
-  });
-  return content.textContent ?? '';
-}
 
 export async function getChapter(
   _: string,

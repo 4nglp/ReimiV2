@@ -36,6 +36,7 @@ export const sourceGroups: { kind: SourceKind; sources: SourceItem[] }[] = [
     sources: [
       { id: 'despair-novels', name: 'Despair', language: 'AR' },
       { id: 'kolnovel', name: 'Kolnovel', language: 'AR' },
+      { id: 'novelphoenix', name: 'Novel Phoenix', language: 'EN' },
     ],
   },
 ];

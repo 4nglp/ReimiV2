@@ -28,19 +28,20 @@ test('only who did nothing here yet is welcomed', () => {
   prefs.set(defaultPrefs);
 });
 
-test('sources by language; novels stay when there are none', () => {
+test('sources by language', () => {
   expect(ids('Anime', 'EN')).toEqual(['anizone']);
   expect(ids('Anime', 'AR')).toEqual(['anizone', 'shahiid', 'animerco']);
   expect(ids('Manga', 'AR')).toEqual(['despair', '3asq']);
   expect(ids('Manga', 'both')).toHaveLength(3);
-  expect(sourcesOf('Novels', 'EN')).toMatchObject({ others: true });
+  expect(ids('Novels', 'EN')).toEqual(['novelphoenix']);
+  expect(sourcesOf('Novels', 'EN')).toMatchObject({ others: false });
   expect(sourcesOf('Novels', 'AR')).toMatchObject({ others: false });
 });
 
 test('what was not asked for is off, and can be chosen again', () => {
   choose(['Manga'], 'EN');
   expect(prefs.get().sourcesOff).not.toContain('atsumaru');
-  expect(prefs.get().sourcesOff).toHaveLength(7);
+  expect(prefs.get().sourcesOff).toHaveLength(8);
   choose(['Anime', 'Manga', 'Novels'], 'both');
   expect(prefs.get().sourcesOff).toEqual([]);
   choose(['Anime'], 'AR');

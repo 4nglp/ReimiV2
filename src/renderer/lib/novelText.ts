@@ -134,7 +134,38 @@ export function isScrambled(text: string[]) {
 }
 
 /** Lines in Latin letters only are read from the left */
-export const directionOf = (paragraph: string) =>
+export const directionOf = (paragraph: string): 'ltr' | 'rtl' =>
   /[A-Za-z]/.test(paragraph) && !/[\u0600-\u06ff]/.test(paragraph)
     ? 'ltr'
     : 'rtl';
+
+/** Of a whole chapter: one in Arabic can have a few lines in English. */
+export function directionOfAll(text: string[]) {
+  const words = text.filter((line) => /\p{L}/u.test(line));
+  const fromLeft = words.filter((line) => directionOf(line) === 'ltr').length;
+  return fromLeft > words.length / 2 ? 'ltr' : 'rtl';
+}
+
+/** A line without any letters goes with the others. */
+export const directionIn = (all: 'ltr' | 'rtl', paragraph: string) =>
+  /\p{L}/u.test(paragraph) ? directionOf(paragraph) : all;
+
+const BLOCKS = 'p, div, h1, h2, h3, h4, h5, h6, li, tr, blockquote, hr';
+
+/** A line for each paragraph, however it was written */
+export function linesOf(content: Element) {
+  content
+    .querySelectorAll('script, style, iframe, template, .dlpdf')
+    .forEach((el) => el.remove());
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const { currentNode: node } = walker;
+    node.nodeValue = (node.nodeValue ?? '').replace(/\s+/g, ' ');
+  }
+  content.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
+  content.querySelectorAll(BLOCKS).forEach((el) => {
+    el.before('\n');
+    el.after('\n');
+  });
+  return content.textContent ?? '';
+}

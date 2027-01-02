@@ -124,16 +124,25 @@ export const longLists = createStore<
     : {},
 );
 
-/** A chapter on Kolnovel: its number there, its own number, title and date */
+/** A chapter of a novel: its number on the site, its own number, title and date */
 export type ChapterRow = [number, string, string, string];
 
-/** The pages of long chapter lists on Kolnovel that are full, by novel */
+/** The pages of long chapter lists that are full, by novel (`lib/longLists.ts`) */
 export const chapterLists = createStore<
   Record<string, { at: number; pages: ChapterRow[][] }>
 >('chapter lists', (value) =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, { at: number; pages: ChapterRow[][] }>)
     : {},
+);
+
+/** Which novels on Novel Phoenix are for everyone, as their pages said */
+export const phoenixForAll = createStore<Record<string, boolean>>(
+  'novel phoenix for all',
+  (value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, boolean>)
+      : {},
 );
 
 /** Pictures of episodes whose site has none, by path; empty when there is none */
@@ -321,7 +330,7 @@ export type Prefs = {
   /** Sources and sections of their pages that aren't shown, by id */
   sourcesOff: string[];
   sectionsOff: string[];
-  /** Whether Atsumaru leaves out what is for adults */
+  /** Whether Atsumaru and Novel Phoenix leave out what is for adults */
   hideAdult: boolean;
   /** Whether names and pictures of what is still to come are blurred */
   hideSpoilers: boolean;
