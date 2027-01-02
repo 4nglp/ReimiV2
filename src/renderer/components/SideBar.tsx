@@ -60,7 +60,10 @@ function Item({
       draggable={false}
       end={end}
       className={({ isActive }) =>
-        `flex h-9 shrink-0 [@media(max-height:900px)]:h-8 items-center gap-3 rounded-lg px-3 text-sm font-medium -outline-offset-2 transition-colors duration-150 ${
+        `flex h-9 shrink-0 [@media(max-height:900px)]:h-8 items-center rounded-lg px-3 text-sm font-medium -outline-offset-2 transition-colors duration-150 ${
+          // So that the longest name fits beside it
+          recommended ? 'gap-1' : 'gap-3'
+        } ${
           isActive
             ? 'bg-line/80 text-ink'
             : `${recommended ? 'text-ink' : 'text-muted'} hover:bg-surface hover:text-ink`
@@ -69,7 +72,7 @@ function Item({
     >
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {recommended && (
-        <span className="-mx-1 rounded-md bg-ink/10 px-1.5 pt-px text-[11px] leading-[17px] text-ink">
+        <span className="rounded-md bg-ink/10 px-[5px] pt-px text-[11px] leading-[17px] text-ink">
           Top pick
         </span>
       )}
