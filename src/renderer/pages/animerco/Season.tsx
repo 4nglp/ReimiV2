@@ -3,8 +3,10 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import EpisodeCardSkeleton from '../../components/anime/EpisodeCardSkeleton';
 import Episodes from '../../components/anime/Episodes';
 import { useMoveFrom } from '../../components/MoveDialog';
+import NextSeason from '../../components/NextSeason';
 import ReadOn from '../../components/ReadOn';
 import useReadOn from '../../components/useReadOn';
+import useSequel from '../../components/useSequel';
 import TitlePage, { Fact, TitlePageSkeleton } from '../../components/TitlePage';
 import { LoadError } from '../../components/ui/States';
 import { Ep } from '../../ext/animerco/types';
@@ -161,6 +163,7 @@ export function SeasonPage({
 
   const key = data?.key ?? '';
   const readOn = useReadOn(data?.id, data?.eps.length ?? 0);
+  const nextSeason = useSequel(data?.id, source ?? 'animerco');
   const fansAt = usePartFans(safeDecode(pathname), data?.title, data?.altTitle);
   // Episodes that came out since, and gaps from before
   useEffect(() => {
@@ -211,13 +214,16 @@ export function SeasonPage({
       anilistURL={anilistPage('anime', shown.id)}
       action={
         <>
-          {allSeen && <ReadOn readOn={readOn} main />}
+          {allSeen && <NextSeason next={nextSeason} />}
+          {allSeen && (
+            <ReadOn readOn={readOn} main second={!!nextSeason.sequel} />
+          )}
           {episode && (
             <WatchButton
               episode={episode}
               going={going}
               movie={kind === 'movies'}
-              quiet={allSeen && !!readOn.end}
+              quiet={allSeen && !!(readOn.end || nextSeason.sequel)}
               title={shown.title}
               coverURL={shown.posterURL}
               series={pathname}

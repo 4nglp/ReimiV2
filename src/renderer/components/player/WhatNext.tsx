@@ -1,13 +1,8 @@
-import { ReactNode, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ReactNode } from 'react';
 import Cover from '../ui/Cover';
-import { say } from '../ui/Toast';
 import useReadOn from '../useReadOn';
-import { nextChapter, seasonBeside } from '../../lib/leftOff';
-import { useLoad } from '../../lib/load';
-import { getRelated } from '../../lib/related';
-import { findRelated } from '../../sources/findRelated';
-import { nameOfSource } from '../../sources/find';
+import useSequel from '../useSequel';
+import { nextChapter } from '../../lib/leftOff';
 
 function Choice({
   above,
@@ -41,7 +36,7 @@ function Choice({
 
 /**
  * Offered over the credits of a season's last episode, or of a movie: the
- * season after it, and its manga from where the anime ends.
+ * season or film after it, and its manga from where the anime ends.
  */
 export default function WhatNext({
   id,
@@ -56,31 +51,10 @@ export default function WhatNext({
   source: string;
   onDismiss: () => void;
 }) {
-  const navigate = useNavigate();
   const readOn = useReadOn(id, count);
-  const [finding, setFinding] = useState(false);
-  const { data } = useLoad(`relations:${id}`, async () => ({
-    work: await getRelated(id),
-  }));
-  const after = data?.work && seasonBeside(data.work, 'SEQUEL');
-  const sequel = after && !after.upcoming ? after : null;
+  const { sequel, busy, open } = useSequel(id, source);
   const { end } = readOn;
   if (!sequel && !end) return null;
-
-  const openSequel = async () => {
-    if (!sequel || finding) return;
-    setFinding(true);
-    try {
-      const { to } = await findRelated(source, sequel);
-      if (to) navigate(to, { replace: true });
-      else say(`${nameOfSource(source)} doesn’t have it`);
-    } catch (error) {
-      console.error(error);
-      say(`${nameOfSource(source)} can’t be reached right now`);
-    } finally {
-      setFinding(false);
-    }
-  };
 
   return (
     <section
@@ -90,17 +64,17 @@ export default function WhatNext({
       <ul className="space-y-4">
         {sequel && (
           <Choice
-            above="Next season"
+            above={sequel.format === 'MOVIE' ? 'Next movie' : 'Next season'}
             title={sequel.english || sequel.romaji}
             coverURL={sequel.coverURL}
           >
             <button
               type="button"
-              disabled={finding}
-              onClick={openSequel}
+              disabled={busy}
+              onClick={() => open(true)}
               className="btn btn-primary h-9 px-3.5 text-sm"
             >
-              {finding ? 'Looking' : 'Open'}
+              {busy ? 'Looking' : 'Open'}
             </button>
           </Choice>
         )}

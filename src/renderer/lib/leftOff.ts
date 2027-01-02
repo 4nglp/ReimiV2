@@ -165,6 +165,29 @@ const isSeries = ({ type, format }: Work) =>
 export const seasonBeside = (work: WithRelated, relation: string) =>
   work.related.find((one) => one.relation === relation && isSeries(one));
 
+/** What the story goes on with: a season, or else a film. Not before it's out */
+export const sequelOf = (work: WithRelated) => {
+  const after = work.related.filter(
+    ({ relation, upcoming }) => relation === 'SEQUEL' && !upcoming,
+  );
+  return (
+    after.find(isSeries) ??
+    after.find(({ type, format }) => type === 'ANIME' && format === 'MOVIE')
+  );
+};
+
+/** "Season 2", "Part 2", or what it is when its names don't say */
+export function partName(
+  work: Pick<Work, 'romaji' | 'english' | 'synonyms' | 'format'>,
+) {
+  if (work.format === 'MOVIE') return 'the movie';
+  const { season, part } = placeIn(work);
+  if (part && part > 1) {
+    return season ? `Season ${season} Part ${part}` : `Part ${part}`;
+  }
+  return season ? `Season ${season}` : 'the next season';
+}
+
 /**
  * Its place, with that of the season before for a second part, which often
  * doesn't say which season it is of.

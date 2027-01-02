@@ -1,9 +1,11 @@
 import {
   chapterAfter,
   endOf,
+  partName,
   partsIn,
   pickManga,
   placeIn,
+  sequelOf,
 } from '../renderer/lib/leftOff';
 
 const work = (
@@ -33,6 +35,52 @@ const CSM =
   'Vol 5, Chap 38 (S1) Skips most of Chap 2 / Vol 6, Chap 52 (Reze Movie)';
 const SLAYER =
   'Vol 7, Chap 54 Page 4 (S1) / Vol 11, Chap 97 (S2) / Vol 18, Chap 156 (Infinity Castle Movie 1)';
+
+describe('what an anime goes on with', () => {
+  const after = (format: string, more = {}) => ({
+    ...work('X 2nd Season', { format }),
+    id: 2,
+    type: 'ANIME' as const,
+    relation: 'SEQUEL',
+    coverURL: '',
+    upcoming: false,
+    ...more,
+  });
+  const sequel = (...related: ReturnType<typeof after>[]) =>
+    sequelOf({
+      ...work('X'),
+      id: 1,
+      type: 'ANIME',
+      upcoming: false,
+      related,
+    })?.format;
+
+  test('a season, or else a film, once it is out', () => {
+    expect(sequel(after('MOVIE'), after('TV'))).toBe('TV');
+    expect(sequel(after('MOVIE'))).toBe('MOVIE');
+    expect(sequel(after('TV', { upcoming: true }), after('MOVIE'))).toBe(
+      'MOVIE',
+    );
+    expect(sequel(after('TV', { upcoming: true }))).toBe(undefined);
+    expect(sequel(after('OVA'), after('TV', { relation: 'PREQUEL' }))).toBe(
+      undefined,
+    );
+  });
+
+  test('is called what its names say', () => {
+    expect(partName(work('Sousou no Frieren 2nd Season'))).toBe('Season 2');
+    expect(partName(work('SPY×FAMILY Part 2'))).toBe('Part 2');
+    expect(partName(work('Shingeki no Kyojin Season 3 Part 2'))).toBe(
+      'Season 3 Part 2',
+    );
+    expect(partName(work('Kimetsu no Yaiba: Yuukaku-hen'))).toBe(
+      'the next season',
+    );
+    expect(partName(work('Mugen Ressha-hen', { format: 'MOVIE' }))).toBe(
+      'the movie',
+    );
+  });
+});
 
 describe('which season it is', () => {
   test('as its names say', () => {
