@@ -3,7 +3,7 @@ import { Going, Kind } from './continue';
 import { isNovel } from '../sources/manga';
 
 /** What it needs to know of a title */
-type Counted = Omit<Going, 'hide' | 'to' | 'opening'>;
+type Counted = Omit<Going, 'remove' | 'to' | 'opening'>;
 
 export type KindStats<T = Going> = {
   /** How many were started */

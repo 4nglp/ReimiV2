@@ -6,6 +6,7 @@ import {
   upTo,
 } from '../renderer/lib/catchUp';
 import { markChapters } from '../renderer/lib/marks';
+import { removeFromHistory, removedKeys } from '../renderer/lib/past';
 import { account, caught, progress } from '../renderer/lib/store';
 import { MangaDetails } from '../renderer/types';
 
@@ -132,6 +133,15 @@ describe('with an account', () => {
     answer(10);
     await catchUpManga(key, details);
     expect(progress.get()[key].read).toHaveLength(10);
+  });
+
+  test('marks what was taken out of the history, but leaves it out', async () => {
+    markChapters(key, details, ['1', '2'], true);
+    removeFromHistory(key);
+    answer(8);
+    await catchUpManga(key, details);
+    expect(progress.get()[key].read).toHaveLength(8);
+    expect(removedKeys().has(key)).toBe(true);
   });
 
   test('never takes marks away, and asks once', async () => {

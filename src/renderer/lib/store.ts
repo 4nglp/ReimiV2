@@ -172,8 +172,10 @@ export type Progress = {
   ended?: number;
   /** Paths of finished chapters */
   read: string[];
-  /** Taken off the Continue reading lists, until it is read again */
+  /** Not in the Continue lists, until it is read again */
   hidden?: boolean;
+  /** When it was taken out of the history; 0 when it only left the lists */
+  removed?: number;
 };
 
 /**
@@ -212,6 +214,7 @@ export type Watching = {
   /** Paths of finished episodes */
   watched: string[];
   hidden?: boolean;
+  removed?: number;
 };
 
 /**
@@ -424,6 +427,11 @@ export const greeted = createStore<'started' | 'done' | null>(
   (value) => (value === 'started' || value === 'done' ? value : null),
 );
 
+/** The version whose news were read last (`lib/whatsNew.ts`) */
+export const newsSeen = createStore<string | null>('news seen', (value) =>
+  typeof value === 'string' ? value : null,
+);
+
 /** Whether the card that offers the guide is there (`components/guide`) */
 export const invited = createStore<boolean>(
   'guide offered',
@@ -508,25 +516,31 @@ export const releases = createStore<Record<string, Release>>(
       : {},
 );
 
+/** Until it is watched, read or marked again, on any computer */
+export const isRemoved = (item: { removed?: number; updatedAt: number }) =>
+  !!item.removed && item.removed >= item.updatedAt;
+
 /** What the Continue lists show, most recent first */
-export const inProgress = <T extends { hidden?: boolean; updatedAt: number }>(
+export const inProgress = <
+  T extends { hidden?: boolean; removed?: number; updatedAt: number },
+>(
   all: Record<string, T>,
 ) =>
   Object.entries(all)
-    .filter(([, item]) => !item.hidden)
+    .filter(([, item]) => !item.hidden && !isRemoved(item))
     .sort(([, a], [, b]) => b.updatedAt - a.updatedAt);
 
-/** Keeps the place and the finished chapters, for when it is opened again */
+/** Only off the Continue lists: it stays in the history (`lib/past.ts`) */
 export const hideProgress = (key: string) =>
   progress.update((all) => ({
     ...all,
-    [key]: { ...all[key], hidden: true },
+    [key]: { ...all[key], hidden: true, removed: 0 },
   }));
 
 export const hideWatching = (key: string) =>
   watching.update((all) => ({
     ...all,
-    [key]: { ...all[key], hidden: true },
+    [key]: { ...all[key], hidden: true, removed: 0 },
   }));
 
 /** Who is logged in to AniList. The token opens the account: never show it. */

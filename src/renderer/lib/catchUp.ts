@@ -5,6 +5,7 @@ import type { MangaDetails } from '../types';
 import { askAniList } from './anilist';
 import { load, peek } from './load';
 import { Undo, markChapters, markEpisodes } from './marks';
+import { removeFromHistory, removedKeys } from './past';
 import { asUser } from './profile';
 import {
   account,
@@ -195,7 +196,10 @@ async function take(
   setCaught(key, number, place);
   const picked = missing(items, getDone(), place);
   if (!picked.length) return;
+  // AniList being further is no reason for it to be in the history again.
+  const wasRemoved = removedKeys().has(key);
   const undo = mark(picked.map(({ path }) => path));
+  if (wasRemoved) removeFromHistory(key);
   if (quiet) return;
   const last = [...picked].reverse().find((item) => item.number > 0);
   const label = kind === 'MANGA' ? chapterLabel : episodeLabel;

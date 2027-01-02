@@ -181,7 +181,13 @@ export function merge(
     const [was, here, there] = [base, mine, theirs] as Place[];
     const newer = there.updatedAt > here.updatedAt ? there : here;
     const done = kind === 'progress' ? 'read' : 'watched';
-    return { ...newer, [done]: mergeSet(was?.[done], here[done], there[done]) };
+    const merged = {
+      ...newer,
+      [done]: mergeSet(was?.[done], here[done], there[done]),
+    };
+    // Out of the history on one: so it is on both, unless it was opened later.
+    const removed = Math.max(here.removed ?? 0, there.removed ?? 0);
+    return removed ? { ...merged, removed } : merged;
   }
   if (kind === 'library' || kind === 'favorites') {
     const [was, here, there] = [base, mine, theirs] as SeriesItem[];

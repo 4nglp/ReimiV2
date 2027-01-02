@@ -383,7 +383,9 @@ function moveProgress({ from, to, done, left, place }: Plan): Undo {
       (all) =>
         ({
           ...(stays ? all : without(all, [from.key])),
-          ...(stays && { [from.key]: { ...old, hidden: true } }),
+          ...(stays && {
+            [from.key]: { ...old, hidden: true, removed: old.removed ?? 0 },
+          }),
           ...(ahead && { [to.key]: { ...there, watched } }),
           ...(!ahead &&
             part && {
@@ -398,6 +400,7 @@ function moveProgress({ from, to, done, left, place }: Plan): Undo {
                 updatedAt: Math.max(old.updatedAt, there?.updatedAt ?? 0),
                 watched,
                 hidden: !!old.hidden || (place.finished && !next),
+                removed: old.removed,
               },
             }),
         }) as Record<string, Watching>,
@@ -415,7 +418,9 @@ function moveProgress({ from, to, done, left, place }: Plan): Undo {
   const after = place && to.parts[indexIn(to.parts, place.path) + 1];
   progress.update((all) => ({
     ...(stays ? all : without(all, [from.key])),
-    ...(stays && { [from.key]: { ...old, hidden: true } }),
+    ...(stays && {
+      [from.key]: { ...old, hidden: true, removed: old.removed ?? 0 },
+    }),
     ...(ahead && { [to.key]: { ...there, read } }),
     ...(!ahead &&
       place && {
@@ -431,6 +436,7 @@ function moveProgress({ from, to, done, left, place }: Plan): Undo {
           updatedAt: Math.max(old.updatedAt, there?.updatedAt ?? 0),
           read,
           hidden: old.hidden,
+          removed: old.removed,
         },
       }),
   }));

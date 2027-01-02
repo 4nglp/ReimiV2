@@ -1,12 +1,11 @@
+import { removeFromHistory, removedKeys, useRemoved } from './past';
 import { sharp } from './pictures';
 import { seasonPage, usePosters } from './posters';
 import {
   Progress,
   SeriesItem,
   Watching,
-  hideProgress,
   isRead,
-  hideWatching,
   inProgress,
   progress,
   watching,
@@ -57,7 +56,8 @@ export type Going = {
   minutes: number;
   /** About how many minutes one chapter or episode takes */
   each: number;
-  hide: () => void;
+  /** Out of the history; returns an undo */
+  remove: () => () => void;
 };
 
 /** An episode's length where it isn't known */
@@ -136,7 +136,7 @@ function readingOn([key, item]: [string, Progress], posterOf: PosterOf): Going {
     minutes: 0,
     // The last one's length, also when the next one comes now
     each: readingTime(item, novel),
-    hide: () => hideProgress(key),
+    remove: () => removeFromHistory(key),
   };
 }
 
@@ -187,7 +187,7 @@ function watchingOn(
     done: count,
     minutes: count * (item.duration ? item.duration / 60 : USUAL_MINUTES),
     each: item.duration / 60,
-    hide: () => hideWatching(key),
+    remove: () => removeFromHistory(key),
   };
 }
 
@@ -229,25 +229,27 @@ export function goingNow() {
   const own = (url?: string) => url ?? '';
   const read = progress.get();
   const seen = watching.get();
+  const removed = removedKeys();
   return {
     reading: inProgress(read).map((item) => readingOn(item, own)),
     seen: inProgress(seen).map((item) => watchingOn(item, own)),
     history: [
       ...Object.entries(read).map((item) => readingOn(item, own)),
       ...Object.entries(seen).map((item) => watchingOn(item, own)),
-    ],
+    ].filter(({ key }) => !removed.has(key)),
   };
 }
 
-/** Everything ever opened, also what was taken off the lists */
+/** All that was opened, also what left the lists, but not what was removed */
 export function useHistory() {
   const posterOf = usePosters();
   const read = Object.entries(progress.use());
   const seen = Object.entries(watching.use());
+  const removed = useRemoved();
   return [
     ...read.map((item) => readingOn(item, posterOf)),
     ...seen.map((item) => watchingOn(item, posterOf)),
-  ];
+  ].filter(({ key }) => !removed.has(key));
 }
 
 export const isAnime = ({ path }: SeriesItem) =>

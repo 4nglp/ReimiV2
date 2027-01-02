@@ -177,6 +177,7 @@ export function markChapters(
         ended: chaptersEnd(details, items),
         updatedAt: Date.now(),
         hidden: false,
+        removed: undefined,
         read,
       } as Progress,
     }));
@@ -300,6 +301,7 @@ export function markEpisodes(
           hidden: move.finished && !next,
         }),
         updatedAt: Date.now(),
+        removed: undefined,
         watched,
       } as Watching,
     }));

@@ -57,6 +57,7 @@ const hasPlace = (item: Fields, texts: string[], numbers: string[]) =>
   texts.every((name) => isText(item[name])) &&
   numbers.every((name) => isNumber(item[name])) &&
   isMaybeText(item.newest) &&
+  (item.removed === undefined || isNumber(item.removed)) &&
   (item.ended === undefined || isNumber(item.ended));
 
 const checks: Record<string, (value: unknown, key: string) => boolean> = {

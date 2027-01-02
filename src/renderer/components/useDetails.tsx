@@ -12,10 +12,12 @@ import { FanList } from './profile/Fans';
 import TipNotes from './profile/TipNotes';
 import Cover from './ui/Cover';
 import Dialog from './ui/Dialog';
+import { sayUndo } from './ui/Toast';
 import { Fan, useFans } from '../lib/circle';
 import { Going, usePlaces } from '../lib/continue';
 import { useLoad } from '../lib/load';
 import { online } from '../lib/online';
+import { useRemoved } from '../lib/past';
 import { seasonPage, usePosters } from '../lib/posters';
 import { safeDecode } from '../lib/text';
 import { watchPath } from '../lib/watching';
@@ -276,6 +278,7 @@ function Details({ asked, onClose }: { asked: Asked; onClose: () => void }) {
   const { data, error, retry } = useLoad(key, load);
   const posterOf = usePosters();
   const placeOf = usePlaces();
+  const removed = useRemoved();
   const fansOf = useFans();
 
   const page =
@@ -341,9 +344,15 @@ function Details({ asked, onClose }: { asked: Asked; onClose: () => void }) {
   }
 
   let remove: { label: string; run: () => void } | undefined;
-  if (going) remove = { label: 'Remove from history', run: going.hide };
-  else if ('title' in asked && asked.putAway) {
+  const past =
+    going ?? (page && placeOf({ title, posterURL: own, path: page }));
+  if ('title' in asked && asked.putAway) {
     remove = { label: 'Not for me', run: asked.putAway };
+  } else if (past && !removed.has(past.key)) {
+    remove = {
+      label: 'Remove from history',
+      run: () => sayUndo('Removed from your history', past.remove()),
+    };
   }
 
   let pageLabel = manga ? 'All chapters' : 'All episodes';

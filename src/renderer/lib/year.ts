@@ -27,7 +27,7 @@ export const nextLook = (now: number) =>
   Math.max(0, Math.min(starts(YEAR + 1) - now, 30_000));
 
 /** A title as it was at the end of the year */
-export type Kept = Omit<Going, 'hide' | 'to' | 'opening'>;
+export type Kept = Omit<Going, 'remove' | 'to' | 'opening'>;
 
 /** Not what was only opened, or not since the year before */
 const ofYear = ({ done, updatedAt }: Kept) =>
@@ -35,16 +35,20 @@ const ofYear = ({ done, updatedAt }: Kept) =>
 
 /**
  * What belongs to the year: as it is now where nothing happened since, and as
- * it was kept otherwise.
+ * it was kept otherwise. What was taken out of the history since is in neither.
  */
-export function atYearsEnd(now: Kept[], kept: Kept[] | null): Kept[] {
+export function atYearsEnd(
+  now: Kept[],
+  kept: Kept[] | null,
+  removed = new Set<string>(),
+): Kept[] {
   const before = now.filter(
     (item) => !kept || item.updatedAt < starts(YEAR + 1),
   );
   const have = new Set(before.map(({ key }) => key));
   return [
     ...before,
-    ...(kept ?? []).filter(({ key }) => !have.has(key)),
+    ...(kept ?? []).filter(({ key }) => !have.has(key) && !removed.has(key)),
   ].filter(ofYear);
 }
 
@@ -115,7 +119,7 @@ function begin() {
     .history.filter(ofYear)
     // Not how to go on with it, which is asked for anew
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    .map(({ hide, to, opening, ...item }): Kept => item);
+    .map(({ remove, to, opening, ...item }): Kept => item);
   // The banner in the library appears with it.
   yearKept.set({ year: YEAR, items });
   const { empty, anime, manga, novels } = yearOf(items);

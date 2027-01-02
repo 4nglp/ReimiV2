@@ -63,6 +63,16 @@ test('what goes on in January counts as it was before', () => {
   ]);
 });
 
+test('what was taken out of the history since isn’t in it', () => {
+  const kept = [
+    item('atsumaru/a', 5, on(2026, 12, 30)),
+    item('atsumaru/b', 2, on(2026, 6)),
+  ];
+  expect(keysOf(atYearsEnd([kept[1]], kept, new Set(['atsumaru/a'])))).toEqual([
+    ['atsumaru/b', 2],
+  ]);
+});
+
 test('empty without anything', () => {
   expect(yearOf([]).empty).toBe(true);
   expect(yearOf([item('anizone/seasons/a', 1, on(2026, 5))]).empty).toBe(false);
